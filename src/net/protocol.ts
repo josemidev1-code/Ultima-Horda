@@ -1,5 +1,5 @@
 // Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
-import type { PieceKind, ZombieKind } from '../config';
+import type { PieceKind, WeaponKind, ZombieKind } from '../config';
 import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
 
 export const SNAPSHOT_HZ = 15;
@@ -56,7 +56,8 @@ export interface MsgSnap {
 const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto'];
 const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador'];
 const MODES = ['andar', 'barricada', 'radio'] as const;
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
+const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
 
 export interface PackedState {
   t: number;
@@ -68,7 +69,8 @@ export interface PackedState {
   k: number;
   gv: number;
   q: number;
-  p: [string, number, number, number, number][];
+  p: [string, number, number, number, number, number, number, number, number][];
+  r: [number, number, number, number, number, number, number][];
   z: [number, number, number, number, number, number, number, number][];
   c: [number, number, number, number][];
 }
@@ -84,7 +86,8 @@ export function packState(s: GameState): PackedState {
     k: s.kills,
     gv: s.gridVersion,
     q: s.spawnQueue.length,
-    p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim)]),
+    p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim), WK.indexOf(p.weapon), p.ammo.pistola, p.ammo.escopeta, p.ammo.bazuca]),
+    r: s.rockets.map((r) => [r.id, r.slot, r2(r.x), r2(r.y), r2(r.dx), r2(r.dy), r2(r.dist)]),
     z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading)]),
     c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner]),
   };
@@ -101,7 +104,17 @@ export function unpackState(p: PackedState): GameState {
     wave: p.w,
     scrap: p.sc,
     radioHp: p.hp,
-    players: p.p.map(([id, slot, x, y, aim]) => ({ id, slot, x, y, aim, cooldown: 0 })),
+    players: p.p.map(([id, slot, x, y, aim, w, a0, a1, a2]) => ({
+      id,
+      slot,
+      x,
+      y,
+      aim,
+      cooldown: 0,
+      weapon: WK[w],
+      ammo: { pistola: a0, escopeta: a1, bazuca: a2 },
+    })),
+    rockets: p.r.map(([id, slot, x, y, dx, dy, dist]) => ({ id, slot, x, y, dx, dy, dist })),
     zombies: p.z.map(([id, k, x, y, hp, m, slow, heading]) => ({
       id,
       kind: ZK[k],

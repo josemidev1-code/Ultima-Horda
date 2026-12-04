@@ -23,8 +23,9 @@ npm test           # pruebas de las reglas (Vitest)
 
 1. `npm run dev` y abre http://localhost:5173.
 2. Pulsa **Jugar en local**.
-3. Durante la preparación, elige una pieza con `1`, `2` o `3` y haz clic en el patio para colocarla.
-4. Pulsa `Enter` para empezar la oleada o espera la cuenta atrás.
+3. Haz clic en la pantalla para capturar el ratón (juego en primera persona).
+4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4` `5` `6` eligen pieza: mira al suelo y haz clic para colocarla.
+5. `C` cambia a la vista cenital para planear. `Enter` empieza la oleada sin esperar.
 
 ## Cooperativo online (salas por código)
 

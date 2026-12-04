@@ -166,7 +166,7 @@ body {
   gap: 8px;
 }
 .slot {
-  width: 118px;
+  width: 104px;
   padding: 8px 10px;
   font-size: 12px;
   border: 1px solid var(--line);
@@ -391,5 +391,66 @@ body {
   }
   .slot {
     width: 84px;
+  }
+}
+
+.slot.weapon .cost {
+  color: var(--signal);
+}
+.slot.weapon.poor .cost {
+  color: var(--danger);
+}
+
+/* Mira de primera persona */
+.crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.crosshair i {
+  position: absolute;
+  background: rgba(230, 255, 248, 0.9);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+.crosshair i:nth-child(1),
+.crosshair i:nth-child(2) {
+  width: 2px;
+  height: 8px;
+  left: -1px;
+}
+.crosshair i:nth-child(1) {
+  top: -13px;
+}
+.crosshair i:nth-child(2) {
+  top: 5px;
+}
+.crosshair i:nth-child(3),
+.crosshair i:nth-child(4) {
+  height: 2px;
+  width: 8px;
+  top: -1px;
+}
+.crosshair i:nth-child(3) {
+  left: -13px;
+}
+.crosshair i:nth-child(4) {
+  left: 5px;
+}
+.lockhint {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--signal);
+}
+@media (max-width: 760px) {
+  .slot {
+    width: 64px;
+    font-size: 10px;
   }
 }

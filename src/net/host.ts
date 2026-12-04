@@ -47,7 +47,7 @@ export class HostSession implements Session {
     transport.on('entrada', (m: MsgInput) => {
       if (m.from !== this.guestId) return;
       this.guestSeen = this.clock;
-      this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot };
+      this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot, weapon: m.weapon };
     });
     transport.on('orden', (m: MsgCmd) => {
       if (m.from !== this.guestId) return;

@@ -1,5 +1,5 @@
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
-import { CONFIG, type GameConfig, type PieceKind, type ZombieKind } from '../config';
+import { CONFIG, type GameConfig, type PieceKind, type WeaponKind, type ZombieKind } from '../config';
 import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
 import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from './types';
@@ -35,6 +35,7 @@ export class Game {
       radioHp: this.cfg.radio.vida,
       players: [],
       zombies: [],
+      rockets: [],
       pieces: {},
       spawnQueue: [],
       spawnTimer: 0,
@@ -57,7 +58,17 @@ export class Game {
   addPlayer(id: string, slot: number) {
     if (this.state.players.some((p) => p.id === id)) return;
     const c = this.map.radioCenter;
-    this.state.players.push({ id, slot, x: c.x + (slot === 0 ? -2 : 2), y: c.y + 2.5, aim: 0, cooldown: 0 });
+    const A = this.cfg.armas;
+    this.state.players.push({
+      id,
+      slot,
+      x: c.x + (slot === 0 ? -2 : 2),
+      y: c.y + 2.5,
+      aim: -Math.PI / 2,
+      cooldown: 0,
+      weapon: 'pistola',
+      ammo: { pistola: A.pistola.municionInicial, escopeta: A.escopeta.municionInicial, bazuca: A.bazuca.municionInicial },
+    });
   }
 
   removePlayer(id: string) {
@@ -186,6 +197,7 @@ export class Game {
     }
 
     this.movePlayers(dt, inputs, true);
+    this.updateRockets(dt);
     this.updateZombies(dt);
 
     if (s.radioHp <= 0) {
@@ -202,6 +214,8 @@ export class Game {
       } else {
         s.wave++;
         s.scrap += this.cfg.economia.bonusOleada;
+        for (const p of s.players)
+          for (const k of Object.keys(p.ammo) as WeaponKind[]) if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada;
         s.phase = 'preparacion';
         s.phaseTimer = this.cfg.tiempos.entreOleadas;
       }
@@ -267,33 +281,57 @@ export class Game {
       if (!inp) continue;
       const len = Math.hypot(inp.mx, inp.my);
       if (len > 0.01) {
-        p.x += (inp.mx / len) * P.velocidad * dt;
-        p.y += (inp.my / len) * P.velocidad * dt;
+        const k = Math.min(1, len);
+        p.x += (inp.mx / len) * k * P.velocidad * dt;
+        p.y += (inp.my / len) * k * P.velocidad * dt;
       }
       const r = resolveCircle(p.x, p.y, P.radio, this.blockedForMovers);
       p.x = r.x;
       p.y = r.y;
       p.aim = inp.aim;
-      if (canShoot && inp.shoot && p.cooldown <= 0) {
-        p.cooldown = P.cadencia;
-        this.shoot(p.slot, p.x, p.y, p.aim);
+      if (inp.weapon && inp.weapon in this.cfg.armas && inp.weapon !== p.weapon) {
+        p.weapon = inp.weapon;
+        p.cooldown = Math.max(p.cooldown, 0.25); // tiempo de sacar el arma
       }
+      if (canShoot && inp.shoot && p.cooldown <= 0) this.fire(p);
     }
   }
 
-  private shoot(slot: number, x: number, y: number, aim: number) {
+  private fire(p: GameState['players'][number]) {
+    const W = this.cfg.armas[p.weapon];
+    if (p.ammo[p.weapon] === 0) {
+      p.cooldown = 0.4;
+      this.state.events.push({ t: 'sinMunicion', slot: p.slot });
+      return;
+    }
+    if (p.ammo[p.weapon] > 0) p.ammo[p.weapon]--;
+    p.cooldown = W.cadencia;
+    // Sale desde delante del jugador, no desde su centro.
+    const ox = p.x + Math.cos(p.aim) * 0.35;
+    const oy = p.y + Math.sin(p.aim) * 0.35;
+    if (W.velocidadProyectil > 0) {
+      this.state.rockets.push({ id: this.state.nextZombieId++, slot: p.slot, x: ox, y: oy, dx: Math.cos(p.aim), dy: Math.sin(p.aim), dist: 0 });
+      this.state.events.push({ t: 'disparo', slot: p.slot, weapon: p.weapon, x1: ox, y1: oy, x2: ox, y2: oy, hit: false });
+      return;
+    }
+    for (let i = 0; i < W.perdigones; i++) {
+      // Reparto uniforme de los perdigones dentro del cono (determinista, sin azar).
+      const off = W.perdigones > 1 ? (i / (W.perdigones - 1) - 0.5) * W.dispersion : 0;
+      this.hitscan(p.slot, p.weapon, ox, oy, p.aim + off, W.alcance, W.dano);
+    }
+  }
+
+  /** Distancia hasta el primer muro u obstáculo (las balas pasan por encima de las barricadas). */
+  private wallDistance(x: number, y: number, dx: number, dy: number, max: number) {
+    for (let t = 0.05; t < max; t += 0.1) if (this.map.staticBlocked(Math.floor(x + dx * t), Math.floor(y + dy * t))) return t;
+    return max;
+  }
+
+  private hitscan(slot: number, weapon: WeaponKind, x: number, y: number, aim: number, range: number, damage: number) {
     const s = this.state;
-    const P = this.cfg.jugador;
     const dx = Math.cos(aim);
     const dy = Math.sin(aim);
-    // Distancia hasta el primer muro u obstáculo (las balas pasan por encima de barricadas).
-    let maxT = P.alcance;
-    for (let t = 0.3; t < P.alcance; t += 0.1) {
-      if (this.map.staticBlocked(Math.floor(x + dx * t), Math.floor(y + dy * t))) {
-        maxT = t;
-        break;
-      }
-    }
+    const maxT = this.wallDistance(x, y, dx, dy, range);
     let hit: ZombieState | null = null;
     let hitT = maxT;
     for (const z of s.zombies) {
@@ -301,17 +339,47 @@ export class Game {
       const fx = z.x - x;
       const fy = z.y - y;
       const proj = fx * dx + fy * dy;
-      if (proj < 0) continue;
+      if (proj < -r) continue;
       const perp2 = fx * fx + fy * fy - proj * proj;
       if (perp2 > r * r) continue;
-      const t = proj - Math.sqrt(r * r - perp2);
+      const t = Math.max(0, proj - Math.sqrt(r * r - perp2));
       if (t < hitT) {
         hitT = t;
         hit = z;
       }
     }
-    if (hit) hit.hp -= P.dano;
-    s.events.push({ t: 'disparo', slot, x1: x, y1: y, x2: x + dx * hitT, y2: y + dy * hitT, hit: !!hit });
+    if (hit) hit.hp -= damage;
+    s.events.push({ t: 'disparo', slot, weapon, x1: x, y1: y, x2: x + dx * hitT, y2: y + dy * hitT, hit: !!hit });
+  }
+
+  private updateRockets(dt: number) {
+    const s = this.state;
+    const W = this.cfg.armas.bazuca;
+    const keep: typeof s.rockets = [];
+    for (const r of s.rockets) {
+      const step = W.velocidadProyectil * dt;
+      let boom = false;
+      // Avanza en pasos cortos para no atravesar zombis ni muros.
+      for (let t = 0; t < step && !boom; t += 0.1) {
+        const d = Math.min(0.1, step - t);
+        r.x += r.dx * d;
+        r.y += r.dy * d;
+        r.dist += d;
+        if (this.map.staticBlocked(Math.floor(r.x), Math.floor(r.y)) || r.dist >= W.alcance) boom = true;
+        for (const z of s.zombies) if (Math.hypot(z.x - r.x, z.y - r.y) < this.cfg.zombis[z.kind].radio + 0.15) boom = true;
+      }
+      if (!boom) {
+        keep.push(r);
+        continue;
+      }
+      // Explosión: daño máximo en el centro, la mitad en el borde.
+      for (const z of s.zombies) {
+        const d = Math.hypot(z.x - r.x, z.y - r.y);
+        if (d <= W.radioExplosion) z.hp -= W.dano * (1 - 0.5 * (d / W.radioExplosion));
+      }
+      s.events.push({ t: 'explosion', x: r.x, y: r.y, r: W.radioExplosion });
+    }
+    s.rockets = keep;
   }
 
   private updateZombies(dt: number) {
@@ -408,6 +476,28 @@ export class Game {
           b.y += (dy / d) * push * (1 - wa) * 2;
         }
       }
+    }
+    // Zombis y jugadores no se atraviesan: se empujan entre sí (el zombi grande empuja más).
+    const pr = this.cfg.jugador.radio;
+    for (const p of s.players) {
+      for (const z of zs) {
+        const zr = this.cfg.zombis[z.kind].radio;
+        const dx = z.x - p.x;
+        const dy = z.y - p.y;
+        const d = Math.hypot(dx, dy);
+        const min = pr + zr;
+        if (d < min && d > 1e-4) {
+          const push = min - d;
+          const wz = pr / (pr + zr);
+          z.x += (dx / d) * push * wz;
+          z.y += (dy / d) * push * wz;
+          p.x -= (dx / d) * push * (1 - wz);
+          p.y -= (dy / d) * push * (1 - wz);
+        }
+      }
+      const rp = resolveCircle(p.x, p.y, pr, this.blockedForMovers);
+      p.x = rp.x;
+      p.y = rp.y;
     }
     for (const z of zs) {
       const r = resolveCircle(z.x, z.y, this.cfg.zombis[z.kind].radio, this.blockedForMovers);

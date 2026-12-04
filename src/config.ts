@@ -3,6 +3,20 @@
 
 export type ZombieKind = 'comun' | 'corredor' | 'bruto';
 export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador';
+export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
+
+export interface WeaponStats {
+  nombre: string;
+  dano: number; // por bala / perdigón; en la bazuca, daño en el centro de la explosión
+  cadencia: number; // segundos entre disparos
+  alcance: number; // casillas
+  perdigones: number;
+  dispersion: number; // radianes de apertura total
+  municionInicial: number; // -1 = infinita
+  municionPorOleada: number; // se recarga al superar una oleada
+  radioExplosion: number; // 0 = sin explosión
+  velocidadProyectil: number; // 0 = disparo instantáneo
+}
 
 export interface ZombieStats {
   nombre: string;
@@ -59,10 +73,46 @@ export const CONFIG = {
   jugador: {
     velocidad: 5.2, // casillas por segundo
     radio: 0.32,
-    cadencia: 0.18, // segundos entre disparos
-    dano: 12,
-    alcance: 15,
   },
+
+  armas: {
+    pistola: {
+      nombre: 'Pistola',
+      dano: 12,
+      cadencia: 0.18,
+      alcance: 15,
+      perdigones: 1,
+      dispersion: 0,
+      municionInicial: -1,
+      municionPorOleada: 0,
+      radioExplosion: 0,
+      velocidadProyectil: 0,
+    },
+    escopeta: {
+      nombre: 'Escopeta',
+      dano: 10,
+      cadencia: 0.8,
+      alcance: 8,
+      perdigones: 7,
+      dispersion: 0.4,
+      municionInicial: 16,
+      municionPorOleada: 10,
+      radioExplosion: 0,
+      velocidadProyectil: 0,
+    },
+    bazuca: {
+      nombre: 'Bazuca',
+      dano: 130,
+      cadencia: 1.5,
+      alcance: 22,
+      perdigones: 1,
+      dispersion: 0,
+      municionInicial: 4,
+      municionPorOleada: 3,
+      radioExplosion: 2.3,
+      velocidadProyectil: 13,
+    },
+  } satisfies Record<WeaponKind, WeaponStats>,
 
   radio: {
     vida: 400,

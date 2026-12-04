@@ -21,7 +21,7 @@ export function makeBot(seed = 1) {
     for (const z of g.state.zombies) {
       const d = Math.hypot(z.x - p.x, z.y - p.y);
       if (d < nd) (nd = d), (nearest = z);
-      if (d < bd && d < g.cfg.jugador.alcance && lineOfSight(g, p.x, p.y, z.x, z.y)) (bd = d), (target = z);
+      if (d < bd && d < g.cfg.armas.pistola.alcance && lineOfSight(g, p.x, p.y, z.x, z.y)) (bd = d), (target = z);
     }
     r = (r * 16807) % 2147483647;
     const err = (r / 2147483647 - 0.5) * 0.12;

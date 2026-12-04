@@ -1,5 +1,5 @@
 // Tipos del estado de partida. Todo es JSON serializable para poder enviarlo por red.
-import type { PieceKind, ZombieKind } from '../config';
+import type { PieceKind, WeaponKind, ZombieKind } from '../config';
 
 export type Phase = 'preparacion' | 'oleada' | 'victoria' | 'derrota';
 
@@ -10,6 +10,19 @@ export interface PlayerState {
   y: number;
   aim: number; // ángulo en radianes sobre el plano (x, y)
   cooldown: number;
+  weapon: WeaponKind;
+  /** Munición de cada arma (-1 = infinita). */
+  ammo: Record<WeaponKind, number>;
+}
+
+export interface RocketState {
+  id: number;
+  slot: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  dist: number;
 }
 
 export interface ZombieState {
@@ -35,7 +48,9 @@ export interface PieceState {
 }
 
 export type GameEvent =
-  | { t: 'disparo'; slot: number; x1: number; y1: number; x2: number; y2: number; hit: boolean }
+  | { t: 'disparo'; slot: number; weapon: WeaponKind; x1: number; y1: number; x2: number; y2: number; hit: boolean }
+  | { t: 'explosion'; x: number; y: number; r: number }
+  | { t: 'sinMunicion'; slot: number }
   | { t: 'muerte'; id: number; kind: ZombieKind; x: number; y: number }
   | { t: 'golpe'; target: 'radio' | 'barricada'; x: number; y: number }
   | { t: 'construido'; cell: number; kind: PieceKind; slot: number }
@@ -53,6 +68,7 @@ export interface GameState {
   radioHp: number;
   players: PlayerState[];
   zombies: ZombieState[];
+  rockets: RocketState[];
   /** Piezas colocadas, indexadas por número de casilla (y * ancho + x). */
   pieces: Record<number, PieceState>;
   spawnQueue: ZombieKind[];
@@ -71,6 +87,7 @@ export interface PlayerInput {
   my: number;
   aim: number;
   shoot: boolean;
+  weapon?: WeaponKind;
 }
 
 export type Command =

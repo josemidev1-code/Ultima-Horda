@@ -1,16 +1,19 @@
 // Interfaz HTML superpuesta: vida de la radio, chatarra, oleada, piezas, controles y pantallas.
-import type { GameConfig, PieceKind } from '../config';
-import type { BuildBlock, GameState } from '../sim/types';
+import type { GameConfig, PieceKind, WeaponKind } from '../config';
+import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
 export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador'];
+export const WEAPON_ORDER: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
+export const SLOTS: (WeaponKind | PieceKind)[] = [...WEAPON_ORDER, ...PIECE_ORDER];
 
-const REASONS: Record<BuildBlock, string> = {
+const REASONS: Record<BuildBlock | 'lejos', string> = {
   fuera: 'Fuera de la zona',
   ocupado: 'Casilla ocupada',
   chatarra: 'Falta chatarra',
   fase: 'No se puede construir ahora',
+  lejos: 'Demasiado lejos',
 };
-export const reasonText = (r: BuildBlock) => REASONS[r];
+export const reasonText = (r: BuildBlock | 'lejos') => REASONS[r];
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 
@@ -38,34 +41,47 @@ export class Hud {
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel" id="help">
         <h4>Controles</h4>
-        <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> apuntar<br/>
+        <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> mirar<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
-        <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir pieza · <kbd>Q</kbd>/<kbd>Clic der.</kbd> arma<br/>
-        Mantén el clic para construir en línea<br/>
-        <kbd>Enter</kbd> empezar oleada ya · <kbd>V</kbd> ruta zombi · <kbd>H</kbd> ocultar
+        <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
+        <kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> piezas · <kbd>Rueda</kbd> cambiar<br/>
+        <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
+        <kbd>C</kbd> vista cenital para planear<br/>
+        <kbd>Enter</kbd> empezar oleada · <kbd>V</kbd> ruta zombi · <kbd>H</kbd> ocultar
         <div class="legend">
           <span><i class="swatch" style="background:#7d9a48"></i>Común</span>
           <span><i class="swatch" style="background:#d9cf6a"></i>Corredor</span>
           <span><i class="swatch" style="background:#8a3358"></i>Bruto</span>
         </div>
       </div>
+      <div class="crosshair hidden" id="cross"><i></i><i></i><i></i><i></i></div>
+      <div class="lockhint panel hidden" id="lockhint">Haz clic para controlar la cámara</div>
       <div class="tip hidden" id="tip"></div>
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint'])
       this.el[id] = root.querySelector('#' + id)!;
-    this.el.toolbar.innerHTML =
-      PIECE_ORDER.map(
-        (k, i) => `<div class="slot" data-k="${k}"><span class="key">${i + 1}</span><div class="name">${cfg.piezas[k].nombre.replace('Trampa de ralentización', 'Ralentizador')}</div><div class="cost">${cfg.piezas[k].coste} chatarra</div></div>`,
-      ).join('') + `<div class="slot" data-k="arma"><span class="key">Q</span><div class="name">Arma</div><div class="cost" style="color:var(--muted)">disparar</div></div>`;
+    const short = (n: string) => n.replace('Trampa de ralentización', 'Ralentizador');
+    this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
+      const isW = (WEAPON_ORDER as string[]).includes(k);
+      const name = isW ? cfg.armas[k as WeaponKind].nombre : short(cfg.piezas[k as PieceKind].nombre);
+      const sub = isW ? '' : `${cfg.piezas[k as PieceKind].coste} chatarra`;
+      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span><div class="name">${name}</div><div class="cost">${sub}</div></div>`;
+    }).join('');
+  }
+
+  /** Mira central y aviso para capturar el ratón (solo en primera persona). */
+  view(fps: boolean, locked: boolean, inGame: boolean) {
+    this.el.cross.classList.toggle('hidden', !(fps && inGame));
+    this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked));
   }
 
   toggleHelp() {
     this.el.help.classList.toggle('hidden');
   }
 
-  update(s: GameState, selected: PieceKind | null, dt: number) {
+  update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number) {
     const hp = Math.max(0, s.radioHp);
     const frac = hp / this.cfg.radio.vida;
     this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${this.cfg.radio.vida}`;
@@ -99,8 +115,12 @@ export class Hud {
 
     for (const slot of this.el.toolbar.querySelectorAll<HTMLElement>('.slot')) {
       const k = slot.dataset.k!;
-      slot.classList.toggle('active', k === (selected ?? 'arma'));
-      if (k !== 'arma') slot.classList.toggle('poor', s.scrap < this.cfg.piezas[k as PieceKind].coste);
+      slot.classList.toggle('active', k === active);
+      if (slot.classList.contains('weapon')) {
+        const a = me?.ammo[k as WeaponKind] ?? -1;
+        slot.querySelector('.cost')!.textContent = a < 0 ? '∞' : `${a} disparos`;
+        slot.classList.toggle('poor', a === 0);
+      } else slot.classList.toggle('poor', s.scrap < this.cfg.piezas[k as PieceKind].coste);
     }
 
     if (this.toastTimer > 0) {

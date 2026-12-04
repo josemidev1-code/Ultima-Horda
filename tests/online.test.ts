@@ -33,6 +33,19 @@ describe('cooperativo por sala', () => {
     expect(guest.game.state.players.length).toBe(2);
   });
 
+  it('el arma que elige el invitado llega al anfitrión y dispara con ella', async () => {
+    const { host, guest, bus } = await room();
+    for (let i = 0; i < 40; i++) {
+      guest.tick(1 / 30, { mx: 0, my: 0, aim: Math.PI, shoot: i > 20, weapon: 'bazuca' });
+      host.tick(1 / 30, idle);
+      bus.flush();
+    }
+    const gp = host.game.state.players.find((p) => p.slot === 1)!;
+    expect(gp.weapon).toBe('bazuca');
+    expect(gp.ammo.bazuca).toBeLessThan(CONFIG.armas.bazuca.municionInicial);
+    expect(guest.game.state.players.find((p) => p.slot === 1)!.weapon).toBe('bazuca');
+  });
+
   it('un tercero no puede entrar en una sala llena', async () => {
     const { bus } = await room();
     const third = GuestSession.join(new MemoryTransport(bus), 'TEST1', 'tercero');

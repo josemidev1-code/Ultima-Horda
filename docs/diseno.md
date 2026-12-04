@@ -11,26 +11,48 @@ radio no se puede reparar, así que cada golpe que llega cuenta.
 
 ## Controles
 
+El juego es en **primera persona**: ves el patio desde los ojos de tu superviviente, con el arma
+en la mano. Haz clic en la pantalla para que el juego capture el ratón (`Esc` lo suelta).
+
 | Acción | Control |
 | --- | --- |
-| Moverse | `W` `A` `S` `D` (o flechas) |
-| Apuntar | Ratón |
+| Moverse | `W` `A` `S` `D` (o flechas), relativo a donde miras |
+| Mirar y apuntar | Ratón |
 | Disparar | Clic izquierdo (mantener para ráfaga) |
-| Elegir pieza | `1` Barricada · `2` Pinchos · `3` Trampa de ralentización |
-| Volver al arma | `Q`, `Esc` o clic derecho |
-| Colocar pieza | Clic izquierdo con una pieza elegida (mantener y arrastrar para construir en línea) |
+| Armas | `1` Pistola · `2` Escopeta · `3` Bazuca |
+| Piezas | `4` Barricada · `5` Pinchos · `6` Trampa de ralentización |
+| Cambiar de arma o pieza | Rueda del ratón |
+| Volver al arma | `Q` o clic derecho |
+| Colocar pieza | Clic izquierdo mirando al suelo (hasta 7 casillas de distancia). Mantén y barre para construir en línea |
+| Vista cenital para planear | `C` (vuelve a pulsar para regresar a primera persona) |
 | Empezar la oleada sin esperar | `Enter` |
 | Mostrar u ocultar la ruta prevista de los zombis | `V` |
 | Mostrar u ocultar los controles | `H` |
 | Reiniciar al terminar | `R` o botón *Reiniciar partida* |
 
+## Armas
+
+| Arma | Daño | Cadencia | Alcance | Munición |
+| --- | --- | --- | --- | --- |
+| Pistola | 12 | 5,5 disparos/s | 15 | Infinita |
+| Escopeta | 7 perdigones × 10 en abanico | 1 cada 0,8 s | 8 | 16 al empezar, +10 por oleada superada |
+| Bazuca | Cohete que explota: 130 en el centro, 65 en el borde (radio 2,3) | 1 cada 1,5 s | 22 | 4 al empezar, +3 por oleada superada |
+
+Cada jugador tiene su propia munición. Al quedarte sin cartuchos o cohetes aparece un aviso; la
+pistola siempre funciona. La bazuca se lleva grupos enteros, así que conviene guardarla para cuando
+los zombis se amontonan en un embudo o contra una barricada.
+
 ## Cámara e interfaz
 
-- Cámara elevada en diagonal, fija, que encuadra todo el patio: se ven la radio y las dos puertas.
+- Primera persona con una mira en el centro. El arma se ve abajo a la derecha, con retroceso al
+  disparar. El compañero ve tu modelo con el arma que llevas.
+- La tecla `C` cambia a una cámara elevada en diagonal que encuadra todo el patio: sirve para
+  planear las defensas y ver por dónde vienen los zombis. En esa vista se apunta con el cursor.
 - Arriba a la izquierda: vida de la radio, chatarra, oleada actual y zombis abatidos.
 - Arriba en el centro: fase (preparación con cuenta atrás, u oleada con zombis restantes).
 - Abajo: barra de piezas con su coste. Abajo a la izquierda: controles y leyenda de zombis.
-- Con una pieza elegida aparece la cuadrícula de construcción y una vista previa bajo el cursor:
+- Con una pieza elegida aparece la cuadrícula de construcción y una vista previa donde apunta la mira
+  (o bajo el cursor en la vista cenital):
   **verde** si se puede colocar, **roja** si la casilla está ocupada, fuera de la zona o falta chatarra.
   Un texto junto al cursor explica el motivo.
 - Durante la preparación (y mientras construyes) se dibuja la **ruta prevista** del zombi común desde
@@ -105,8 +127,9 @@ Es decir, construir es lo que decide la partida.
 
 ### Disparo
 
-Disparo instantáneo (12 de daño, unos 5,5 disparos por segundo, alcance 15 casillas). Las balas pasan por encima
-de las barricadas pero no atraviesan muros ni contenedores.
+Las balas y los cohetes pasan por encima de las barricadas pero no atraviesan muros ni contenedores.
+Apuntar arriba o abajo no cambia a quién das: cuenta la dirección horizontal de la mira.
+Los zombis y los jugadores no se atraviesan: se empujan entre sí.
 
 ## Configuración
 

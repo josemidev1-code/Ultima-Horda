@@ -72,7 +72,9 @@ export function makePlayer(slot: number) {
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), mat(c, { emissive: c }));
   tip.position.set(-0.24, 1.36, 0.06);
   // Arma apuntando a +X local.
-  const gun = box(0.46, 0.1, 0.1, mat(0x1b1d22, { metal: 0.6, rough: 0.4 }), 0.28, 0.68, 0.12);
+  const gun = new THREE.Group();
+  gun.name = 'arma';
+  gun.position.set(0.22, 0.72, 0.14);
   g.add(body, legs, head, cap, pack, antenna, tip, gun);
   // Aro de color en el suelo para distinguir a cada jugador.
   const ring = new THREE.Mesh(
@@ -214,4 +216,63 @@ export function makeRadio() {
   beacon.position.set(-0.45, 1.2 + H + 0.08, -0.45);
   g.add(beacon);
   return { group: g, beacon, panel };
+}
+
+// ---------- Armas (apuntan hacia -Z, como la cámara) ----------
+export function makeWeapon(kind: import('../config').WeaponKind) {
+  const g = new THREE.Group();
+  const dark = mat(0x1d2026, { metal: 0.6, rough: 0.45 });
+  const steel = mat(0x6c7480, { metal: 0.8, rough: 0.3 });
+  const zBox = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+    const b = box(w, h, d, m, x, y, z);
+    b.castShadow = false;
+    return b;
+  };
+  const tube = (r: number, len: number, m: THREE.Material, x: number, y: number, z: number, seg = 10) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m);
+    c.rotation.x = Math.PI / 2;
+    c.position.set(x, y, z);
+    return c;
+  };
+  if (kind === 'pistola') {
+    g.add(zBox(0.07, 0.08, 0.3, dark, 0, 0.02, -0.1)); // corredera
+    g.add(zBox(0.06, 0.16, 0.08, mat(0x2b2f36), 0, -0.08, 0.0)); // empuñadura
+    g.add(zBox(0.072, 0.012, 0.22, mat(PALETTE.sodio, { emissive: PALETTE.sodio }), 0, 0.066, -0.1)); // franja
+    g.add(tube(0.018, 0.06, steel, 0, 0.02, -0.28));
+  } else if (kind === 'escopeta') {
+    g.add(tube(0.028, 0.7, steel, -0.03, 0.03, -0.38));
+    g.add(tube(0.028, 0.7, steel, 0.03, 0.03, -0.38));
+    g.add(zBox(0.11, 0.07, 0.22, mat(0x6b4426), 0, -0.03, -0.3)); // corredera de bombeo
+    g.add(zBox(0.1, 0.12, 0.22, dark, 0, 0.0, -0.02)); // cajón
+    const stock = zBox(0.08, 0.13, 0.3, mat(0x7a4a28), 0, -0.07, 0.2);
+    stock.rotation.x = -0.2;
+    g.add(stock);
+  } else {
+    // Bazuca: tubo verde oliva con banda de peligro y cohete asomando.
+    const olive = mat(0x4d5a2e, { rough: 0.7 });
+    g.add(tube(0.085, 1.0, olive, 0, 0.04, -0.2, 12));
+    g.add(tube(0.1, 0.12, mat(PALETTE.peligro), 0, 0.04, -0.55, 12));
+    g.add(tube(0.11, 0.08, dark, 0, 0.04, 0.32, 12));
+    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), mat(0xc0392b, { rough: 0.5 }));
+    warhead.rotation.x = -Math.PI / 2;
+    warhead.position.set(0, 0.04, -0.78);
+    warhead.name = 'cohete';
+    g.add(warhead);
+    g.add(zBox(0.04, 0.08, 0.1, dark, 0.09, 0.12, -0.15)); // mira
+    g.add(zBox(0.05, 0.16, 0.06, dark, 0, -0.09, -0.05)); // empuñadura
+  }
+  return g;
+}
+
+export function makeRocket() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.35, 8), mat(0x4d5a2e));
+  body.rotation.z = Math.PI / 2;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 8), mat(0xc0392b));
+  tip.rotation.z = -Math.PI / 2;
+  tip.position.x = 0.25;
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb040 }));
+  flame.position.x = -0.22;
+  g.add(body, tip, flame);
+  return g;
 }

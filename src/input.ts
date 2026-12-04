@@ -7,8 +7,38 @@ export class Input {
   pressed: string[] = [];
   clicked = false;
   rightClicked = false;
+  /** Movimiento del ratón acumulado con el puntero capturado (primera persona). */
+  look = { dx: 0, dy: 0 };
+  wheel = 0;
+  readonly target: HTMLElement;
+
+  get locked() {
+    return document.pointerLockElement === this.target;
+  }
+  lock() {
+    if (!this.locked) void this.target.requestPointerLock?.()?.catch?.(() => {});
+  }
+  unlock() {
+    if (this.locked) document.exitPointerLock();
+  }
 
   constructor(target: HTMLElement) {
+    this.target = target;
+    window.addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      // Algunos navegadores mandan saltos enormes al capturar el ratón: se descartan.
+      if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
+      this.look.dx += e.movementX;
+      this.look.dy += e.movementY;
+    });
+    target.addEventListener(
+      'wheel',
+      (e) => {
+        this.wheel += Math.sign(e.deltaY);
+        e.preventDefault();
+      },
+      { passive: false },
+    );
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       const k = e.key.toLowerCase();
@@ -52,5 +82,8 @@ export class Input {
     this.pressed = [];
     this.clicked = false;
     this.rightClicked = false;
+    this.look.dx = 0;
+    this.look.dy = 0;
+    this.wheel = 0;
   }
 }

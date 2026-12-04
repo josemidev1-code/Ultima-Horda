@@ -1,5 +1,5 @@
 import './style.css';
-import { CONFIG, type PieceKind } from './config';
+import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { Input } from './input';
 import { Renderer } from './render/scene';
 import { LocalSession, type Session } from './net/session';
@@ -8,7 +8,7 @@ import { GuestSession } from './net/guest';
 import { newPeerId, newRoomCode, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
-import { Hud, PIECE_ORDER, reasonText } from './ui/hud';
+import { Hud, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent } from './sim/types';
 import { YardMap } from './sim/grid';
 
@@ -19,6 +19,13 @@ const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 
 let session: Session | null = null;
 let selected: PieceKind | null = null;
+let weapon: WeaponKind = 'pistola';
+let view: 'fps' | 'top' = 'fps';
+let yaw = -Math.PI / 2;
+let pitch = -0.12;
+const BUILD_REACH = 7; // casillas: hasta dónde se puede construir en primera persona
+const SENS = 0.0024;
+let debugLog: GameEvent[] | null = null;
 let showRoutes = true;
 let lastBuildCell = -1;
 let endShown = false;
@@ -32,6 +39,7 @@ function makeTransport(room: string): Transport {
 }
 
 function showMenu(message = '') {
+  input.unlock();
   const s = hud.screen(`
     <div class="card panel">
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
@@ -100,6 +108,11 @@ function start(sess: Session) {
   session?.dispose();
   session = sess;
   selected = null;
+  weapon = 'pistola';
+  yaw = -Math.PI / 2;
+  pitch = -0.12;
+  renderer.localId = sess.myId;
+  renderer.localSlot = sess.mySlot;
   endShown = false;
   renderer.clearTransient();
   hud.screen(null);
@@ -111,6 +124,7 @@ function start(sess: Session) {
 
 function showEnd(victory: boolean) {
   if (!session) return;
+  input.unlock();
   const st = session.game.state;
   const s = hud.screen(`
     <div class="card panel">
@@ -142,45 +156,96 @@ function frame(now: number) {
   if (session) {
     const game = session.game;
     const me = game.state.players.find((p) => p.id === session!.myId);
-    const pick = renderer.pick(input.mouseNdc.x, input.mouseNdc.y);
     const ended = game.state.phase === 'victoria' || game.state.phase === 'derrota';
+    const fps = view === 'fps';
+    renderer.viewMode = view;
 
+    // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C para la vista cenital.
+    const pickSlot = (i: number) => {
+      const k = SLOTS[(i + SLOTS.length) % SLOTS.length];
+      if ((WEAPON_ORDER as string[]).includes(k)) {
+        weapon = k as WeaponKind;
+        selected = null;
+      } else selected = k as PieceKind;
+    };
     for (const k of input.pressed) {
       const n = Number(k);
-      if (n >= 1 && n <= PIECE_ORDER.length) selected = PIECE_ORDER[n - 1];
+      if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
       else if (k === 'q' || k === 'escape') selected = null;
       else if (k === 'enter') session.send({ t: 'listo' });
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'v') showRoutes = !showRoutes;
-      else if (k === 'r' && ended) restart();
+      else if (k === 'c') {
+        view = view === 'fps' ? 'top' : 'fps';
+        if (view === 'top') input.unlock();
+      } else if (k === 'r' && ended) restart();
     }
+    if (input.wheel) pickSlot(SLOTS.indexOf(selected ?? weapon) + input.wheel);
     if (input.rightClicked) selected = null;
 
-    // Construcción: vista previa bajo el cursor y colocación al hacer clic.
+    // En primera persona el primer clic solo captura el ratón.
+    let clicked = input.clicked;
+    let held = input.mouseDown;
+    if (fps && !input.locked) {
+      if (clicked && !ended) input.lock();
+      clicked = false;
+      held = false;
+    }
+    if (fps) {
+      yaw += input.look.dx * SENS;
+      pitch = Math.max(-1.25, Math.min(1.1, pitch - input.look.dy * SENS));
+    }
+
+    // Dónde apunta el jugador: en primera persona, el centro de la pantalla.
+    const pick = fps ? renderer.pick(0, 0) : renderer.pick(input.mouseNdc.x, input.mouseNdc.y);
+    const tipAt = fps ? { x: window.innerWidth / 2, y: window.innerHeight / 2 } : mouseScreen;
+
     let shoot = false;
-    if (selected && pick && !ended) {
-      const block = game.canBuild(selected, pick.cx, pick.cy);
-      renderer.setGhost(selected, pick.cx, pick.cy, block);
-      hud.tip(mouseScreen.x, mouseScreen.y, block ? reasonText(block) : `${CONFIG.piezas[selected].nombre} · ${CONFIG.piezas[selected].coste}`, !!block);
-      const cell = pick.cy * game.map.w + pick.cx;
-      if (input.clicked || (input.mouseDown && cell !== lastBuildCell)) {
-        lastBuildCell = cell;
-        if (game.map.inside(pick.cx, pick.cy)) session.send({ t: 'construir', slot: session.mySlot, kind: selected, cx: pick.cx, cy: pick.cy });
+    if (selected && !ended) {
+      const far = !pick || !me || Math.hypot(pick.x - me.x, pick.y - me.y) > BUILD_REACH;
+      if (pick && !far) {
+        const block = game.canBuild(selected, pick.cx, pick.cy);
+        renderer.setGhost(selected, pick.cx, pick.cy, block);
+        hud.tip(tipAt.x, tipAt.y, block ? reasonText(block) : `${CONFIG.piezas[selected].nombre} · ${CONFIG.piezas[selected].coste}`, !!block);
+        const cell = pick.cy * game.map.w + pick.cx;
+        if (clicked || (held && cell !== lastBuildCell)) {
+          lastBuildCell = cell;
+          if (game.map.inside(pick.cx, pick.cy)) session.send({ t: 'construir', slot: session.mySlot, kind: selected, cx: pick.cx, cy: pick.cy });
+        }
+      } else {
+        renderer.setGhost(null, 0, 0, null);
+        hud.tip(tipAt.x, tipAt.y, reasonText('lejos'), true);
       }
     } else {
       renderer.setGhost(null, 0, 0, null);
       hud.tip(0, 0, null, false);
-      shoot = input.mouseDown;
+      shoot = held;
     }
-    if (!input.mouseDown) lastBuildCell = -1;
+    if (!held) lastBuildCell = -1;
 
+    // Movimiento: en primera persona, relativo a hacia dónde miras.
     const mv = input.move();
-    const aim = me && pick ? Math.atan2(pick.y - me.y, pick.x - me.x) : (me?.aim ?? 0);
-    const events: GameEvent[] = session.tick(dt, { mx: mv.x, my: mv.y, aim, shoot });
+    let mx = mv.x;
+    let my = mv.y;
+    let aim = me?.aim ?? 0;
+    if (fps) {
+      const f = { x: Math.cos(yaw), y: Math.sin(yaw) };
+      const r = { x: -f.y, y: f.x };
+      mx = f.x * -mv.y + r.x * mv.x;
+      my = f.y * -mv.y + r.y * mv.x;
+      aim = yaw;
+    } else if (me && pick) {
+      aim = Math.atan2(pick.y - me.y, pick.x - me.x);
+      yaw = aim; // al volver a primera persona, miras hacia donde apuntabas
+    }
+    const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon });
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0);
 
+    if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
       if (ev.t === 'oleada') hud.banner(`OLEADA ${ev.n}`);
       if (ev.t === 'construido' && ev.slot !== session.mySlot) hud.toast('Tu compañero ha construido');
+      if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
     if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
@@ -201,10 +266,13 @@ function frame(now: number) {
 
     renderer.handleEvents(events);
     renderer.sync(st, dt, session.smooth);
-    hud.update(st, selected, dt);
+    hud.update(st, selected ?? weapon, me, dt);
     hud.net(session.status());
+    hud.view(fps, input.locked, !endShown);
   } else {
+    renderer.viewMode = 'top';
     renderer.sync({ ...idleState }, dt, 1);
+    hud.view(false, false, false);
   }
   renderer.render();
   input.endFrame();
@@ -225,6 +293,21 @@ requestAnimationFrame(frame);
   },
   start: () => start(new LocalSession()),
   showMenu,
+  renderer,
+  startLog() {
+    debugLog = [];
+    return debugLog;
+  },
+  get log() {
+    return debugLog;
+  },
+  setView(v: 'fps' | 'top') {
+    view = v;
+  },
+  look(y: number, p: number) {
+    yaw = y;
+    pitch = p;
+  },
   /** Posición en pantalla (px) del centro de una casilla. */
   cellToScreen(cx: number, cy: number) {
     const v = renderer.project(cx + 0.5, cy + 0.5);

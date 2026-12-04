@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { GameConfig, PieceKind } from '../config';
 import { Cell, type YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
-import { makePiece, makePlayer, makeRadio, makeZombie, mat, PALETTE } from './models';
+import type { WeaponKind } from '../config';
+import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE } from './models';
 
 interface Fx {
   obj: THREE.Object3D;
@@ -35,6 +36,16 @@ export class Renderer {
   private ringTimer = 0;
   private shake = 0;
   private camBase = new THREE.Vector3();
+  // Primera persona
+  viewMode: 'fps' | 'top' = 'fps';
+  localId: string | null = null;
+  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false };
+  private viewmodel = new THREE.Group();
+  private viewWeapon: WeaponKind | null = null;
+  private recoil = 0;
+  private bob = 0;
+  private muzzle: THREE.PointLight;
+  private rockets = new Map<number, THREE.Group>();
   private time = 0;
 
   constructor(
@@ -51,7 +62,7 @@ export class Renderer {
 
     this.scene.background = new THREE.Color(PALETTE.cielo);
     this.scene.fog = new THREE.Fog(PALETTE.niebla, 28, 60);
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.03, 200);
 
     this.buildLights();
     this.buildYard();
@@ -70,6 +81,13 @@ export class Renderer {
     this.ghost.visible = false;
     this.scene.add(this.ghost);
     this.scene.add(this.routeDots);
+
+    // Arma en la mano: cuelga de la cámara.
+    this.scene.add(this.camera);
+    this.camera.add(this.viewmodel);
+    this.muzzle = new THREE.PointLight(0xffc070, 0, 6, 2);
+    this.muzzle.position.set(0.25, -0.15, -1.1);
+    this.camera.add(this.muzzle);
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -197,9 +215,50 @@ export class Renderer {
     const cx = this.map.w / 2;
     const cz = this.map.h / 2;
     this.camBase.set(cx, 25 * fit, cz + 17 * fit);
-    this.camera.position.copy(this.camBase);
-    this.camera.lookAt(cx, 0, cz + 0.8);
+    this.placeCamera();
+  }
+
+  /** Vista en primera persona desde los ojos del jugador local. */
+  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean) {
+    this.fp = { x, z, yaw, pitch, moving };
+  }
+
+  private placeCamera() {
+    if (this.viewMode === 'fps') {
+      this.camera.fov = 72;
+      const eye = 1.55 + Math.abs(Math.sin(this.bob)) * 0.04;
+      this.camera.position.set(this.fp.x, eye, this.fp.z);
+      const cp = Math.cos(this.fp.pitch);
+      this.camera.lookAt(
+        this.fp.x + Math.cos(this.fp.yaw) * cp,
+        eye + Math.sin(this.fp.pitch),
+        this.fp.z + Math.sin(this.fp.yaw) * cp,
+      );
+    } else {
+      this.camera.fov = 40;
+      this.camera.position.copy(this.camBase);
+      this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + 0.8);
+    }
+    this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
     this.camera.updateProjectionMatrix();
+  }
+
+  private setViewWeapon(kind: WeaponKind) {
+    if (this.viewWeapon === kind) return;
+    this.viewWeapon = kind;
+    this.viewmodel.clear();
+    const w = makeWeapon(kind);
+    w.traverse((o) => {
+      // Que el arma no se meta dentro de las paredes cercanas.
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m) {
+        (o as THREE.Mesh).castShadow = false;
+      }
+    });
+    w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
+    if (kind === 'bazuca') w.position.set(0.06, -0.02, 0.05);
+    this.viewmodel.add(w);
+    this.recoil = -0.6; // animación de sacar el arma
   }
 
   project(x: number, z: number) {
@@ -284,6 +343,19 @@ export class Renderer {
       obj.position.x += (p.x - obj.position.x) * k;
       obj.position.z += (p.y - obj.position.z) * k;
       obj.rotation.y = -p.aim;
+      const mine = p.id === this.localId;
+      obj.visible = !(mine && this.viewMode === 'fps');
+      // Arma en la mano del modelo (lo que ve el compañero).
+      const holder = obj.getObjectByName('arma')!;
+      if (holder.userData.kind !== p.weapon) {
+        holder.clear();
+        const w = makeWeapon(p.weapon);
+        w.rotation.y = -Math.PI / 2;
+        w.scale.setScalar(0.85);
+        holder.add(w);
+        holder.userData.kind = p.weapon;
+      }
+      if (mine) this.setViewWeapon(p.weapon);
     }
     for (const [id, obj] of this.players) if (!seenP.has(id)) (this.scene.remove(obj), this.players.delete(id));
 
@@ -384,15 +456,40 @@ export class Renderer {
       this.spawnSignalRing(hpFrac);
     }
 
+    // Cohetes en vuelo
+    const seenR = new Set<number>();
+    for (const r of state.rockets ?? []) {
+      seenR.add(r.id);
+      let m = this.rockets.get(r.id);
+      if (!m) {
+        m = makeRocket();
+        m.position.set(r.x, 1.1, r.y);
+        this.rockets.set(r.id, m);
+        this.scene.add(m);
+      }
+      m.position.x += (r.x - m.position.x) * k;
+      m.position.z += (r.y - m.position.z) * k;
+      m.rotation.y = -Math.atan2(r.dy, r.dx);
+      if (Math.random() < 0.6) this.burst(m.position.x, 1.1, m.position.z, 0x8a8f99, 1, 0.15);
+    }
+    for (const [id, m] of this.rockets) if (!seenR.has(id)) (this.scene.remove(m), this.rockets.delete(id));
+
+    // Arma en primera persona: balanceo al andar y retroceso al disparar.
+    if (this.fp.moving) this.bob += dt * 9;
+    this.recoil += (0 - this.recoil) * Math.min(1, dt * 12);
+    this.viewmodel.position.set(0.2 + Math.sin(this.bob) * 0.01, -0.2 + Math.abs(Math.cos(this.bob)) * 0.01 - Math.abs(this.recoil) * 0.03, -0.34 + Math.max(0, this.recoil) * 0.06);
+    this.viewmodel.rotation.x = Math.max(0, this.recoil) * 0.15;
+    this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 120);
+
     this.updateFx(dt);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 2);
     }
-    this.camera.position.set(
-      this.camBase.x + (Math.random() - 0.5) * this.shake * 0.3,
-      this.camBase.y + (Math.random() - 0.5) * this.shake * 0.3,
-      this.camBase.z,
-    );
+    this.placeCamera();
+    if (this.shake > 0) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.3;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake * (this.viewMode === 'fps' ? 0.1 : 0.3);
+    }
   }
 
   private spawnSignalRing(hpFrac: number) {
@@ -420,14 +517,24 @@ export class Renderer {
   handleEvents(events: GameEvent[]) {
     for (const ev of events) {
       if (ev.t === 'disparo') {
-        const geo = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(ev.x1, 0.68, ev.y1),
-          new THREE.Vector3(ev.x2, 0.68, ev.y2),
-        ]);
+        const mine = this.isMine(ev.slot);
+        if (mine) {
+          this.recoil = ev.weapon === 'bazuca' ? 1.6 : ev.weapon === 'escopeta' ? 1.1 : 0.6;
+          this.muzzle.intensity = 30;
+          if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
+        }
+        if (ev.weapon === 'bazuca') continue; // el cohete se dibuja aparte
+        // En primera persona la bala sale del arma (abajo a la derecha), no de los ojos.
+        const start = mine && this.viewMode === 'fps'
+          ? new THREE.Vector3(0.2, -0.16, -0.75).applyMatrix4(this.camera.matrixWorld)
+          : new THREE.Vector3(ev.x1, 1.0, ev.y1);
+        const geo = new THREE.BufferGeometry().setFromPoints([start, new THREE.Vector3(ev.x2, 1.0, ev.y2)]);
         const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: ev.hit ? 0xfff0b0 : PALETTE.jugador[ev.slot % 2], transparent: true }));
         this.scene.add(line);
         this.fx.push({ obj: line, life: 0.07, max: 0.07, update: (kk) => ((line.material as THREE.LineBasicMaterial).opacity = kk) });
-        if (ev.hit) this.burst(ev.x2, 0.7, ev.y2, 0x9be05a, 3, 0.25);
+        if (ev.hit) this.burst(ev.x2, 1.0, ev.y2, 0x9be05a, 3, 0.25);
+      } else if (ev.t === 'explosion') {
+        this.explosion(ev.x, ev.y, ev.r);
       } else if (ev.t === 'muerte') {
         const color = ev.kind === 'comun' ? PALETTE.comun : ev.kind === 'corredor' ? PALETTE.corredor : PALETTE.bruto;
         this.burst(ev.x, 0.6, ev.y, color, ev.kind === 'bruto' ? 18 : 9, 0.6);
@@ -454,6 +561,40 @@ export class Renderer {
         this.burst(x + 0.5, 0.2, y + 0.5, PALETTE.senal, 6, 0.35);
       }
     }
+  }
+
+  /** slot del jugador local, para saber qué disparos son míos. */
+  localSlot = 0;
+  private isMine(slot: number) {
+    return slot === this.localSlot;
+  }
+
+  private explosion(x: number, z: number, r: number) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, depthWrite: false }));
+    ball.position.set(x, 0.6, z);
+    this.scene.add(ball);
+    const light = new THREE.PointLight(0xff9a40, 60, r * 5, 2);
+    light.position.set(x, 1.2, z);
+    this.scene.add(light);
+    this.fx.push({
+      obj: ball,
+      life: 0.45,
+      max: 0.45,
+      update: (kk) => {
+        ball.scale.setScalar(r * (1.1 - kk * 0.8));
+        (ball.material as THREE.MeshBasicMaterial).opacity = kk;
+        (ball.material as THREE.MeshBasicMaterial).color.setHSL(0.08 * kk, 1, 0.4 + kk * 0.2);
+      },
+    });
+    this.fx.push({ obj: light, life: 0.35, max: 0.35, update: (kk) => (light.intensity = 60 * kk) });
+    this.burst(x, 0.5, z, 0xff7a20, 16, 1.2);
+    this.burst(x, 0.3, z, 0x3a3d44, 12, 0.9);
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(r * 0.7, 16), new THREE.MeshBasicMaterial({ color: 0x0b0c0e, transparent: true, opacity: 0.6, depthWrite: false }));
+    scorch.rotation.x = -Math.PI / 2;
+    scorch.position.set(x, 0.026, z);
+    this.scene.add(scorch);
+    this.fx.push({ obj: scorch, life: 10, max: 10, update: (kk) => ((scorch.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.min(1, kk * 3)) });
+    this.shake = Math.min(1, this.shake + 0.5);
   }
 
   private burst(x: number, y: number, z: number, color: number, n: number, power: number) {
