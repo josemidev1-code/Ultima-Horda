@@ -12,11 +12,26 @@ export class Input {
   wheel = 0;
   readonly target: HTMLElement;
 
+  /** Si el navegador no deja capturar el ratón (p. ej. dentro de un iframe), se mira moviéndolo sin capturar. */
+  lockFailed = false;
+  private lastX: number | null = null;
+
   get locked() {
     return document.pointerLockElement === this.target;
   }
+  /** Se puede mirar con el ratón (capturado o, si no se puede capturar, libre). */
+  get looking() {
+    return this.locked || this.lockFailed;
+  }
   lock() {
-    if (!this.locked) void this.target.requestPointerLock?.()?.catch?.(() => {});
+    if (this.locked || this.lockFailed) return;
+    try {
+      const r = this.target.requestPointerLock?.() as unknown as Promise<void> | undefined;
+      if (r && typeof r.catch === 'function') r.catch(() => (this.lockFailed = true));
+      if (!this.target.requestPointerLock) this.lockFailed = true;
+    } catch {
+      this.lockFailed = true;
+    }
   }
   unlock() {
     if (this.locked) document.exitPointerLock();
@@ -24,8 +39,18 @@ export class Input {
 
   constructor(target: HTMLElement) {
     this.target = target;
+    document.addEventListener('pointerlockerror', () => (this.lockFailed = true));
     window.addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      if (!this.locked) {
+        // Modo sin captura: girar según cuánto se mueve el ratón.
+        if (this.lockFailed) {
+          const dx = this.lastX === null ? 0 : e.clientX - this.lastX;
+          this.lastX = e.clientX;
+          this.look.dx += dx * 1.6;
+          this.look.dy += e.movementY * 1.6;
+        }
+        return;
+      }
       // Algunos navegadores mandan saltos enormes al capturar el ratón: se descartan.
       if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
       this.look.dx += e.movementX;

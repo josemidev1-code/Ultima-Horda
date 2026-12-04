@@ -186,7 +186,7 @@ function frame(now: number) {
     // En primera persona el primer clic solo captura el ratón.
     let clicked = input.clicked;
     let held = input.mouseDown;
-    if (fps && !input.locked) {
+    if (fps && !input.looking) {
       if (clicked && !ended) input.lock();
       clicked = false;
       held = false;
@@ -268,7 +268,7 @@ function frame(now: number) {
     renderer.sync(st, dt, session.smooth);
     hud.update(st, selected ?? weapon, me, dt);
     hud.net(session.status());
-    hud.view(fps, input.locked, !endShown);
+    hud.view(fps, input.looking, !endShown);
   } else {
     renderer.viewMode = 'top';
     renderer.sync({ ...idleState }, dt, 1);
