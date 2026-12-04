@@ -1,10 +1,10 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
-import type { GameConfig, PieceKind } from '../config';
+import type { GameConfig, PieceKind, ZombieKind } from '../config';
 import { Cell, type YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
-import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE } from './models';
+import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE, type ZombieRig } from './models';
 
 interface Fx {
   obj: THREE.Object3D;
@@ -21,7 +21,12 @@ export class Renderer {
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   private players = new Map<string, THREE.Group>();
-  private zombies = new Map<number, { group: THREE.Group; inner: THREE.Group; bar: THREE.Mesh; slow: THREE.Mesh; maxHp: number }>();
+  private zombies = new Map<
+    number,
+    { rig: ZombieRig; bar: THREE.Mesh; slow: THREE.Mesh; maxHp: number; lastHp: number; flash: number; kind: ZombieKind; phase: number; rise: number }
+  >();
+  /** Zombis que han muerto este fotograma (para animar su caída en vez de borrarlos sin más). */
+  private dying = new Set<number>();
   private pieces = new Map<number, { obj: THREE.Group; kind: PieceKind; bar?: THREE.Mesh }>();
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
@@ -66,6 +71,7 @@ export class Renderer {
 
     this.buildLights();
     this.buildYard();
+    this.buildDecor();
     this.radio = makeRadio();
     const r = cfg.mapa.radio;
     this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
@@ -185,6 +191,121 @@ export class Renderer {
         lamp.position.set(gx + 0.5, 1.5, gy + 0.5);
         this.scene.add(lamp);
       }
+    }
+  }
+
+  /** Detalles fuera del patio: coches calcinados, bidones ardiendo, árboles secos y ceniza en el aire. */
+  private buildDecor() {
+    const W = this.map.w;
+    const H = this.map.h;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const add = (o: THREE.Object3D) => (this.scene.add(o), o);
+    const around = (min: number, max: number) => {
+      // Punto aleatorio en el anillo exterior (fuera de los muros y lejos de las puertas).
+      for (;;) {
+        const x = -max + rnd() * (W + max * 2);
+        const z = -max + rnd() * (H + max * 2);
+        const dx = Math.max(-x, 0, x - W);
+        const dz = Math.max(-z, 0, z - H);
+        const d = Math.hypot(dx, dz);
+        const nearGate = (x < 0 || x > W) && Math.abs(z - H / 2) < 4;
+        if (d >= min && d <= max && !nearGate) return { x, z };
+      }
+    };
+    // Coches calcinados.
+    for (let i = 0; i < 5; i++) {
+      const p = around(2.5, 9);
+      const car = new THREE.Group();
+      const body = mat([0x3a2a22, 0x2a3036, 0x4a3a2a][i % 3], { rough: 0.95 });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 1.1), body);
+      b1.position.y = 0.45;
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.0), body);
+      b2.position.set(-0.15, 0.95, 0);
+      b1.castShadow = b2.castShadow = true;
+      car.add(b1, b2);
+      for (const [wx, wz] of [[0.7, 0.55], [-0.7, 0.55], [0.7, -0.55], [-0.7, -0.55]]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 8), mat(0x111214));
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, 0.2, wz);
+        car.add(w);
+      }
+      car.position.set(p.x, 0, p.z);
+      car.rotation.y = rnd() * Math.PI;
+      car.rotation.z = (rnd() - 0.5) * 0.12;
+      add(car);
+    }
+    // Árboles secos.
+    for (let i = 0; i < 14; i++) {
+      const p = around(4, 16);
+      const tree = new THREE.Group();
+      const bark = mat(0x2a221c);
+      const h = 2.5 + rnd() * 2.5;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, h, 5), bark);
+      trunk.position.y = h / 2;
+      tree.add(trunk);
+      for (let j = 0; j < 4; j++) {
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.07, 1.2 + rnd(), 4), bark);
+        br.position.y = h * (0.55 + j * 0.1);
+        br.rotation.z = (j % 2 ? 1 : -1) * (0.6 + rnd() * 0.5);
+        br.rotation.y = rnd() * Math.PI * 2;
+        br.position.x = Math.sin(br.rotation.z) * -0.4;
+        tree.add(br);
+      }
+      tree.position.set(p.x, 0, p.z);
+      tree.rotation.y = rnd() * 6;
+      add(tree);
+    }
+    // Bidones con fuego: luz cálida que parpadea.
+    for (let i = 0; i < 4; i++) {
+      const p = around(1.2, 4);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 10), mat(0x5a3a28, { metal: 0.3 }));
+      barrel.position.set(p.x, 0.4, p.z);
+      barrel.castShadow = true;
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
+      fire.position.set(p.x, 1.0, p.z);
+      const light = new THREE.PointLight(0xff7a2a, 8, 7, 1.6);
+      light.position.set(p.x, 1.4, p.z);
+      add(barrel);
+      add(fire);
+      add(light);
+      this.fires.push({ fire, light, seed: rnd() * 10 });
+    }
+    // Ceniza flotando.
+    const N = 260;
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = -6 + rnd() * (W + 12);
+      pos[i * 3 + 1] = rnd() * 6;
+      pos[i * 3 + 2] = -6 + rnd() * (H + 12);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.ash = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xc9b9a6, size: 0.04, transparent: true, opacity: 0.4, depthWrite: false }));
+    add(this.ash);
+  }
+
+  private fires: { fire: THREE.Mesh; light: THREE.PointLight; seed: number }[] = [];
+  private ash: THREE.Points | null = null;
+
+  private updateDecor(dt: number) {
+    for (const f of this.fires) {
+      const n = Math.sin(this.time * 13 + f.seed) * 0.5 + Math.sin(this.time * 7.3 + f.seed * 2) * 0.5;
+      f.light.intensity = 7 + n * 2.5;
+      f.fire.scale.set(1 + n * 0.1, 1 + n * 0.25, 1 + n * 0.1);
+      f.fire.rotation.y += dt * 2;
+    }
+    if (this.ash) {
+      const p = this.ash.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        let y = p.getY(i) - dt * 0.25;
+        if (y < 0) y = 6;
+        p.setY(i, y);
+        let x = p.getX(i) + Math.sin(this.time * 0.6 + i) * dt * 0.15 + dt * 0.12;
+        if (x > this.map.w + 6) x = -6;
+        p.setX(i, x);
+      }
+      p.needsUpdate = true;
     }
   }
 
@@ -326,6 +447,7 @@ export class Renderer {
 
   sync(state: GameState, dt: number, smooth: number) {
     this.time += dt;
+    this.updateDecor(dt);
     const k = 1 - Math.pow(1 - smooth, dt * 60);
 
     // Jugadores
@@ -365,47 +487,135 @@ export class Renderer {
       seenZ.add(z.id);
       let e = this.zombies.get(z.id);
       if (!e) {
-        const { group, inner } = makeZombie(z.kind);
-        inner.scale.setScalar(1.3);
+        const rig = makeZombie(z.kind, z.id);
+        rig.inner.scale.setScalar(1.3);
         const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.07), new THREE.MeshBasicMaterial({ color: 0xff4040, depthTest: false }));
         bar.renderOrder = 10;
-        bar.position.y = z.kind === 'bruto' ? 2.3 : z.kind === 'hinchado' ? 1.9 : 1.8;
-        group.add(bar);
+        bar.position.y = z.kind === 'bruto' ? 2.4 : 1.9;
+        rig.group.add(bar);
         const slow = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 16), new THREE.MeshBasicMaterial({ color: PALETTE.lento, transparent: true, opacity: 0.8 }));
         slow.rotation.x = -Math.PI / 2;
         slow.position.y = 0.06;
-        group.add(slow);
-        group.position.set(z.x, 0, z.y);
-        e = { group, inner, bar, slow, maxHp: z.maxHp };
+        rig.group.add(slow);
+        rig.group.position.set(z.x, 0, z.y);
+        rig.group.rotation.y = -z.heading;
+        // Aparece saliendo del suelo.
+        rig.inner.position.y = -1.2;
+        e = { rig, bar, slow, maxHp: z.maxHp, lastHp: z.hp, flash: 0, kind: z.kind, phase: Math.random() * 6, rise: 1 };
         this.zombies.set(z.id, e);
-        this.scene.add(group);
+        this.scene.add(rig.group);
       }
-      e.group.position.x += (z.x - e.group.position.x) * k;
-      e.group.position.z += (z.y - e.group.position.z) * k;
-      e.group.rotation.y = -z.heading;
-      const t = this.time * (z.kind === 'corredor' ? 14 : z.kind === 'bruto' || z.kind === 'hinchado' ? 4 : 7) + z.id;
-      if (z.mode === 'andar') {
-        e.inner.position.y = Math.abs(Math.sin(t)) * 0.06;
-        e.inner.rotation.x = Math.sin(t) * 0.08;
-        e.inner.position.x = 0;
+      const { rig } = e;
+      e.rig.group.position.x += (z.x - rig.group.position.x) * k;
+      e.rig.group.position.z += (z.y - rig.group.position.z) * k;
+      // Gira con suavidad hacia donde va.
+      let dh = -z.heading - rig.group.rotation.y;
+      dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      rig.group.rotation.y += dh * Math.min(1, dt * 10);
+
+      // Ciclo de paso: la velocidad de la animación sigue a la del zombi.
+      const speed = this.cfg.zombis[z.kind].velocidad * (z.slowed ? 0.4 : 1);
+      const stride = z.kind === 'corredor' ? 5.2 : z.kind === 'bruto' ? 2.6 : z.kind === 'hinchado' ? 3.6 : 3.4;
+      const walking = z.mode === 'andar';
+      if (walking) e.phase += dt * speed * stride;
+      const t = e.phase;
+      const swing = z.kind === 'corredor' ? 0.85 : z.kind === 'bruto' ? 0.4 : 0.5;
+      const ease = (target: number, cur: number, r = 12) => cur + (target - cur) * Math.min(1, dt * r);
+      if (walking) {
+        rig.legL.rotation.z = Math.sin(t) * swing;
+        rig.legR.rotation.z = -Math.sin(t) * swing;
+        // Cojera: una pierna arrastra un poco (los comunes).
+        if (z.kind === 'comun') rig.legR.rotation.z *= 0.6;
+        rig.armL.rotation.z = ease(rig.armRest + Math.sin(t * 0.5 + 1) * 0.18, rig.armL.rotation.z);
+        rig.armR.rotation.z = ease(rig.armRest + Math.sin(t * 0.5 + 2.4) * 0.18, rig.armR.rotation.z);
+        rig.armL.rotation.y = Math.sin(t * 0.5) * 0.12;
+        rig.armR.rotation.y = -Math.sin(t * 0.5) * 0.12;
+        rig.inner.position.x = ease(0, rig.inner.position.x);
+        rig.head.rotation.x = Math.sin(t * 0.5 + e.phase * 0.1) * 0.25; // cabeza ladeada
+        rig.torso.rotation.x = Math.sin(t) * (z.kind === 'bruto' ? 0.1 : 0.06);
+        if (e.rise <= 0) rig.inner.position.y = Math.abs(Math.sin(t)) * (z.kind === 'corredor' ? 0.09 : 0.05);
       } else {
-        e.inner.position.x = Math.max(0, Math.sin(this.time * 9 + z.id)) * 0.18; // embestida
-        e.inner.rotation.x = 0;
+        // Ataque: levanta los brazos y los deja caer sobre la barricada o la radio.
+        const cyc = this.cfg.zombis[z.kind].cadenciaGolpe;
+        const a = (this.time + z.id * 0.37) % cyc / cyc; // 0..1
+        const lift = a < 0.7 ? a / 0.7 : 1 - (a - 0.7) / 0.3; // sube despacio, baja de golpe
+        rig.armL.rotation.z = rig.armRest + 0.4 + lift * 1.6;
+        rig.armR.rotation.z = rig.armRest + 0.4 + lift * 1.5;
+        rig.armL.rotation.y = rig.armR.rotation.y = 0;
+        rig.legL.rotation.z = ease(0.25, rig.legL.rotation.z);
+        rig.legR.rotation.z = ease(-0.2, rig.legR.rotation.z);
+        rig.inner.position.x = (1 - lift) * 0.14;
+        rig.torso.rotation.x = 0;
+        rig.head.rotation.x = 0;
       }
-      e.inner.scale.setScalar(z.slowed ? 1.2 : 1.3);
-      if (z.kind === 'hinchado') {
+      if (e.rise > 0) {
+        e.rise = Math.max(0, e.rise - dt * 1.6);
+        rig.inner.position.y = -1.2 * e.rise * e.rise;
+      }
+      rig.inner.rotation.x = walking ? Math.sin(t * 0.5) * 0.08 : 0;
+
+      // Destello rojo y retroceso al recibir daño.
+      if (z.hp < e.lastHp - 0.01) e.flash = 0.14;
+      e.lastHp = z.hp;
+      if (e.flash > 0) {
+        e.flash -= dt;
+        const f = Math.max(0, e.flash / 0.14);
+        for (const m of rig.mats) {
+          m.emissive.setRGB(1, 0.25, 0.2);
+          m.emissiveIntensity = f * 0.9;
+        }
+        rig.inner.rotation.z = f * 0.12;
+      } else if (rig.mats[0].emissiveIntensity) {
+        for (const m of rig.mats) m.emissiveIntensity = 0;
+        rig.inner.rotation.z = 0;
+      }
+
+      const sc = z.slowed ? 1.2 : 1.3;
+      rig.inner.scale.setScalar(sc);
+      if (rig.belly) {
         // La barriga late; más deprisa cuando está a punto de reventar.
-        const belly = e.inner.getObjectByName('barriga');
-        if (belly) belly.scale.setScalar(1 + Math.sin(this.time * (z.selfDestruct !== undefined ? 22 : 5) + z.id) * (z.selfDestruct !== undefined ? 0.12 : 0.04));
+        const near = z.selfDestruct !== undefined;
+        rig.belly.scale.setScalar(1 + Math.sin(this.time * (near ? 22 : 5) + z.id) * (near ? 0.14 : 0.05));
       }
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
       e.bar.visible = frac < 0.999;
       e.bar.scale.x = frac;
       e.bar.quaternion.copy(this.camera.quaternion);
-      e.bar.quaternion.premultiply(e.group.quaternion.clone().invert());
+      e.bar.quaternion.premultiply(rig.group.quaternion.clone().invert());
     }
-    for (const [id, e] of this.zombies) if (!seenZ.has(id)) (this.scene.remove(e.group), this.zombies.delete(id));
+    for (const [id, e] of this.zombies) {
+      if (seenZ.has(id)) continue;
+      this.zombies.delete(id);
+      if (!this.dying.has(id) || e.kind === 'hinchado') {
+        this.scene.remove(e.rig.group);
+        continue;
+      }
+      // Muerte: se desploma hacia atrás, se queda en el suelo un momento y se hunde.
+      this.dying.delete(id);
+      e.bar.visible = false;
+      e.slow.visible = false;
+      const g = e.rig.group;
+      const inner = e.rig.inner;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      for (const m of e.rig.mats) m.emissiveIntensity = 0;
+      this.fx.push({
+        obj: g,
+        life: 2.2,
+        max: 2.2,
+        update: (kk) => {
+          const t = 2.2 * (1 - kk);
+          const fall = Math.min(1, t / 0.45);
+          inner.rotation.z = fall * fall * 1.45; // de espaldas
+          inner.rotation.x = fall * 0.25 * side;
+          inner.position.y = t > 1.4 ? -(t - 1.4) * 0.7 : 0;
+          e.rig.armL.rotation.z = e.rig.armRest + fall * 1.2;
+          e.rig.armR.rotation.z = e.rig.armRest + fall * 0.8;
+          e.rig.legL.rotation.z = -fall * 0.3;
+        },
+      });
+    }
+    this.dying.clear();
 
     // Piezas
     const seenC = new Set<number>();
@@ -558,8 +768,9 @@ export class Renderer {
         this.fx.push({ obj: line, life: 0.06, max: 0.06, update: (kk) => ((line.material as THREE.LineBasicMaterial).opacity = kk) });
         if (ev.hit) this.burst(ev.x2, 0.9, ev.y2, 0x9be05a, 2, 0.2);
       } else if (ev.t === 'muerte') {
+        this.dying.add(ev.id);
         const color = PALETTE[ev.kind];
-        this.burst(ev.x, 0.6, ev.y, color, ev.kind === 'bruto' ? 18 : 9, 0.6);
+        this.burst(ev.x, 0.6, ev.y, color, ev.kind === 'bruto' ? 14 : 6, 0.5);
         // Mancha en el suelo.
         const stain = new THREE.Mesh(new THREE.CircleGeometry(ev.kind === 'bruto' ? 0.6 : 0.35, 9), new THREE.MeshBasicMaterial({ color: 0x1a2412, transparent: true, opacity: 0.7, depthWrite: false }));
         stain.rotation.x = -Math.PI / 2;
@@ -666,6 +877,8 @@ export class Renderer {
   clearTransient() {
     for (const f of this.fx) this.scene.remove(f.obj);
     this.fx = [];
+    for (const e of this.zombies.values()) this.scene.remove(e.rig.group);
+    this.zombies.clear();
   }
 }
 

@@ -1,0 +1,218 @@
+// Sonido sintetizado con WebAudio: no hay archivos de audio, todo se genera con osciladores y ruido.
+// Los sonidos del mundo bajan de volumen con la distancia al jugador local.
+import type { GameEvent, GameState } from './sim/types';
+import type { WeaponKind } from './config';
+
+type Pos = { x: number; y: number };
+
+export class Sfx {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private groanTimer = 2;
+  private lastHit = 0;
+  muted = false;
+
+  /** El navegador solo deja crear audio tras un gesto del usuario. */
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    try {
+      this.ctx = new AudioContext();
+    } catch {
+      return;
+    }
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.55;
+    const comp = this.ctx.createDynamicsCompressor();
+    this.master.connect(comp).connect(this.ctx.destination);
+    const len = this.ctx.sampleRate;
+    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.55;
+    return this.muted;
+  }
+
+  // ---------- Piezas básicas ----------
+
+  private env(g: GainNode, t: number, peak: number, attack: number, decay: number) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  }
+
+  private burst(vol: number, decay: number, filter: BiquadFilterType, freq: number, q = 1, delay = 0, sweepTo?: number) {
+    const c = this.ctx!;
+    const t = c.currentTime + delay;
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const f = c.createBiquadFilter();
+    f.type = filter;
+    f.frequency.setValueAtTime(freq, t);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + decay);
+    f.Q.value = q;
+    const g = c.createGain();
+    this.env(g, t, vol, 0.004, decay);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + decay + 0.05);
+  }
+
+  private tone(vol: number, type: OscillatorType, f1: number, f2: number, dur: number, delay = 0, attack = 0.005) {
+    const c = this.ctx!;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f1, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    const g = c.createGain();
+    this.env(g, t, vol, attack, dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + attack + dur + 0.05);
+  }
+
+  private att(at: Pos, me: Pos | undefined) {
+    if (!me) return 0.6;
+    const d = Math.hypot(at.x - me.x, at.y - me.y);
+    return Math.max(0.08, 1 / (1 + d * 0.18));
+  }
+
+  // ---------- Sonidos del juego ----------
+
+  shot(w: WeaponKind, v: number) {
+    if (w === 'pistola') {
+      this.burst(0.5 * v, 0.09, 'bandpass', 2200, 0.8);
+      this.tone(0.25 * v, 'square', 320, 90, 0.06);
+    } else if (w === 'escopeta') {
+      this.burst(0.9 * v, 0.28, 'lowpass', 3200, 0.7, 0, 400);
+      this.tone(0.4 * v, 'sawtooth', 140, 40, 0.18);
+      // Recarga de corredera.
+      this.burst(0.18 * v, 0.03, 'highpass', 3000, 1, 0.38);
+      this.burst(0.18 * v, 0.03, 'highpass', 2500, 1, 0.5);
+    } else {
+      this.burst(0.5 * v, 0.5, 'bandpass', 900, 0.6, 0, 200);
+      this.tone(0.2 * v, 'sawtooth', 220, 60, 0.4);
+    }
+  }
+
+  explosion(v: number, toxic = false) {
+    this.burst(1.2 * v, 1.1, 'lowpass', 1600, 0.6, 0, 80);
+    this.tone(0.7 * v, 'sine', toxic ? 90 : 70, 28, 0.7);
+    if (toxic) this.burst(0.4 * v, 0.5, 'bandpass', 600, 3, 0.05, 200); // chapoteo
+  }
+
+  hit(v: number) {
+    const now = performance.now();
+    if (now - this.lastHit < 40) return;
+    this.lastHit = now;
+    this.burst(0.25 * v, 0.06, 'bandpass', 700, 2);
+  }
+
+  groan(v: number, deep: boolean) {
+    const c = this.ctx!;
+    const t = c.currentTime;
+    const base = (deep ? 55 : 95) * (0.85 + Math.random() * 0.3);
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.linearRampToValueAtTime(base * 1.25, t + 0.35);
+    o.frequency.linearRampToValueAtTime(base * 0.8, t + 1.0);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(deep ? 380 : 650, t);
+    f.frequency.linearRampToValueAtTime(deep ? 260 : 420, t + 1);
+    f.Q.value = 4;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 7 + Math.random() * 5;
+    const lg = c.createGain();
+    lg.gain.value = base * 0.08;
+    lfo.connect(lg).connect(o.frequency);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.22 * v, t + 0.15);
+    g.gain.linearRampToValueAtTime(0.0001, t + 1.05);
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + 1.1);
+    lfo.stop(t + 1.1);
+  }
+
+  /** Reproduce lo que haya pasado en este fotograma. */
+  handle(events: GameEvent[], st: GameState, mySlot: number, me: Pos | undefined, dt: number) {
+    if (!this.ctx || this.muted) return;
+    for (const ev of events) {
+      switch (ev.t) {
+        case 'disparo':
+          this.shot(ev.weapon, ev.slot === mySlot ? 1 : this.att({ x: ev.x1, y: ev.y1 }, me) * 0.7);
+          if (ev.hit) this.hit(this.att({ x: ev.x2, y: ev.y2 }, me));
+          break;
+        case 'torreta':
+          this.burst(0.25 * this.att({ x: ev.x1, y: ev.y1 }, me), 0.05, 'highpass', 1800, 1);
+          this.tone(0.12 * this.att({ x: ev.x1, y: ev.y1 }, me), 'square', 900, 300, 0.04);
+          break;
+        case 'explosion':
+          this.explosion(this.att(ev, me));
+          break;
+        case 'revienta':
+          this.explosion(this.att(ev, me) * 0.8, true);
+          break;
+        case 'muerte':
+          if (Math.random() < 0.6) this.groan(this.att(ev, me) * 0.8, ev.kind === 'bruto');
+          this.burst(0.3 * this.att(ev, me), 0.2, 'lowpass', 500, 1, 0.1); // cae al suelo
+          break;
+        case 'golpe':
+          if (ev.target === 'radio') {
+            this.tone(0.3, 'square', 1200, 600, 0.08);
+            this.burst(0.35, 0.12, 'bandpass', 1400, 3);
+          } else this.burst(0.4 * this.att(ev, me), 0.12, 'bandpass', 380, 2.5);
+          break;
+        case 'roto':
+          this.burst(0.7, 0.45, 'lowpass', 1200, 0.8, 0, 150);
+          this.burst(0.3, 0.2, 'bandpass', 300, 3, 0.08);
+          break;
+        case 'construido':
+          if (ev.slot === mySlot) {
+            this.burst(0.35, 0.05, 'bandpass', 1200, 2);
+            this.burst(0.3, 0.05, 'bandpass', 900, 2, 0.09);
+          }
+          break;
+        case 'oleada':
+          // Sirena: grave y larga en las hordas.
+          for (let i = 0; i < (ev.jefe ? 3 : 2); i++) {
+            this.tone(0.22, 'sawtooth', 220, ev.jefe ? 160 : 330, 0.55, i * 0.6, 0.15);
+            this.tone(0.14, 'triangle', 110, ev.jefe ? 80 : 165, 0.55, i * 0.6, 0.15);
+          }
+          break;
+        case 'mejora':
+          [523, 659, 784, 1046].forEach((f, i) => this.tone(0.16, 'triangle', f, f, 0.18, i * 0.07));
+          break;
+        case 'sinMunicion':
+          if (ev.slot === mySlot) this.tone(0.2, 'square', 300, 280, 0.04);
+          break;
+        case 'fin':
+          if (ev.victoria) [392, 523, 659, 784].forEach((f, i) => this.tone(0.2, 'triangle', f, f, 0.5, i * 0.18));
+          else [330, 262, 196, 131].forEach((f, i) => this.tone(0.22, 'sawtooth', f, f * 0.97, 0.5, i * 0.25));
+          break;
+      }
+    }
+    // Gemidos de fondo mientras hay zombis cerca.
+    if (st.phase === 'oleada' && st.zombies.length) {
+      this.groanTimer -= dt;
+      if (this.groanTimer <= 0) {
+        this.groanTimer = 0.8 + Math.random() * 2.2;
+        const z = st.zombies[Math.floor(Math.random() * st.zombies.length)];
+        this.groan(this.att(z, me) * 0.7, z.kind === 'bruto');
+      }
+    }
+  }
+}

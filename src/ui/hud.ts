@@ -56,7 +56,8 @@ export class Hud {
         <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
         <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
         <kbd>C</kbd> vista cenital para planear<br/>
-        <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi · <kbd>H</kbd> ocultar
+        <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi<br/>
+        <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
         <div class="legend">
           <span><i class="swatch" style="background:#7d9a48"></i>Común</span>
           <span><i class="swatch" style="background:#d9cf6a"></i>Corredor</span>

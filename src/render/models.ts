@@ -90,73 +90,137 @@ export function makePlayer(slot: number) {
 }
 
 // ---------- Zombis: tamaño, silueta y color distintos ----------
-export function makeZombie(kind: ZombieKind) {
-  const g = new THREE.Group();
-  const inner = new THREE.Group(); // se anima (balanceo, embestida)
-  g.add(inner);
+export interface ZombieRig {
+  group: THREE.Group;
+  /** Todo el cuerpo: se balancea, embiste y se cae. */
+  inner: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Object3D;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  /** Ángulo de reposo de los brazos (hacia delante o colgando). */
+  armRest: number;
+  /** Materiales propios de este zombi, para el destello al recibir daño. */
+  mats: THREE.MeshStandardMaterial[];
+  belly?: THREE.Object3D;
+}
+
+interface Build {
+  skin: number;
+  cloth: number;
+  pants: number;
+  leg: [number, number]; // largo, grosor
+  hipZ: number;
+  torso: [number, number, number]; // x (fondo), y (alto), z (ancho)
+  lean: number;
+  head: number;
+  arm: [number, number]; // largo, grosor
+  shoulderZ: number;
+  armRest: number;
+}
+
+const BUILDS: Record<ZombieKind, Build> = {
+  comun: { skin: PALETTE.comun, cloth: 0x4a4f3a, pants: 0x2f3440, leg: [0.4, 0.12], hipZ: 0.09, torso: [0.28, 0.5, 0.42], lean: 0.2, head: 0.26, arm: [0.46, 0.09], shoulderZ: 0.26, armRest: -0.25 },
+  corredor: { skin: PALETTE.corredor, cloth: 0x6a3a2a, pants: 0x3a3a2a, leg: [0.52, 0.1], hipZ: 0.08, torso: [0.2, 0.52, 0.26], lean: 0.6, head: 0.2, arm: [0.5, 0.06], shoulderZ: 0.17, armRest: -0.9 },
+  bruto: { skin: PALETTE.bruto, cloth: 0x3c1a2a, pants: 0x2a1a22, leg: [0.5, 0.3], hipZ: 0.24, torso: [0.8, 0.8, 1.0], lean: 0.25, head: 0.26, arm: [0.85, 0.3], shoulderZ: 0.64, armRest: -1.25 },
+  hinchado: { skin: PALETTE.hinchado, cloth: 0x5a4a3a, pants: 0x4a3a2a, leg: [0.38, 0.16], hipZ: 0.15, torso: [0.3, 0.42, 0.36], lean: -0.1, head: 0.22, arm: [0.32, 0.08], shoulderZ: 0.3, armRest: -0.6 },
+};
+
+/** Material propio (no compartido) con un pequeño cambio de tono para que no haya dos zombis iguales. */
+function ownMat(color: number, vary: number, opts: { emissive?: number } = {}) {
+  const c = new THREE.Color(color);
+  c.offsetHSL(vary * 0.03, vary * 0.08, vary * 0.05);
+  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
+}
+
+export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
+  const b = BUILDS[kind];
+  const vary = Math.sin(seed * 12.9898) * 0.5; // -0.5..0.5, fijo por zombi
+  const skin = ownMat(b.skin, vary);
+  const cloth = ownMat(b.cloth, -vary);
+  const pants = ownMat(b.pants, vary);
   const eye = mat(PALETTE.ojos, { emissive: PALETTE.ojos });
-  if (kind === 'comun') {
-    const skin = mat(PALETTE.comun);
-    const cloth = mat(0x4a4f3a);
-    inner.add(box(0.3, 0.36, 0.24, cloth, 0, 0.18, 0));
-    const torso = box(0.42, 0.5, 0.3, skin, 0.04, 0.62, 0);
-    torso.rotation.z = -0.18;
-    inner.add(torso);
-    inner.add(box(0.28, 0.26, 0.26, skin, 0.14, 1.0, 0));
-    inner.add(box(0.44, 0.09, 0.09, skin, 0.26, 0.74, 0.18));
-    inner.add(box(0.44, 0.09, 0.09, skin, 0.26, 0.74, -0.18));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.29, 1.03, 0.07));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.29, 1.03, -0.07));
-  } else if (kind === 'corredor') {
-    // Alto, flaco e inclinado hacia delante.
-    const skin = mat(PALETTE.corredor);
-    inner.add(box(0.12, 0.5, 0.1, mat(0x3a3a2a), 0, 0.25, 0.08));
-    inner.add(box(0.12, 0.5, 0.1, mat(0x3a3a2a), 0, 0.25, -0.08));
-    const torso = box(0.22, 0.6, 0.2, skin, 0.12, 0.8, 0);
-    torso.rotation.z = -0.55;
-    inner.add(torso);
-    inner.add(box(0.2, 0.2, 0.18, skin, 0.36, 1.08, 0));
-    inner.add(box(0.5, 0.06, 0.06, skin, 0.4, 0.86, 0.13));
-    inner.add(box(0.5, 0.06, 0.06, skin, 0.4, 0.86, -0.13));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.47, 1.1, 0.05));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.47, 1.1, -0.05));
+  const mats = [skin, cloth, pants];
+
+  const g = new THREE.Group();
+  const inner = new THREE.Group();
+  g.add(inner);
+
+  // Piernas: pivotan en la cadera.
+  const hipY = b.leg[0];
+  const mkLeg = (z: number) => {
+    const p = new THREE.Group();
+    p.position.set(0, hipY, z);
+    p.add(box(b.leg[1], b.leg[0] * 0.95, b.leg[1], pants, 0, -b.leg[0] / 2, 0));
+    p.add(box(b.leg[1] * 1.5, 0.06, b.leg[1] * 1.1, mat(0x1d1f24), b.leg[1] * 0.25, -b.leg[0] + 0.03, 0)); // pie
+    inner.add(p);
+    return p;
+  };
+  const legL = mkLeg(b.hipZ);
+  const legR = mkLeg(-b.hipZ);
+
+  // Torso inclinado hacia delante (+X), con cabeza y brazos colgando de él.
+  const torso = new THREE.Group();
+  torso.position.y = hipY;
+  torso.rotation.z = -b.lean;
+  inner.add(torso);
+  const [tx, ty, tz] = b.torso;
+  torso.add(box(tx, ty, tz, cloth, 0, ty / 2, 0));
+  // Camisa rota: se ve la piel por un lado.
+  torso.add(box(tx * 1.02, ty * 0.35, tz * 0.4, skin, 0, ty * 0.3, tz * 0.25));
+  const head = new THREE.Group();
+  head.position.set(tx * 0.15, ty + b.head * 0.55, 0);
+  head.add(box(b.head, b.head, b.head * 0.95, skin, 0, 0, 0));
+  head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, b.head * 0.22));
+  head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, -b.head * 0.22));
+  head.add(box(0.03, b.head * 0.2, b.head * 0.5, mat(0x2a0d0d), b.head / 2, -b.head * 0.28, 0)); // boca
+  torso.add(head);
+
+  const mkArm = (z: number) => {
+    const p = new THREE.Group();
+    p.position.set(0, ty * 0.88, z);
+    p.add(box(b.arm[0], b.arm[1], b.arm[1], skin, b.arm[0] / 2, 0, 0));
+    p.add(box(b.arm[0] * 0.45, b.arm[1] * 1.15, b.arm[1] * 1.15, cloth, b.arm[0] * 0.2, 0, 0)); // manga
+    p.rotation.z = b.armRest;
+    torso.add(p);
+    return p;
+  };
+  const armL = mkArm(b.shoulderZ);
+  const armR = mkArm(-b.shoulderZ);
+
+  let belly: THREE.Object3D | undefined;
+  if (kind === 'bruto') {
+    // Placa de chatarra atornillada al hombro y cabeza hundida.
+    torso.add(box(tx * 0.7, 0.18, tz * 0.75, mat(0x9aa3ad, { metal: 0.5, rough: 0.5 }), 0.04, ty + 0.02, 0));
+    head.position.y = ty + 0.06;
+    head.position.x = tx * 0.42;
   } else if (kind === 'hinchado') {
-    // Hinchado: barriga enorme llena de pústulas que brillan; anda despacio y revienta.
-    const skin = mat(PALETTE.hinchado);
     const pus = mat(PALETTE.pustula, { emissive: PALETTE.pustula });
-    inner.add(box(0.16, 0.4, 0.16, mat(0x4a3a2a), 0, 0.2, 0.14));
-    inner.add(box(0.16, 0.4, 0.16, mat(0x4a3a2a), 0, 0.2, -0.14));
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 9, 7), skin);
-    belly.position.set(0.06, 0.72, 0);
-    belly.scale.set(1.05, 0.95, 1.1);
-    belly.castShadow = true;
-    belly.name = 'barriga';
-    inner.add(belly);
-    for (const [x, y, z, r] of [[0.4, 0.8, 0.1, 0.07], [0.3, 0.56, -0.24, 0.06], [0.2, 0.98, 0.22, 0.05], [0.36, 0.66, 0.26, 0.05], [-0.1, 0.9, -0.3, 0.06]]) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), pus);
-      b.position.set(x, y, z);
-      inner.add(b);
+    const bg = new THREE.Group();
+    bg.position.set(0.1, ty * 0.45, 0);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), skin);
+    ball.scale.set(1.05, 0.95, 1.1);
+    ball.castShadow = true;
+    bg.add(ball);
+    for (const [x, y, z, r] of [[0.36, 0.1, 0.1, 0.07], [0.26, -0.16, -0.24, 0.06], [0.16, 0.26, 0.22, 0.05], [0.32, -0.06, 0.26, 0.05], [-0.14, 0.18, -0.3, 0.06], [0.0, -0.3, 0.2, 0.05]]) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), pus);
+      s.position.set(x, y, z);
+      bg.add(s);
     }
-    inner.add(box(0.22, 0.2, 0.22, skin, 0.12, 1.2, 0));
-    inner.add(box(0.3, 0.08, 0.08, skin, 0.3, 0.86, 0.36));
-    inner.add(box(0.3, 0.08, 0.08, skin, 0.3, 0.86, -0.36));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.24, 1.23, 0.05));
-    inner.add(box(0.04, 0.04, 0.04, eye, 0.24, 1.23, -0.05));
+    torso.add(bg);
+    belly = bg;
+    head.position.y = ty + 0.2;
+  } else if (kind === 'corredor') {
+    // Pelo largo y sucio.
+    head.add(box(b.head * 0.9, 0.06, b.head * 1.05, mat(0x2a2218), -0.02, b.head / 2, 0));
+    head.add(box(0.05, b.head * 0.9, b.head * 1.0, mat(0x2a2218), -b.head / 2, -0.04, 0));
   } else {
-    // Bruto: ancho, enorme, cabeza pequeña hundida.
-    const skin = mat(PALETTE.bruto);
-    const dark = mat(0x3c1a2a);
-    inner.add(box(0.36, 0.5, 0.3, dark, 0, 0.25, 0.22));
-    inner.add(box(0.36, 0.5, 0.3, dark, 0, 0.25, -0.22));
-    inner.add(box(0.8, 0.8, 1.0, skin, 0, 0.9, 0));
-    inner.add(box(0.5, 0.2, 0.7, mat(0x9aa3ad, { metal: 0.5, rough: 0.5 }), 0.05, 1.28, 0));
-    inner.add(box(0.26, 0.24, 0.26, skin, 0.3, 1.38, 0));
-    inner.add(box(0.34, 0.8, 0.3, skin, 0.15, 0.7, 0.62));
-    inner.add(box(0.34, 0.8, 0.3, skin, 0.15, 0.7, -0.62));
-    inner.add(box(0.05, 0.05, 0.05, eye, 0.44, 1.42, 0.07));
-    inner.add(box(0.05, 0.05, 0.05, eye, 0.44, 1.42, -0.07));
+    // Común: gorra o mechones según el zombi.
+    if (vary > 0) head.add(box(b.head * 1.05, 0.07, b.head * 1.05, mat(0x3a4a6a), 0.02, b.head / 2 + 0.02, 0));
   }
-  return { group: g, inner };
+  return { group: g, inner, torso, head, legL, legR, armL, armR, armRest: b.armRest, mats, belly };
 }
 
 // ---------- Piezas ----------

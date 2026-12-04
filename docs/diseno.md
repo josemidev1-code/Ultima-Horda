@@ -32,6 +32,7 @@ en la mano. Haz clic en la pantalla para que el juego capture el ratón (`Esc` l
 | Vista cenital para planear | `C` (vuelve a pulsar para regresar a primera persona) |
 | Estoy listo (la oleada empieza cuando los dos lo están) | `Enter` |
 | Mostrar u ocultar la ruta prevista de los zombis | `V` |
+| Activar o silenciar el sonido | `M` |
 | Mostrar u ocultar los controles | `H` |
 | Reiniciar al terminar | `R` o botón *Reiniciar partida* |
 
@@ -198,3 +199,16 @@ foco cian: emite ondas de señal por el suelo que pasan de cian a rojo según pi
 indicador cambia de "TX 98.6 MHz" a "SEÑAL DÉBIL". Interfaz con aspecto de equipo de radio
 (lecturas monoespaciadas, bordes cian). Los supervivientes llevan chaleco naranja o azul y una
 mochila con antena.
+
+## Animación y sonido
+
+- Cada zombi tiene esqueleto simple (caderas, hombros, cabeza): camina con un ciclo de paso que va a
+  la velocidad real del zombi (más lento si está ralentizado), el común cojea, el corredor corre con
+  los brazos atrás, el bruto arrastra los brazos y el hinchado tiene la barriga latiendo (más deprisa
+  cuando va a reventar). Al atacar levantan los brazos y golpean al ritmo de su `cadenciaGolpe`.
+- Salen del suelo al aparecer, destellan en rojo al recibir daño y al morir se desploman de espaldas.
+- Cada zombi tiene un tono de piel y ropa ligeramente distinto.
+- Fuera del patio: coches calcinados, árboles secos, bidones con fuego y ceniza flotando.
+- Sonido sintetizado con WebAudio (`src/audio.ts`, sin archivos): disparos de cada arma, torretas,
+  explosiones, gemidos de zombis según la distancia, golpes en la radio, sirena de oleada y de horda.
+

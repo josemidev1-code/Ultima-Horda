@@ -11,6 +11,7 @@ import { SupabaseTransport, supabaseConfigured } from './net/supabase';
 import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent } from './sim/types';
 import { YardMap } from './sim/grid';
+import { Sfx } from './audio';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud(document.getElementById('hud')!, CONFIG);
@@ -18,6 +19,8 @@ const input = new Input(canvas);
 const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 
 let session: Session | null = null;
+const sfx = new Sfx();
+for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
 let selected: PieceKind | null = null;
 let weapon: WeaponKind = 'pistola';
 let view: 'fps' | 'top' = 'fps';
@@ -179,6 +182,7 @@ function frame(now: number) {
       else if (k === 'q' || k === 'escape') selected = null;
       else if (k === 'enter') session.send({ t: 'listo', slot: session.mySlot });
       else if (k === 'h') hud.toggleHelp();
+      else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
       else if (k === 'c') {
         view = view === 'fps' ? 'top' : 'fps';
@@ -273,6 +277,7 @@ function frame(now: number) {
     renderer.updateRoutes(routes, showRoutes && (st.phase === 'preparacion' || !!selected), `${st.gridVersion}-${Object.keys(st.pieces).length}`);
 
     renderer.handleEvents(events);
+    sfx.handle(events, st, session.mySlot, me, dt);
     renderer.sync(st, dt, session.smooth);
     hud.update(st, selected ?? weapon, me, dt);
     hud.net(session.status());
