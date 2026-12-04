@@ -138,18 +138,19 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
   const g = new THREE.Group();
   const m = (c: number, o?: Parameters<typeof mat>[1]) => materialOverride ?? mat(c, o);
   if (kind === 'barricada') {
-    // Tablones apilados entre dos postes, con franja de peligro.
-    g.add(box(0.14, 1.0, 0.14, m(0x5b3b22), -0.4, 0.5, 0));
-    g.add(box(0.14, 1.0, 0.14, m(0x5b3b22), 0.4, 0.5, 0));
-    for (let i = 0; i < 4; i++) {
-      const p = box(0.96, 0.17, 0.12, m(i % 2 ? PALETTE.madera : 0x9c6a3c), 0, 0.15 + i * 0.22, (i % 2 ? 0.06 : -0.06));
-      p.rotation.z = (i % 2 ? 1 : -1) * 0.04;
+    // Sacos terreros abajo, tablones clavados encima y franja de peligro: se lee como muro desde arriba.
+    for (let i = 0; i < 3; i++) {
+      g.add(box(0.31, 0.2, 0.62, m(0x8d8064), -0.32 + i * 0.32, 0.1, 0));
+      g.add(box(0.31, 0.2, 0.56, m(0x7a6f56), -0.16 + i * 0.32 - (i === 2 ? 0.32 : 0), 0.3, 0));
+    }
+    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), -0.42, 0.48, 0));
+    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), 0.42, 0.48, 0));
+    for (let i = 0; i < 3; i++) {
+      const p = box(1.0, 0.15, 0.1, m(i % 2 ? PALETTE.madera : 0x9c6a3c), 0, 0.5 + i * 0.17, i % 2 ? 0.05 : -0.05);
+      p.rotation.z = (i % 2 ? 1 : -1) * 0.05;
       g.add(p);
     }
-    g.add(box(0.98, 0.07, 0.16, m(PALETTE.peligro), 0, 0.95, 0));
-    const cross = box(1.2, 0.12, 0.08, m(0x6b4426), 0, 0.5, 0.14);
-    cross.rotation.z = 0.7;
-    g.add(cross);
+    g.add(box(1.0, 0.08, 0.3, m(PALETTE.peligro), 0, 0.92, 0));
   } else if (kind === 'pinchos') {
     g.add(box(0.9, 0.06, 0.9, m(0x2a2d33, { metal: 0.4 }), 0, 0.03, 0));
     for (let i = 0; i < 3; i++)
