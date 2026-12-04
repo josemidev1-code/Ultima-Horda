@@ -1,6 +1,7 @@
 // Invitado: no decide nada. Envía sus controles y órdenes y dibuja la foto del anfitrión.
 // Solo predice su propio movimiento para que el control no se sienta con retraso.
 import { Game, resolveCircle } from '../sim/game';
+import { buildConfig } from '../maps';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 import type { Session } from './session';
 import { INPUT_HZ, TIMEOUT_S, unpackState, type MsgCmdResult, type MsgSnap, type MsgWelcome } from './protocol';
@@ -9,7 +10,8 @@ import type { Transport } from './transport';
 export type JoinError = 'llena' | 'no-encontrada';
 
 export class GuestSession implements Session {
-  readonly game = new Game();
+  game = new Game();
+  private welcomed = false;
   readonly mySlot = 1;
   readonly smooth = 0.35;
   onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
@@ -30,6 +32,7 @@ export class GuestSession implements Session {
   ) {
     this.game.state.players = [];
     transport.on('foto', (m: MsgSnap) => {
+      if (!this.welcomed) return;
       this.lastSnap = this.clock;
       const next = unpackState(m.s);
       // Reconciliar la posición predicha con la del anfitrión.
@@ -60,6 +63,10 @@ export class GuestSession implements Session {
         if (m.to !== myId || done) return;
         done = true;
         clearInterval(timer);
+        if (m.mapa) g.game = new Game(buildConfig(m.mapa, m.nivel ?? 2));
+        g.game.state.players = [];
+        g.welcomed = true;
+        g.lastSnap = g.clock;
         resolve();
       });
       transport.on('llena', (m: { to: string }) => {

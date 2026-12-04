@@ -2,13 +2,14 @@
 // Todas las órdenes de construir pasan por aquí, en orden, así que si los dos jugadores intentan
 // construir en la misma casilla solo se acepta la primera y solo se cobra una vez.
 import { Game } from '../sim/game';
+import { CONFIG, type GameConfig } from '../config';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 import { FIXED_DT, type Session } from './session';
 import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap } from './protocol';
 import type { Transport } from './transport';
 
 export class HostSession implements Session {
-  readonly game = new Game();
+  readonly game: Game;
   readonly mySlot = 0;
   readonly smooth = 1;
   onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
@@ -27,7 +28,9 @@ export class HostSession implements Session {
     private transport: Transport,
     readonly room: string,
     readonly myId: string,
+    cfg: GameConfig = CONFIG,
   ) {
+    this.game = new Game(cfg);
     this.game.reset();
     this.game.addPlayer(myId, 0);
 
@@ -40,7 +43,7 @@ export class HostSession implements Session {
       this.guestId = m.from;
       this.guestSeen = this.clock;
       this.game.addPlayer(m.from, 1);
-      transport.send('bienvenida', { to: m.from, slot: 1 });
+      transport.send('bienvenida', { to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
     });

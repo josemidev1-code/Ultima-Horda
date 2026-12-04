@@ -1,7 +1,7 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
-import { Cell, type YardMap } from '../sim/grid';
+import { Cell, YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
 import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE, type ZombieRig } from './models';
@@ -31,6 +31,8 @@ export class Renderer {
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
   private gridLines: THREE.LineSegments;
+  /** Todo lo que depende del mapa (suelo, muros, luces, decorado). */
+  private world = new THREE.Group();
   private ghost = new THREE.Group();
   private ghostKind: PieceKind | null = null;
   private ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x48ff7a, transparent: true, opacity: 0.5, depthWrite: false });
@@ -41,6 +43,7 @@ export class Renderer {
   private ringTimer = 0;
   private shake = 0;
   private camBase = new THREE.Vector3();
+  private lookShift = 0.8;
   // Primera persona
   viewMode: 'fps' | 'top' = 'fps';
   localId: string | null = null;
@@ -65,20 +68,14 @@ export class Renderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
 
-    this.scene.background = new THREE.Color(PALETTE.cielo);
-    this.scene.fog = new THREE.Fog(PALETTE.niebla, 28, 60);
+    this.scene.background = new THREE.Color();
+    this.scene.fog = new THREE.Fog(0, 28, 60);
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.03, 200);
 
-    this.buildLights();
-    this.buildYard();
-    this.buildDecor();
     this.radio = makeRadio();
-    const r = cfg.mapa.radio;
-    this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
-    this.scene.add(this.radio.group);
-
-    this.gridLines = this.buildGridLines();
-    this.scene.add(this.gridLines);
+    this.gridLines = new THREE.LineSegments();
+    this.scene.add(this.world);
+    this.buildWorld();
 
     this.ghostTile = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), this.ghostMatOk);
     this.ghostTile.rotation.x = -Math.PI / 2;
@@ -101,9 +98,51 @@ export class Renderer {
 
   // ---------- Escenario ----------
 
+  /** Cambia de mapa: rehace el escenario y olvida todo lo dibujado del anterior. */
+  setMap(cfg: GameConfig) {
+    if (cfg.mapa.id === this.cfg.mapa.id) return;
+    this.cfg = cfg;
+    this.map = new YardMap(cfg);
+    this.scene.remove(this.world);
+    this.world.remove(this.radio.group);
+    this.world.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+    });
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
+    for (const e of this.pieces.values()) this.scene.remove(e.obj);
+    this.pieces.clear();
+    for (const o of this.players.values()) this.scene.remove(o);
+    this.players.clear();
+    this.clearTransient();
+    this.routeKey = '';
+    this.buildWorld();
+    this.resize();
+  }
+
+  private buildWorld() {
+    const t = this.cfg.mapa.tema;
+    (this.scene.background as THREE.Color).setHex(t.cielo);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.setHex(t.niebla);
+    fog.near = t.nieblaCerca;
+    fog.far = t.nieblaCerca + 32;
+    this.fires = [];
+    this.ash = null;
+    this.buildLights();
+    this.buildYard();
+    this.buildDecor();
+    const r = this.cfg.mapa.radio;
+    this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
+    this.world.add(this.radio.group);
+    this.gridLines = this.buildGridLines();
+    this.world.add(this.gridLines);
+  }
+
   private buildLights() {
-    this.scene.add(new THREE.HemisphereLight(0x8fa6d8, 0x2a1e1a, 1.1));
-    const moon = new THREE.DirectionalLight(0xbcd0ff, 1.5);
+    this.world.add(new THREE.HemisphereLight(0x8fa6d8, 0x2a1e1a, 1.1));
+    const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.5);
     moon.position.set(8, 22, 4);
     moon.target.position.set(this.map.w / 2, 0, this.map.h / 2);
     moon.castShadow = true;
@@ -114,7 +153,7 @@ export class Renderer {
     s.top = 20;
     s.bottom = -20;
     s.far = 60;
-    this.scene.add(moon, moon.target);
+    this.world.add(moon, moon.target);
     // Farolas de sodio: el tono naranja cálido del patio.
     const lamps = [
       [3, 3],
@@ -123,18 +162,18 @@ export class Renderer {
       [this.map.w - 3, this.map.h - 3],
     ];
     for (const [x, z] of lamps) {
-      const l = new THREE.PointLight(PALETTE.sodio, 14, 12, 1.6);
+      const l = new THREE.PointLight(this.cfg.mapa.tema.farola, 14, 12, 1.6);
       l.position.set(x, 3.2, z);
-      this.scene.add(l);
+      this.world.add(l);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), mat(0x2a2e36));
       pole.position.set(x, 1.6, z);
       const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc27a }));
       bulb.position.set(x, 3.2, z);
-      this.scene.add(pole, bulb);
+      this.world.add(pole, bulb);
     }
     const radioLight = new THREE.PointLight(PALETTE.senal, 10, 7, 1.5);
     radioLight.position.set(this.map.radioCenter.x, 2, this.map.radioCenter.y);
-    this.scene.add(radioLight);
+    this.world.add(radioLight);
   }
 
   private buildYard() {
@@ -148,17 +187,17 @@ export class Renderer {
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    this.world.add(ground);
     // Tierra exterior.
     const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x161a20));
     outside.rotation.x = -Math.PI / 2;
     outside.position.set(W / 2, -0.02, H / 2);
     outside.receiveShadow = true;
-    this.scene.add(outside);
+    this.world.add(outside);
 
-    const wallMat = mat(PALETTE.muro);
-    const capMat = mat(PALETTE.muroTapa);
-    const crate = [mat(0x8a4b2a), mat(0x2f5f63), mat(0x6b6f3a), mat(0x7a2f2f)];
+    const wallMat = mat(this.cfg.mapa.tema.muro);
+    const capMat = mat(this.cfg.mapa.tema.muroTapa);
+    const crate = this.cfg.mapa.tema.contenedores.map((c) => mat(c));
     let ci = 0;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -170,7 +209,7 @@ export class Renderer {
           m.castShadow = m.receiveShadow = true;
           const cap = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 1.04), capMat);
           cap.position.set(x + 0.5, hgt + 0.04, y + 0.5);
-          this.scene.add(m, cap);
+          this.world.add(m, cap);
         }
       }
     }
@@ -179,17 +218,19 @@ export class Renderer {
       const m = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.06, 1.3, o.alto - 0.06), crate[ci++ % crate.length]);
       m.position.set(o.x + o.ancho / 2, 0.65, o.y + o.alto / 2);
       m.castShadow = m.receiveShadow = true;
-      this.scene.add(m);
+      this.world.add(m);
       const band = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.02, 0.1, o.alto - 0.02), mat(PALETTE.peligro));
       band.position.set(o.x + o.ancho / 2, 1.1, o.y + o.alto / 2);
-      this.scene.add(band);
+      this.world.add(band);
     }
-    // Luces de aviso en las puertas.
-    for (const gx of [0, W - 1]) {
-      for (const gy of [this.cfg.mapa.puertas[0] - 1, this.cfg.mapa.puertas[this.cfg.mapa.puertas.length - 1] + 1]) {
+    // Luces de aviso a los lados de cada puerta.
+    for (const e of this.cfg.mapa.entradas) {
+      for (const i of [e.desde - 1, e.hasta + 1]) {
         const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4a2a }));
+        const gx = e.lado === 'oeste' ? 0 : e.lado === 'este' ? W - 1 : i;
+        const gy = e.lado === 'norte' ? 0 : e.lado === 'sur' ? H - 1 : i;
         lamp.position.set(gx + 0.5, 1.5, gy + 0.5);
-        this.scene.add(lamp);
+        this.world.add(lamp);
       }
     }
   }
@@ -200,7 +241,7 @@ export class Renderer {
     const H = this.map.h;
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const add = (o: THREE.Object3D) => (this.scene.add(o), o);
+    const add = (o: THREE.Object3D) => (this.world.add(o), o);
     const around = (min: number, max: number) => {
       // Punto aleatorio en el anillo exterior (fuera de los muros y lejos de las puertas).
       for (;;) {
@@ -209,7 +250,7 @@ export class Renderer {
         const dx = Math.max(-x, 0, x - W);
         const dz = Math.max(-z, 0, z - H);
         const d = Math.hypot(dx, dz);
-        const nearGate = (x < 0 || x > W) && Math.abs(z - H / 2) < 4;
+        const nearGate = this.map.gates.some((g) => Math.hypot(g.x + 0.5 - x, g.y + 0.5 - z) < 6);
         if (d >= min && d <= max && !nearGate) return { x, z };
       }
     };
@@ -272,7 +313,7 @@ export class Renderer {
       this.fires.push({ fire, light, seed: rnd() * 10 });
     }
     // Ceniza flotando.
-    const N = 260;
+    const N = this.cfg.mapa.tema.nieve ? 900 : 260;
     const pos = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
       pos[i * 3] = -6 + rnd() * (W + 12);
@@ -281,7 +322,8 @@ export class Renderer {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.ash = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xc9b9a6, size: 0.04, transparent: true, opacity: 0.4, depthWrite: false }));
+    const snow = this.cfg.mapa.tema.nieve;
+    this.ash = new THREE.Points(geo, new THREE.PointsMaterial({ color: this.cfg.mapa.tema.particulas, size: snow ? 0.07 : 0.04, transparent: true, opacity: snow ? 0.8 : 0.4, depthWrite: false }));
     add(this.ash);
   }
 
@@ -298,7 +340,7 @@ export class Renderer {
     if (this.ash) {
       const p = this.ash.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - dt * 0.25;
+        let y = p.getY(i) - dt * (this.cfg.mapa.tema.nieve ? 0.9 : 0.25);
         if (y < 0) y = 6;
         p.setY(i, y);
         let x = p.getX(i) + Math.sin(this.time * 0.6 + i) * dt * 0.15 + dt * 0.12;
@@ -332,10 +374,12 @@ export class Renderer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Encuadre fijo que muestra todo el patio, más lejos en pantallas estrechas.
-    const fit = Math.max(1, 1.45 / this.camera.aspect);
+    const sc = Math.max(1, this.map.w / 30, this.map.h / 22);
+    const fit = Math.max(1, 1.45 / this.camera.aspect) * sc * (sc > 1 ? 1.06 : 1);
     const cx = this.map.w / 2;
     const cz = this.map.h / 2;
     this.camBase.set(cx, 25 * fit, cz + 17 * fit);
+    this.lookShift = 0.8 + (sc - 1) * 5;
     this.placeCamera();
   }
 
@@ -358,7 +402,7 @@ export class Renderer {
     } else {
       this.camera.fov = 40;
       this.camera.position.copy(this.camBase);
-      this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + 0.8);
+      this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + this.lookShift);
     }
     this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
     this.camera.updateProjectionMatrix();
@@ -889,7 +933,7 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
   c.width = W * S;
   c.height = H * S;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#3a3f47';
+  g.fillStyle = cfg.mapa.tema.suelo;
   g.fillRect(0, 0, c.width, c.height);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -925,16 +969,21 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
   for (let y = 0; y <= H; y += 3) (g.beginPath(), g.moveTo(0, y * S), g.lineTo(c.width, y * S), g.stroke());
   // Zona de entrada (no construible): franjas amarillas y negras.
   const ze = cfg.mapa.zonaEntrada;
-  for (const x0 of [0, W - ze]) {
+  for (const lado of new Set(cfg.mapa.entradas.map((e) => e.lado))) {
+    const vertical = lado === 'oeste' || lado === 'este';
+    const rx = lado === 'oeste' ? 0 : lado === 'este' ? W - ze : 1;
+    const ry = lado === 'norte' ? 0 : lado === 'sur' ? H - ze : 1;
+    const rw = vertical ? ze : W - 2;
+    const rh = vertical ? H - 2 : ze;
     g.save();
     g.beginPath();
-    g.rect(x0 * S, S, ze * S, (H - 2) * S);
+    g.rect(rx * S, ry * S, rw * S, rh * S);
     g.clip();
     g.fillStyle = 'rgba(30,26,10,0.6)';
-    g.fillRect(x0 * S, 0, ze * S, c.height);
+    g.fillRect(rx * S, ry * S, rw * S, rh * S);
     g.strokeStyle = 'rgba(242,194,48,0.35)';
     g.lineWidth = 8;
-    for (let k = -c.height; k < c.height; k += 28) (g.beginPath(), g.moveTo(x0 * S, k), g.lineTo(x0 * S + ze * S, k + ze * S), g.stroke());
+    for (let k = -c.width - c.height; k < c.width + c.height; k += 28) (g.beginPath(), g.moveTo(k, 0), g.lineTo(k + c.height, c.height), g.stroke());
     g.restore();
   }
   // Círculo pintado alrededor de la radio.

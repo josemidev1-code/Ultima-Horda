@@ -12,6 +12,9 @@ import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent } from './sim/types';
 import { YardMap } from './sim/grid';
 import { Sfx } from './audio';
+import { MAPAS, NIVELES, buildConfig } from './maps';
+import * as progress from './ui/progress';
+import type { GameConfig } from './config';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud(document.getElementById('hud')!, CONFIG);
@@ -42,15 +45,90 @@ function makeTransport(room: string): Transport {
   return online ? new SupabaseTransport(room) : new BroadcastTransport(room);
 }
 
+// Mapa y nivel elegidos en el menú (se recuerdan entre visitas).
+const sel = { mapa: 'emisora', nivel: 1 };
+try {
+  Object.assign(sel, JSON.parse(localStorage.getItem('ultima-senal-eleccion') ?? '{}'));
+} catch {
+  /* sin almacenamiento */
+}
+const saveSel = () => {
+  try {
+    localStorage.setItem('ultima-senal-eleccion', JSON.stringify(sel));
+  } catch {
+    /* sin almacenamiento */
+  }
+};
+
+/** Miniatura del mapa: muros, obstáculos, puertas en rojo y la radio en turquesa. */
+const minimapCache = new Map<string, string>();
+function minimap(id: string) {
+  const hit = minimapCache.get(id);
+  if (hit) return hit;
+  const cfg = buildConfig(id, 2);
+  const m = new YardMap(cfg);
+  const S = 4;
+  const c = document.createElement('canvas');
+  c.width = m.w * S;
+  c.height = m.h * S;
+  const g = c.getContext('2d')!;
+  g.fillStyle = cfg.mapa.tema.suelo;
+  g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < m.h; y++)
+    for (let x = 0; x < m.w; x++) {
+      const v = m.cells[m.idx(x, y)];
+      if (v === 0) continue;
+      g.fillStyle = v === 1 ? '#1a1f2a' : v === 2 ? '#8a6a4a' : '#4ff0d0';
+      g.fillRect(x * S, y * S, S, S);
+    }
+  g.fillStyle = '#ff4a3a';
+  for (const sp of m.spawns) g.fillRect(sp.x * S, sp.y * S, S, S);
+  const url = c.toDataURL();
+  minimapCache.set(id, url);
+  return url;
+}
+
+function currentConfig(): GameConfig {
+  return buildConfig(sel.mapa, sel.nivel);
+}
+
 function showMenu(message = '') {
   input.unlock();
+  if (!progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
+  setMenuBackground();
+  const maps = MAPAS.map((m) => {
+    const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
+    return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}">
+      <img src="${minimap(m.id)}" alt="" /><b>${m.nombre}</b><small>${m.entradas.length} entradas · ${progress.starText(best)}</small></button>`;
+  }).join('');
+  const cur = MAPAS.find((m) => m.id === sel.mapa)!;
+  const levels = NIVELES.map((l) => {
+    const open = progress.unlocked(cur.id, l.n);
+    const rec = progress.get(cur.id, l.n);
+    const st = progress.stars(cur.id, l.n);
+    const sub = !open
+      ? `Consigue ${progress.NEEDED[l.n]} ★ en ${NIVELES[l.n - 2].nombre}`
+      : rec.win
+        ? '¡Superado! 30/30'
+        : rec.best
+          ? `Récord: oleada ${rec.best}`
+          : l.descripcion;
+    return `<button class="lvl ${l.n === sel.nivel ? 'on' : ''} ${open ? '' : 'locked'}" data-lvl="${l.n}" ${open ? '' : 'disabled'}>
+      <b>${open ? '' : '🔒 '}${l.nombre}</b><span class="stars">${progress.starText(st)}</span><small>${sub}</small></button>`;
+  }).join('');
   const s = hud.screen(`
-    <div class="card panel">
+    <div class="card panel wide">
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
-      <div class="sub">Defended la estación de radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
+      <div class="sub">Defended la radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
+      <div class="label">Mapa</div>
+      <div class="maps">${maps}</div>
+      <div class="mapdesc">${cur.descripcion}</div>
+      <div class="label">Nivel</div>
+      <div class="levels">${levels}</div>
+      <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
       <button class="btn" id="local">Jugar en local</button>
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
-      <button class="btn alt" id="host">Crear sala</button>
+      <button class="btn alt" id="host">Crear sala con este mapa</button>
       <div class="join">
         <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
         <button class="btn alt" id="join">Unirse</button>
@@ -62,10 +140,22 @@ function showMenu(message = '') {
           : 'Supabase no está configurado: las salas solo conectan pestañas o ventanas de este mismo navegador. El README explica cómo activar el online.'
       }</div>
     </div>`);
+  for (const b of s.querySelectorAll<HTMLElement>('.mapcard'))
+    b.addEventListener('click', () => {
+      sel.mapa = b.dataset.map!;
+      saveSel();
+      showMenu();
+    });
+  for (const b of s.querySelectorAll<HTMLElement>('.lvl'))
+    b.addEventListener('click', () => {
+      sel.nivel = Number(b.dataset.lvl);
+      saveSel();
+      showMenu();
+    });
   const msg = s.querySelector<HTMLElement>('#msg')!;
   const code = s.querySelector<HTMLInputElement>('#code')!;
   code.addEventListener('input', () => (code.value = normalizeCode(code.value)));
-  s.querySelector('#local')!.addEventListener('click', () => start(new LocalSession()));
+  s.querySelector('#local')!.addEventListener('click', () => start(new LocalSession(currentConfig())));
   s.querySelector('#host')!.addEventListener('click', async () => {
     const room = newRoomCode();
     msg.style.color = 'var(--muted)';
@@ -78,7 +168,7 @@ function showMenu(message = '') {
       msg.textContent = `No se pudo crear la sala: ${(e as Error).message}`;
       return;
     }
-    const host = new HostSession(t, room, newPeerId());
+    const host = new HostSession(t, room, newPeerId(), currentConfig());
     host.onPeerChange = (c) => hud.toast(c ? 'Tu compañero se ha unido' : 'Tu compañero se ha ido');
     start(host);
   });
@@ -117,6 +207,7 @@ function start(sess: Session) {
   weapon = 'pistola';
   yaw = -Math.PI / 2;
   pitch = -0.12;
+  renderer.setMap(sess.game.cfg);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;
   endShown = false;
@@ -136,7 +227,9 @@ function showEnd(victory: boolean) {
     <div class="card panel">
       <h1>${victory ? 'SEÑAL <span>A SALVO</span>' : 'SEÑAL <span style="color:var(--danger)">PERDIDA</span>'}</h1>
       <div class="sub">${victory ? `La radio aguantó las ${CONFIG.oleadas.total} oleadas.` : 'La radio ha caído.'}</div>
-      <div class="stats">Oleada ${Math.min(st.wave + 1, CONFIG.oleadas.total)} · ${st.kills} abatidos · radio ${Math.max(0, Math.ceil(st.radioHp))}/${st.radioMax}</div>
+      <div class="stats">${cfgName(session.game.cfg)} · ${victory ? CONFIG.oleadas.total : st.wave} oleadas superadas · ${st.kills} abatidos</div>
+      <div class="endstars">${progress.starText(progress.stars(session.game.cfg.mapa.id, session.game.cfg.nivel))}</div>
+      <div class="note">Récord en este nivel: oleada ${progress.get(session.game.cfg.mapa.id, session.game.cfg.nivel).best}</div>
       <button class="btn" id="again">Reiniciar partida</button>
       <button class="btn alt" id="menu">Menú principal</button>
     </div>`);
@@ -146,6 +239,19 @@ function showEnd(victory: boolean) {
     session = null;
     showMenu();
   });
+}
+
+function cfgName(cfg: GameConfig) {
+  return `${cfg.mapa.nombre} (${NIVELES[cfg.nivel - 1].nombre})`;
+}
+
+/** Guarda lo conseguido y avisa de estrellas nuevas o niveles desbloqueados. */
+function saveProgress(waves: number, win: boolean) {
+  if (!session) return;
+  const cfg = session.game.cfg;
+  const r = progress.record(cfg.mapa.id, cfg.nivel, waves, win);
+  if (r.gained > 0) hud.banner(`${progress.starText(r.stars)}`, 'good');
+  if (r.unlockedNext) hud.toast(`Desbloqueado: nivel ${NIVELES[cfg.nivel].nombre} en ${cfg.mapa.nombre}`);
 }
 
 function restart() {
@@ -258,7 +364,11 @@ function frame(now: number) {
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
-    if (lastPhase === 'oleada' && st.phase === 'preparacion') hud.banner(`OLEADA ${st.wave} SUPERADA`, 'good');
+    if (lastPhase === 'oleada' && st.phase === 'preparacion') {
+      hud.banner(`OLEADA ${st.wave} SUPERADA`, 'good');
+      saveProgress(st.wave, false);
+    }
+    if (lastPhase === 'oleada' && st.phase === 'victoria') saveProgress(CONFIG.oleadas.total, true);
     lastPhase = st.phase;
     if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
       endShown = true;
@@ -272,8 +382,7 @@ function frame(now: number) {
     }
 
     // Ruta prevista del zombi común desde cada puerta.
-    const midGate = CONFIG.mapa.puertas[Math.floor(CONFIG.mapa.puertas.length / 2)];
-    const routes = [game.predictRoute('comun', 0, midGate), game.predictRoute('comun', game.map.w - 1, midGate)];
+    const routes = game.map.gates.map((gt) => game.predictRoute('comun', gt.x, gt.y));
     renderer.updateRoutes(routes, showRoutes && (st.phase === 'preparacion' || !!selected), `${st.gridVersion}-${Object.keys(st.pieces).length}`);
 
     renderer.handleEvents(events);
@@ -292,9 +401,15 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-// Estado vacío para el fondo del menú.
-const idleState = new LocalSession().game.state;
+// Estado vacío para el fondo del menú (con el mapa elegido).
+let idleState = new LocalSession().game.state;
 idleState.players = [];
+function setMenuBackground() {
+  const cfg = currentConfig();
+  renderer.setMap(cfg);
+  idleState = new LocalSession(cfg).game.state;
+  idleState.players = [];
+}
 
 showMenu();
 requestAnimationFrame(frame);

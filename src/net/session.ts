@@ -1,6 +1,6 @@
 // Una "sesión" decide quién ejecuta las reglas. En local y como anfitrión las ejecuta este
 // navegador; como invitado solo se muestra lo que manda el anfitrión.
-import type { PieceKind } from '../config';
+import { CONFIG, type GameConfig, type PieceKind } from '../config';
 import { Game } from '../sim/game';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 
@@ -21,7 +21,7 @@ export interface Session {
 }
 
 export class LocalSession implements Session {
-  readonly game = new Game();
+  readonly game: Game;
   readonly myId = 'local';
   readonly mySlot = 0;
   readonly smooth = 1;
@@ -29,7 +29,8 @@ export class LocalSession implements Session {
   private acc = 0;
   private pending: GameEvent[] = [];
 
-  constructor() {
+  constructor(cfg: GameConfig = CONFIG) {
+    this.game = new Game(cfg);
     this.game.reset();
     this.game.addPlayer(this.myId, 0);
   }

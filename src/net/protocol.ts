@@ -29,6 +29,9 @@ export interface MsgHello {
 export interface MsgWelcome {
   to: string;
   slot: number;
+  /** Mapa y nivel que ha elegido el anfitrión. */
+  mapa?: string;
+  nivel?: number;
 }
 export interface MsgFull {
   to: string;

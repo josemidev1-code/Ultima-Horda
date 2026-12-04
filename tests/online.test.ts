@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/config';
+import { CONFIG, type GameConfig } from '../src/config';
+import { buildConfig } from '../src/maps';
 import { GuestSession } from '../src/net/guest';
 import { HostSession } from '../src/net/host';
 import { packState } from '../src/net/protocol';
@@ -8,11 +9,11 @@ import type { PlayerInput } from '../src/sim/types';
 
 const idle: PlayerInput = { mx: 0, my: 0, aim: 0, shoot: false };
 
-async function room() {
+async function room(cfg: GameConfig = CONFIG) {
   const bus = new MemoryBus();
   const ht = new MemoryTransport(bus);
   await ht.connect();
-  const host = new HostSession(ht, 'TEST1', 'anfitrion');
+  const host = new HostSession(ht, 'TEST1', 'anfitrion', cfg);
   const joining = GuestSession.join(new MemoryTransport(bus), 'TEST1', 'invitado');
   // Entrega mensajes hasta que el invitado está dentro.
   for (let i = 0; i < 5; i++) {
@@ -25,6 +26,17 @@ async function room() {
 }
 
 describe('cooperativo por sala', () => {
+  it('el invitado juega en el mapa y nivel que eligió el anfitrión', async () => {
+    const { host, guest, bus } = await room(buildConfig('hospital', 3));
+    host.tick(1 / 60, idle);
+    bus.flush();
+    expect(guest.game.cfg.mapa.id).toBe('hospital');
+    expect(guest.game.cfg.nivel).toBe(3);
+    expect(guest.game.map.w).toBe(30);
+    expect(guest.game.map.h).toBe(30);
+    expect(guest.game.state.players.length).toBe(2);
+  });
+
   it('el invitado entra y aparecen los dos jugadores', async () => {
     const { host, guest, bus } = await room();
     host.tick(1 / 60, idle);

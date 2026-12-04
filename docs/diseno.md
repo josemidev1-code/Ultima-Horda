@@ -212,3 +212,29 @@ mochila con antena.
 - Sonido sintetizado con WebAudio (`src/audio.ts`, sin archivos): disparos de cada arma, torretas,
   explosiones, gemidos de zombis según la distancia, golpes en la radio, sirena de oleada y de horda.
 
+
+## Mapas y niveles
+
+Se elige en el menú. El anfitrión de una sala elige por los dos: el invitado recibe el mapa y el
+nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una configuración normal con
+`buildConfig(mapa, nivel)`, así que las reglas no cambian.
+
+| Mapa | Entradas | Idea |
+| --- | --- | --- |
+| Patio de la emisora | Oeste y este | El mapa original, para aprender |
+| Gasolinera de la nacional | Oeste, este y norte | Tres frentes: hay que repartir la defensa |
+| Muelle helado | Norte y sur | Pasillos largos entre contenedores, buenos para trampas; nieve y niebla |
+| Hospital San Telmo | Las cuatro | La radio en el centro y sin espalda segura |
+
+| Nivel | Vida zombis | Zombis por oleada | Chatarra | Preparación entre oleadas |
+| --- | --- | --- | --- | --- |
+| Tranquilo | ×0,85 | ×0,85 | ×1,25 | 30 s |
+| Normal | ×1 | ×1 | ×1 | 25 s |
+| Pesadilla | ×1,3 | ×1,2 | ×0,85 | 18 s |
+
+**Estrellas** (se guardan en este navegador, `localStorage`): ★ superar la oleada 10, ★★ la 20,
+★★★ aguantar las 30. *Normal* se desbloquea con 1 ★ en *Tranquilo* del mismo mapa, y *Pesadilla*
+con 2 ★ en *Normal*. Todos los mapas están abiertos desde el principio.
+
+El equilibrio con el bot de pruebas está medido en el Patio (nivel Normal). En los otros mapas las
+pruebas comprueban que todas las puertas llegan a la radio y que sin construir se pierde pronto.

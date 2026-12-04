@@ -5,6 +5,45 @@ export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado';
 export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta';
 export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
 
+export type Lado = 'oeste' | 'este' | 'norte' | 'sur';
+
+/** Hueco en el muro por donde entran los zombis: casillas desde..hasta del lado indicado. */
+export interface Entrada {
+  lado: Lado;
+  desde: number;
+  hasta: number;
+}
+
+/** Colores y ambiente de cada mapa (solo afecta al dibujo). */
+export interface Tema {
+  cielo: number;
+  niebla: number;
+  nieblaCerca: number;
+  suelo: string; // color base del hormigón (CSS)
+  muro: number;
+  muroTapa: number;
+  farola: number;
+  luna: number;
+  contenedores: number[];
+  particulas: number; // color de la ceniza / nieve
+  nieve: boolean;
+}
+
+export interface MapDef {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  ancho: number; // casillas (incluye muros)
+  alto: number;
+  entradas: Entrada[];
+  /** Casillas desde cada borde con entrada que forman la zona de entrada (no se puede construir). */
+  zonaEntrada: number;
+  radio: { x: number; y: number; ancho: number; alto: number };
+  /** Obstáculos fijos (contenedores, coches...). x, y, ancho, alto en casillas. */
+  obstaculos: { x: number; y: number; ancho: number; alto: number }[];
+  tema: Tema;
+}
+
 export interface WeaponStats {
   nombre: string;
   dano: number; // por bala / perdigón; en la bazuca, daño en el centro de la explosión
@@ -82,21 +121,40 @@ export interface WaveDef {
 
 export const CONFIG = {
   mapa: {
-    ancho: 30, // casillas (incluye muros)
+    id: 'emisora',
+    nombre: 'Patio de la emisora',
+    descripcion: 'Un patio cerrado con dos puertas enfrentadas. El sitio para aprender.',
+    ancho: 30,
     alto: 22,
-    /** Filas de las puertas oeste y este (huecos en el muro). */
-    puertas: [9, 10, 11, 12],
-    /** Columnas desde el borde que forman la zona de entrada (no se puede construir). */
+    entradas: [
+      { lado: 'oeste', desde: 9, hasta: 12 },
+      { lado: 'este', desde: 9, hasta: 12 },
+    ],
     zonaEntrada: 2,
     radio: { x: 14, y: 10, ancho: 2, alto: 2 },
-    /** Obstáculos fijos (cajas, coche abandonado...). x, y, ancho, alto en casillas. */
     obstaculos: [
       { x: 7, y: 4, ancho: 3, alto: 2 },
       { x: 20, y: 15, ancho: 3, alto: 2 },
       { x: 8, y: 16, ancho: 2, alto: 2 },
       { x: 21, y: 4, ancho: 2, alto: 2 },
     ],
-  },
+    tema: {
+      cielo: 0x0f1424,
+      niebla: 0x161c30,
+      nieblaCerca: 28,
+      suelo: '#3a3f47',
+      muro: 0x3b4150,
+      muroTapa: 0x565e70,
+      farola: 0xffa040,
+      luna: 0xbcd0ff,
+      contenedores: [0x8a4b2a, 0x2f5f63, 0x6b6f3a, 0x7a2f2f],
+      particulas: 0xc9b9a6,
+      nieve: false,
+    },
+  } as MapDef,
+
+  /** Nivel de dificultad (1 tranquilo, 2 normal, 3 pesadilla). Lo ajusta `buildConfig` en maps.ts. */
+  nivel: 2,
 
   jugador: {
     velocidad: 5.2, // casillas por segundo
