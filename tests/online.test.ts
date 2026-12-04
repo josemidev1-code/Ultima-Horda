@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../src/config';
+import { GuestSession } from '../src/net/guest';
+import { HostSession } from '../src/net/host';
+import { packState } from '../src/net/protocol';
+import { MemoryBus, MemoryTransport } from '../src/net/transport';
+import type { PlayerInput } from '../src/sim/types';
+
+const idle: PlayerInput = { mx: 0, my: 0, aim: 0, shoot: false };
+
+async function room() {
+  const bus = new MemoryBus();
+  const ht = new MemoryTransport(bus);
+  await ht.connect();
+  const host = new HostSession(ht, 'TEST1', 'anfitrion');
+  const joining = GuestSession.join(new MemoryTransport(bus), 'TEST1', 'invitado');
+  // Entrega mensajes hasta que el invitado está dentro.
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve();
+    bus.flush();
+  }
+  const guest = await joining;
+  bus.flush();
+  return { bus, host, guest };
+}
+
+describe('cooperativo por sala', () => {
+  it('el invitado entra y aparecen los dos jugadores', async () => {
+    const { host, guest, bus } = await room();
+    host.tick(1 / 60, idle);
+    bus.flush();
+    expect(host.game.state.players.map((p) => p.slot).sort()).toEqual([0, 1]);
+    expect(guest.game.state.players.length).toBe(2);
+  });
+
+  it('un tercero no puede entrar en una sala llena', async () => {
+    const { bus } = await room();
+    const third = GuestSession.join(new MemoryTransport(bus), 'TEST1', 'tercero');
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+      bus.flush();
+    }
+    await expect(third).rejects.toThrow('llena');
+  });
+
+  it('si los dos construyen en la misma casilla, solo se acepta una y se cobra una vez', async () => {
+    const { host, guest, bus } = await room();
+    const results: boolean[] = [];
+    guest.onBuildResult = (ok) => results.push(ok);
+    let hostOk: boolean | null = null;
+    host.onBuildResult = (ok) => (hostOk = ok);
+    const scrap = host.game.state.scrap;
+
+    // Los dos "a la vez": la orden del invitado viaja por la red mientras el anfitrión construye.
+    guest.send({ t: 'construir', slot: 1, kind: 'barricada', cx: 8, cy: 8 });
+    host.send({ t: 'construir', slot: 0, kind: 'pinchos', cx: 8, cy: 8 });
+    bus.flush(); // llega la orden del invitado al anfitrión
+    bus.flush(); // llega el resultado al invitado
+
+    expect(hostOk).toBe(true);
+    expect(results).toEqual([false]);
+    expect(Object.keys(host.game.state.pieces)).toHaveLength(1);
+    expect(host.game.state.pieces[8 * CONFIG.mapa.ancho + 8].kind).toBe('pinchos');
+    expect(host.game.state.scrap).toBe(scrap - CONFIG.piezas.pinchos.coste);
+
+    // Y al revés: si la orden del invitado llega primero, gana el invitado.
+    guest.send({ t: 'construir', slot: 1, kind: 'barricada', cx: 9, cy: 8 });
+    bus.flush();
+    host.send({ t: 'construir', slot: 0, kind: 'barricada', cx: 9, cy: 8 });
+    bus.flush();
+    expect(hostOk).toBe(false);
+    expect(results).toEqual([false, true]);
+    expect(host.game.state.pieces[8 * CONFIG.mapa.ancho + 9].owner).toBe(1);
+    expect(host.game.state.scrap).toBe(scrap - CONFIG.piezas.pinchos.coste - CONFIG.piezas.barricada.coste);
+  });
+
+  it('los dos ven la misma partida y el mismo resultado', async () => {
+    const { host, guest, bus } = await room();
+    host.send({ t: 'listo' });
+    let t = 0;
+    // El invitado se mueve y construye; la partida corre en el anfitrión.
+    guest.send({ t: 'construir', slot: 1, kind: 'ralentizador', cx: 5, cy: 10 });
+    while (t < 400 && host.game.state.phase !== 'derrota' && host.game.state.phase !== 'victoria') {
+      host.tick(1 / 30, idle);
+      guest.tick(1 / 30, { mx: t < 1 ? 1 : 0, my: 0, aim: 0, shoot: false });
+      bus.flush();
+      t += 1 / 30;
+    }
+    // Una última foto para que el invitado tenga el estado final.
+    host.tick(1 / 15, idle);
+    bus.flush();
+    const h = packState(host.game.state);
+    const g = packState(guest.game.state);
+    expect(g.ph).toBe(h.ph);
+    expect(g.ph).toBe('derrota');
+    expect(g.hp).toBe(h.hp);
+    expect(g.k).toBe(h.k);
+    expect(g.sc).toBe(h.sc);
+    expect(g.c).toEqual(h.c);
+    expect(g.z).toEqual(h.z);
+    // El anfitrión movió al invitado según sus controles.
+    const gp = host.game.state.players.find((p) => p.slot === 1)!;
+    expect(gp.x).toBeGreaterThan(host.game.map.radioCenter.x + 2.5);
+    expect(h.c.some((c) => c[3] === 1)).toBe(true);
+  });
+});

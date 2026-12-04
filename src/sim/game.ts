@@ -48,6 +48,12 @@ export class Game {
     for (const p of prevPlayers) this.addPlayer(p.id, p.slot);
   }
 
+  /** Sustituye el estado entero (lo usa el invitado al recibir la foto del anfitrión). */
+  setState(next: GameState) {
+    if (next.time < this.state.time || next.gridVersion < this.state.gridVersion) this.flow.clear();
+    this.state = next;
+  }
+
   addPlayer(id: string, slot: number) {
     if (this.state.players.some((p) => p.id === id)) return;
     const c = this.map.radioCenter;

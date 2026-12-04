@@ -1,0 +1,126 @@
+// Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
+import type { PieceKind, ZombieKind } from '../config';
+import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
+
+export const SNAPSHOT_HZ = 15;
+export const INPUT_HZ = 20;
+export const TIMEOUT_S = 6;
+
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L para leerlo en voz alta
+export function newRoomCode(len = 5) {
+  let s = '';
+  for (let i = 0; i < len; i++) s += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  return s;
+}
+export function normalizeCode(s: string) {
+  return s
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 5);
+}
+export function newPeerId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+// ---------- Mensajes ----------
+export interface MsgHello {
+  from: string;
+}
+export interface MsgWelcome {
+  to: string;
+  slot: number;
+}
+export interface MsgFull {
+  to: string;
+}
+export interface MsgInput extends PlayerInput {
+  from: string;
+}
+export interface MsgCmd {
+  from: string;
+  req: number;
+  cmd: Command;
+}
+export interface MsgCmdResult {
+  to: string;
+  req: number;
+  ok: boolean;
+  reason?: BuildBlock;
+}
+export interface MsgSnap {
+  s: PackedState;
+  e: GameEvent[];
+}
+
+// ---------- Foto compacta ----------
+const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto'];
+const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador'];
+const MODES = ['andar', 'barricada', 'radio'] as const;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export interface PackedState {
+  t: number;
+  ph: GameState['phase'];
+  pt: number;
+  w: number;
+  sc: number;
+  hp: number;
+  k: number;
+  gv: number;
+  q: number;
+  p: [string, number, number, number, number][];
+  z: [number, number, number, number, number, number, number, number][];
+  c: [number, number, number, number][];
+}
+
+export function packState(s: GameState): PackedState {
+  return {
+    t: r2(s.time),
+    ph: s.phase,
+    pt: r2(s.phaseTimer),
+    w: s.wave,
+    sc: s.scrap,
+    hp: r2(s.radioHp),
+    k: s.kills,
+    gv: s.gridVersion,
+    q: s.spawnQueue.length,
+    p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim)]),
+    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading)]),
+    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner]),
+  };
+}
+
+/** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
+export function unpackState(p: PackedState): GameState {
+  const pieces: GameState['pieces'] = {};
+  for (const [cell, k, hp, owner] of p.c) pieces[cell] = { kind: PK[k], hp, owner };
+  return {
+    time: p.t,
+    phase: p.ph,
+    phaseTimer: p.pt,
+    wave: p.w,
+    scrap: p.sc,
+    radioHp: p.hp,
+    players: p.p.map(([id, slot, x, y, aim]) => ({ id, slot, x, y, aim, cooldown: 0 })),
+    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading]) => ({
+      id,
+      kind: ZK[k],
+      x,
+      y,
+      hp,
+      attackCd: 0,
+      mode: MODES[m],
+      slowed: slow === 1,
+      slowTimer: slow,
+      heading,
+    })),
+    pieces,
+    spawnQueue: new Array(p.q).fill('comun'),
+    spawnTimer: 0,
+    nextZombieId: 0,
+    rng: 0,
+    kills: p.k,
+    gridVersion: p.gv,
+    events: [],
+  };
+}

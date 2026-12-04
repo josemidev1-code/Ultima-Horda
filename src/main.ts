@@ -3,6 +3,11 @@ import { CONFIG, type PieceKind } from './config';
 import { Input } from './input';
 import { Renderer } from './render/scene';
 import { LocalSession, type Session } from './net/session';
+import { HostSession } from './net/host';
+import { GuestSession } from './net/guest';
+import { newPeerId, newRoomCode, normalizeCode } from './net/protocol';
+import { BroadcastTransport, type Transport } from './net/transport';
+import { SupabaseTransport, supabaseConfigured } from './net/supabase';
 import { Hud, PIECE_ORDER, reasonText } from './ui/hud';
 import type { GameEvent } from './sim/types';
 import { YardMap } from './sim/grid';
@@ -21,15 +26,74 @@ let mouseScreen = { x: 0, y: 0 };
 canvas.addEventListener('mousemove', (e) => (mouseScreen = { x: e.clientX, y: e.clientY }));
 
 // ---------- Menú principal ----------
-function showMenu() {
+const online = supabaseConfigured();
+function makeTransport(room: string): Transport {
+  return online ? new SupabaseTransport(room) : new BroadcastTransport(room);
+}
+
+function showMenu(message = '') {
   const s = hud.screen(`
     <div class="card panel">
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
       <div class="sub">Defended la estación de radio durante tres oleadas.</div>
       <button class="btn" id="local">Jugar en local</button>
-      <div class="note">El modo cooperativo por código de sala llega en el hito 3.</div>
+      <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
+      <button class="btn alt" id="host">Crear sala</button>
+      <div class="join">
+        <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
+        <button class="btn alt" id="join">Unirse</button>
+      </div>
+      <div class="note" id="msg" style="color:var(--danger)">${message}</div>
+      <div class="note">${
+        online
+          ? 'Conexión online mediante Supabase Realtime.'
+          : 'Supabase no está configurado: las salas solo conectan pestañas o ventanas de este mismo navegador. El README explica cómo activar el online.'
+      }</div>
     </div>`);
+  const msg = s.querySelector<HTMLElement>('#msg')!;
+  const code = s.querySelector<HTMLInputElement>('#code')!;
+  code.addEventListener('input', () => (code.value = normalizeCode(code.value)));
   s.querySelector('#local')!.addEventListener('click', () => start(new LocalSession()));
+  s.querySelector('#host')!.addEventListener('click', async () => {
+    const room = newRoomCode();
+    msg.style.color = 'var(--muted)';
+    msg.textContent = 'Creando sala…';
+    const t = makeTransport(room);
+    try {
+      await t.connect();
+    } catch (e) {
+      msg.style.color = 'var(--danger)';
+      msg.textContent = `No se pudo crear la sala: ${(e as Error).message}`;
+      return;
+    }
+    const host = new HostSession(t, room, newPeerId());
+    host.onPeerChange = (c) => hud.toast(c ? 'Tu compañero se ha unido' : 'Tu compañero se ha ido');
+    start(host);
+  });
+  const doJoin = async () => {
+    const room = normalizeCode(code.value);
+    if (room.length !== 5) {
+      msg.textContent = 'El código tiene 5 caracteres.';
+      return;
+    }
+    msg.style.color = 'var(--muted)';
+    msg.textContent = 'Buscando la sala…';
+    try {
+      const guest = await GuestSession.join(makeTransport(room), room, newPeerId());
+      guest.onLost = () => {
+        session?.dispose();
+        session = null;
+        showMenu('Se ha perdido la conexión con el anfitrión.');
+      };
+      start(guest);
+    } catch (e) {
+      const m = (e as Error).message;
+      msg.style.color = 'var(--danger)';
+      msg.textContent = m === 'llena' ? 'Esa sala ya tiene dos jugadores.' : m === 'no-encontrada' ? 'No hay ninguna sala con ese código.' : `Error: ${m}`;
+    }
+  };
+  s.querySelector('#join')!.addEventListener('click', doJoin);
+  code.addEventListener('keydown', (e) => e.key === 'Enter' && doJoin());
 }
 
 function start(sess: Session) {
@@ -160,6 +224,7 @@ requestAnimationFrame(frame);
     return session;
   },
   start: () => start(new LocalSession()),
+  showMenu,
   /** Posición en pantalla (px) del centro de una casilla. */
   cellToScreen(cx: number, cy: number) {
     const v = renderer.project(cx + 0.5, cy + 0.5);

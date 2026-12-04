@@ -1,0 +1,128 @@
+// Anfitrión: ejecuta las reglas (oleadas, zombis, daño, colocaciones) y envía la foto al invitado.
+// Todas las órdenes de construir pasan por aquí, en orden, así que si los dos jugadores intentan
+// construir en la misma casilla solo se acepta la primera y solo se cobra una vez.
+import { Game } from '../sim/game';
+import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
+import { FIXED_DT, type Session } from './session';
+import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap } from './protocol';
+import type { Transport } from './transport';
+
+export class HostSession implements Session {
+  readonly game = new Game();
+  readonly mySlot = 0;
+  readonly smooth = 1;
+  onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
+  onPeerChange?: (connected: boolean) => void;
+
+  private acc = 0;
+  private snapAcc = 0;
+  private pending: GameEvent[] = [];
+  private unsent: GameEvent[] = [];
+  private guestId: string | null = null;
+  private guestInput: PlayerInput = { mx: 0, my: 0, aim: 0, shoot: false };
+  private guestSeen = 0;
+  private clock = 0;
+
+  constructor(
+    private transport: Transport,
+    readonly room: string,
+    readonly myId: string,
+  ) {
+    this.game.reset();
+    this.game.addPlayer(myId, 0);
+
+    transport.on('hola', (m: MsgHello) => {
+      if (this.guestId && this.guestId !== m.from) {
+        transport.send('llena', { to: m.from });
+        return;
+      }
+      const isNew = this.guestId !== m.from;
+      this.guestId = m.from;
+      this.guestSeen = this.clock;
+      this.game.addPlayer(m.from, 1);
+      transport.send('bienvenida', { to: m.from, slot: 1 });
+      if (isNew) this.onPeerChange?.(true);
+      this.sendSnapshot();
+    });
+    transport.on('entrada', (m: MsgInput) => {
+      if (m.from !== this.guestId) return;
+      this.guestSeen = this.clock;
+      this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot };
+    });
+    transport.on('orden', (m: MsgCmd) => {
+      if (m.from !== this.guestId) return;
+      this.guestSeen = this.clock;
+      const cmd: Command = m.cmd.t === 'construir' ? { ...m.cmd, slot: 1 } : m.cmd;
+      const r = this.applyCmd(cmd);
+      transport.send('resultado', { to: m.from, req: m.req, ok: r.ok, reason: r.reason });
+    });
+    transport.on('adios', (m: { from: string }) => {
+      if (m.from === this.guestId) this.dropGuest();
+    });
+  }
+
+  get hasGuest() {
+    return !!this.guestId;
+  }
+
+  private applyCmd(cmd: Command) {
+    const before = this.game.state.events.length;
+    const r = this.game.apply(cmd);
+    const evs = this.game.state.events.slice(before);
+    this.pending.push(...evs);
+    this.unsent.push(...evs);
+    return r;
+  }
+
+  private dropGuest() {
+    if (!this.guestId) return;
+    this.game.removePlayer(this.guestId);
+    this.guestId = null;
+    this.onPeerChange?.(false);
+  }
+
+  tick(dt: number, input: PlayerInput) {
+    this.clock += dt;
+    if (this.guestId && this.clock - this.guestSeen > TIMEOUT_S) this.dropGuest();
+
+    const out = this.pending;
+    this.pending = [];
+    this.acc = Math.min(this.acc + dt, 0.25);
+    while (this.acc >= FIXED_DT) {
+      this.acc -= FIXED_DT;
+      const inputs: Record<string, PlayerInput> = { [this.myId]: input };
+      if (this.guestId) inputs[this.guestId] = this.guestInput;
+      this.game.step(FIXED_DT, inputs);
+      out.push(...this.game.state.events);
+      this.unsent.push(...this.game.state.events);
+    }
+    this.snapAcc += dt;
+    if (this.snapAcc >= 1 / SNAPSHOT_HZ) {
+      this.snapAcc = 0;
+      this.sendSnapshot();
+    }
+    return out;
+  }
+
+  private sendSnapshot() {
+    const msg: MsgSnap = { s: packState(this.game.state), e: this.unsent };
+    this.unsent = [];
+    this.transport.send('foto', msg);
+  }
+
+  send(cmd: Command) {
+    const r = this.applyCmd(cmd);
+    if (cmd.t === 'construir') this.onBuildResult?.(r.ok, r.reason);
+  }
+
+  status() {
+    return this.guestId
+      ? `Sala <span class="code">${this.room}</span><br/>Compañero conectado · eres el anfitrión`
+      : `Sala <span class="code">${this.room}</span><br/>Comparte el código. Esperando compañero…`;
+  }
+
+  dispose() {
+    this.transport.send('adios', { from: this.myId });
+    this.transport.close();
+  }
+}
