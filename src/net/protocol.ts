@@ -53,8 +53,8 @@ export interface MsgSnap {
 }
 
 // ---------- Foto compacta ----------
-const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto'];
-const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador'];
+const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto', 'hinchado'];
+const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
 const MODES = ['andar', 'barricada', 'radio'] as const;
 const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
 const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
@@ -71,8 +71,12 @@ export interface PackedState {
   q: number;
   p: [string, number, number, number, number, number, number, number, number][];
   r: [number, number, number, number, number, number, number][];
-  z: [number, number, number, number, number, number, number, number][];
-  c: [number, number, number, number][];
+  z: [number, number, number, number, number, number, number, number, number][];
+  c: [number, number, number, number, number][];
+  rm: number;
+  up: GameState['upgrades'];
+  of: GameState['offer'];
+  rd: number[];
 }
 
 export function packState(s: GameState): PackedState {
@@ -88,15 +92,19 @@ export function packState(s: GameState): PackedState {
     q: s.spawnQueue.length,
     p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim), WK.indexOf(p.weapon), p.ammo.pistola, p.ammo.escopeta, p.ammo.bazuca]),
     r: s.rockets.map((r) => [r.id, r.slot, r2(r.x), r2(r.y), r2(r.dx), r2(r.dy), r2(r.dist)]),
-    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading)]),
-    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner]),
+    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading), z.maxHp]),
+    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0)]),
+    rm: s.radioMax,
+    up: s.upgrades,
+    of: s.offer,
+    rd: s.ready,
   };
 }
 
 /** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
 export function unpackState(p: PackedState): GameState {
   const pieces: GameState['pieces'] = {};
-  for (const [cell, k, hp, owner] of p.c) pieces[cell] = { kind: PK[k], hp, owner };
+  for (const [cell, k, hp, owner, aim] of p.c) pieces[cell] = { kind: PK[k], hp, owner, aim };
   return {
     time: p.t,
     phase: p.ph,
@@ -104,6 +112,10 @@ export function unpackState(p: PackedState): GameState {
     wave: p.w,
     scrap: p.sc,
     radioHp: p.hp,
+    radioMax: p.rm,
+    upgrades: p.up,
+    offer: p.of,
+    ready: p.rd,
     players: p.p.map(([id, slot, x, y, aim, w, a0, a1, a2]) => ({
       id,
       slot,
@@ -115,12 +127,13 @@ export function unpackState(p: PackedState): GameState {
       ammo: { pistola: a0, escopeta: a1, bazuca: a2 },
     })),
     rockets: p.r.map(([id, slot, x, y, dx, dy, dist]) => ({ id, slot, x, y, dx, dy, dist })),
-    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading]) => ({
+    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp]) => ({
       id,
       kind: ZK[k],
       x,
       y,
       hp,
+      maxHp,
       attackCd: 0,
       mode: MODES[m],
       slowed: slow === 1,

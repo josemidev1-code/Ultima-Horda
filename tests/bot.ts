@@ -52,11 +52,54 @@ export function playOut(g: Game, ids: string[], plan: [PieceKind, number, number
   const DT = 1 / 60;
   for (let t = 0; t < maxSeconds; t += DT) {
     for (const [kind, cx, cy] of plan) g.apply({ t: 'construir', slot: 0, kind, cx, cy });
-    if (g.state.phase === 'preparacion') g.apply({ t: 'listo' });
+    if (g.state.phase === 'preparacion') g.apply({ t: 'listo', slot: 0 });
     const inputs: Record<string, PlayerInput> = {};
     for (const id of ids) inputs[id] = bot(g, id);
     g.step(DT, inputs);
     if (g.state.phase === 'victoria' || g.state.phase === 'derrota') break;
+  }
+  return g.state;
+}
+
+/** Defensa que crece con la partida: embudo, luego más pinchos y torretas junto a las puertas. */
+export const EXPANSION: [PieceKind, number, number][] = [
+  ...EMBUDO,
+  ['torreta', 6, 8],
+  ['torreta', 23, 8],
+  ['torreta', 6, 13],
+  ['torreta', 23, 13],
+  ['barricada', 3, 7],
+  ['barricada', 3, 14],
+  ['barricada', 26, 7],
+  ['barricada', 26, 14],
+  ['torreta', 9, 9],
+  ['torreta', 20, 9],
+  ['torreta', 9, 12],
+  ['torreta', 20, 12],
+  ['torreta', 12, 8],
+  ['torreta', 17, 8],
+  ['torreta', 12, 13],
+  ['torreta', 17, 13],
+];
+
+const PRIORIDAD = ['torreta', 'reparacion', 'antena', 'pinchos', 'barricadas', 'torretaPlus', 'calibre', 'ralentizador', 'chatarrero', 'gatillo', 'cartuchera', 'botas'] as const;
+
+/** Juega como playOut, pero además elige mejoras con una prioridad fija y repone lo destruido. */
+export function playLong(g: Game, ids: string[], plan: [PieceKind, number, number][], seed = 1, maxSeconds = 4000) {
+  const bot = makeBot(seed);
+  const DT = 1 / 30;
+  for (let t = 0; t < maxSeconds; t += DT) {
+    const s = g.state;
+    if (s.offer) {
+      const pick = PRIORIDAD.find((id) => s.offer!.includes(id) && !(id === 'reparacion' && s.radioHp > s.radioMax * 0.7)) ?? s.offer[0];
+      g.apply({ t: 'mejora', slot: 0, id: pick });
+    }
+    for (const [kind, cx, cy] of plan) g.apply({ t: 'construir', slot: 0, kind, cx, cy });
+    if (s.phase === 'preparacion') g.apply({ t: 'listo', slot: 0 }), ids.forEach((_, i) => g.apply({ t: 'listo', slot: i }));
+    const inputs: Record<string, PlayerInput> = {};
+    for (const id of ids) inputs[id] = bot(g, id);
+    g.step(DT, inputs);
+    if (s.phase === 'victoria' || s.phase === 'derrota') break;
   }
   return g.state;
 }

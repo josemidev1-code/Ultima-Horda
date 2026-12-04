@@ -15,6 +15,8 @@ export const PALETTE = {
   comun: 0x7d9a48,
   corredor: 0xd9cf6a,
   bruto: 0x8a3358,
+  hinchado: 0xb98a4e,
+  pustula: 0xb6ff3a,
   ojos: 0xff3b2f,
   madera: 0x8a5a33,
   metal: 0x9aa3ad,
@@ -118,6 +120,28 @@ export function makeZombie(kind: ZombieKind) {
     inner.add(box(0.5, 0.06, 0.06, skin, 0.4, 0.86, -0.13));
     inner.add(box(0.04, 0.04, 0.04, eye, 0.47, 1.1, 0.05));
     inner.add(box(0.04, 0.04, 0.04, eye, 0.47, 1.1, -0.05));
+  } else if (kind === 'hinchado') {
+    // Hinchado: barriga enorme llena de pústulas que brillan; anda despacio y revienta.
+    const skin = mat(PALETTE.hinchado);
+    const pus = mat(PALETTE.pustula, { emissive: PALETTE.pustula });
+    inner.add(box(0.16, 0.4, 0.16, mat(0x4a3a2a), 0, 0.2, 0.14));
+    inner.add(box(0.16, 0.4, 0.16, mat(0x4a3a2a), 0, 0.2, -0.14));
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 9, 7), skin);
+    belly.position.set(0.06, 0.72, 0);
+    belly.scale.set(1.05, 0.95, 1.1);
+    belly.castShadow = true;
+    belly.name = 'barriga';
+    inner.add(belly);
+    for (const [x, y, z, r] of [[0.4, 0.8, 0.1, 0.07], [0.3, 0.56, -0.24, 0.06], [0.2, 0.98, 0.22, 0.05], [0.36, 0.66, 0.26, 0.05], [-0.1, 0.9, -0.3, 0.06]]) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), pus);
+      b.position.set(x, y, z);
+      inner.add(b);
+    }
+    inner.add(box(0.22, 0.2, 0.22, skin, 0.12, 1.2, 0));
+    inner.add(box(0.3, 0.08, 0.08, skin, 0.3, 0.86, 0.36));
+    inner.add(box(0.3, 0.08, 0.08, skin, 0.3, 0.86, -0.36));
+    inner.add(box(0.04, 0.04, 0.04, eye, 0.24, 1.23, 0.05));
+    inner.add(box(0.04, 0.04, 0.04, eye, 0.24, 1.23, -0.05));
   } else {
     // Bruto: ancho, enorme, cabeza pequeña hundida.
     const skin = mat(PALETTE.bruto);
@@ -162,6 +186,28 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
         s.castShadow = true;
         g.add(s);
       }
+  } else if (kind === 'torreta') {
+    // Torreta automática: trípode, caja de munición y cabeza giratoria con doble cañón.
+    g.add(box(0.8, 0.12, 0.8, m(0x2a2d33, { metal: 0.4 }), 0, 0.06, 0));
+    const post = cyl(0.1, 0.14, 0.55, m(0x4a5160, { metal: 0.5 }), 6);
+    post.position.y = 0.4;
+    g.add(post);
+    g.add(box(0.26, 0.2, 0.3, m(0x56603a), -0.24, 0.22, 0.22));
+    const head = new THREE.Group();
+    head.name = 'cabeza';
+    head.position.y = 0.75;
+    head.add(box(0.42, 0.26, 0.36, m(0x5b6577, { metal: 0.5, rough: 0.5 }), 0, 0, 0));
+    head.add(box(0.3, 0.05, 0.38, m(PALETTE.peligro), -0.02, 0.15, 0));
+    for (const z of [-0.07, 0.07]) {
+      const barrel = cyl(0.035, 0.035, 0.5, m(0x22252b, { metal: 0.7 }), 6);
+      barrel.rotation.z = Math.PI / 2;
+      barrel.position.set(0.42, 0.02, z);
+      head.add(barrel);
+    }
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), m(PALETTE.senal, { emissive: PALETTE.senal }));
+    eye.position.set(0.21, 0.07, 0.12);
+    head.add(eye);
+    g.add(head);
   } else {
     // Ralentizador: placa con bobinas que zumban en azul.
     g.add(box(0.92, 0.05, 0.92, m(0x1f2838), 0, 0.025, 0));

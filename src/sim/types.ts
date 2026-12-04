@@ -1,5 +1,5 @@
 // Tipos del estado de partida. Todo es JSON serializable para poder enviarlo por red.
-import type { PieceKind, WeaponKind, ZombieKind } from '../config';
+import type { PieceKind, UpgradeId, WeaponKind, ZombieKind } from '../config';
 
 export type Phase = 'preparacion' | 'oleada' | 'victoria' | 'derrota';
 
@@ -31,6 +31,7 @@ export interface ZombieState {
   x: number;
   y: number;
   hp: number;
+  maxHp: number;
   attackCd: number;
   /** Qué está haciendo: andar, golpear barricada o golpear radio. */
   mode: 'andar' | 'barricada' | 'radio';
@@ -38,6 +39,8 @@ export interface ZombieState {
   /** Segundos de ralentización que le quedan (sigue pegajoso al salir de la trampa). */
   slowTimer: number;
   heading: number;
+  /** Un hinchado que ha reventado solo (no da chatarra). */
+  selfDestruct?: boolean;
 }
 
 export interface PieceState {
@@ -45,6 +48,9 @@ export interface PieceState {
   hp: number;
   /** Jugador que la colocó (slot). */
   owner: number;
+  /** Torreta: tiempo hasta el siguiente disparo y hacia dónde apunta. */
+  cd?: number;
+  aim?: number;
 }
 
 export type GameEvent =
@@ -55,7 +61,10 @@ export type GameEvent =
   | { t: 'golpe'; target: 'radio' | 'barricada'; x: number; y: number }
   | { t: 'construido'; cell: number; kind: PieceKind; slot: number }
   | { t: 'roto'; cell: number }
-  | { t: 'oleada'; n: number }
+  | { t: 'oleada'; n: number; jefe: boolean }
+  | { t: 'mejora'; id: UpgradeId; slot: number }
+  | { t: 'torreta'; x1: number; y1: number; x2: number; y2: number; hit: boolean }
+  | { t: 'revienta'; x: number; y: number; r: number }
   | { t: 'fin'; victoria: boolean };
 
 export interface GameState {
@@ -66,6 +75,13 @@ export interface GameState {
   wave: number;
   scrap: number;
   radioHp: number;
+  radioMax: number;
+  /** Nivel de cada mejora de equipo. */
+  upgrades: Partial<Record<UpgradeId, number>>;
+  /** Mejoras ofrecidas ahora (null si no hay que elegir). */
+  offer: UpgradeId[] | null;
+  /** Slots de los jugadores que han pulsado "listo" en esta preparación. */
+  ready: number[];
   players: PlayerState[];
   zombies: ZombieState[];
   rockets: RocketState[];
@@ -92,7 +108,8 @@ export interface PlayerInput {
 
 export type Command =
   | { t: 'construir'; slot: number; kind: PieceKind; cx: number; cy: number }
-  | { t: 'listo' } // empezar la oleada sin esperar
+  | { t: 'listo'; slot: number } // empezar la oleada sin esperar (cuando todos están listos)
+  | { t: 'mejora'; slot: number; id: UpgradeId }
   | { t: 'reiniciar' };
 
-export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase';
+export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase' | 'bloqueada';

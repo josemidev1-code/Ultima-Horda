@@ -52,7 +52,8 @@ export class HostSession implements Session {
     transport.on('orden', (m: MsgCmd) => {
       if (m.from !== this.guestId) return;
       this.guestSeen = this.clock;
-      const cmd: Command = m.cmd.t === 'construir' ? { ...m.cmd, slot: 1 } : m.cmd;
+      // El anfitrión no se fía del slot que manda el invitado.
+      const cmd: Command = 'slot' in m.cmd ? ({ ...m.cmd, slot: 1 } as Command) : m.cmd;
       const r = this.applyCmd(cmd);
       transport.send('resultado', { to: m.from, req: m.req, ok: r.ok, reason: r.reason });
     });

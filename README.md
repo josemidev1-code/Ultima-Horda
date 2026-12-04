@@ -1,7 +1,8 @@
 # Última Señal
 
 Juego 3D de navegador (Vite + TypeScript + Three.js). Dos supervivientes defienden una estación
-de radio de tres oleadas de zombis construyendo barricadas y trampas.
+de radio durante 30 oleadas de zombis construyendo barricadas, trampas y torretas, y eligiendo
+una mejora tras cada oleada.
 
 Diseño, controles y reglas: [docs/diseno.md](docs/diseno.md).
 
@@ -24,8 +25,9 @@ npm test           # pruebas de las reglas (Vitest)
 1. `npm run dev` y abre http://localhost:5173.
 2. Pulsa **Jugar en local**.
 3. Haz clic en la pantalla para capturar el ratón (juego en primera persona).
-4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4` `5` `6` eligen pieza: mira al suelo y haz clic para colocarla.
-5. `C` cambia a la vista cenital para planear. `Enter` empieza la oleada sin esperar.
+4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo y haz clic para colocarla.
+5. `C` cambia a la vista cenital para planear. `Enter` = listo para la oleada.
+6. Al superar una oleada, `8` `9` `0` eligen una de las tres mejoras.
 
 ## Cooperativo online (salas por código)
 

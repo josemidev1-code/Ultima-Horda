@@ -1,8 +1,8 @@
 // Configuración de juego en un único sitio.
 // Cambia aquí velocidades, vidas, daños, costes y oleadas sin tocar la lógica.
 
-export type ZombieKind = 'comun' | 'corredor' | 'bruto';
-export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador';
+export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado';
+export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta';
 export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
 
 export interface WeaponStats {
@@ -30,6 +30,8 @@ export interface ZombieStats {
    *  Si el rodeo es más largo que esto (en casillas), prefiere romperla. */
   costeRomper: number;
   recompensa: number; // chatarra al morir
+  /** Solo el hinchado: revienta al llegar a una barricada o a la radio, o al morir. */
+  explota?: { radio: number; danoPiezas: number; danoRadio: number; danoZombis: number };
 }
 
 export interface PieceStats {
@@ -40,6 +42,32 @@ export interface PieceStats {
   danoPorSegundo: number; // pinchos
   factorVelocidad: number; // ralentizador (1 = sin efecto)
   duracionLento: number; // segundos que dura el efecto al salir de la trampa
+  /** Torreta: dispara sola al zombi más cercano. */
+  torreta?: { alcance: number; cadencia: number; dano: number };
+  /** Mejora que la desbloquea (si no, disponible desde el principio). */
+  requiere?: UpgradeId;
+}
+
+export type UpgradeId =
+  | 'barricadas'
+  | 'pinchos'
+  | 'ralentizador'
+  | 'antena'
+  | 'reparacion'
+  | 'calibre'
+  | 'gatillo'
+  | 'botas'
+  | 'chatarrero'
+  | 'cartuchera'
+  | 'torreta'
+  | 'torretaPlus';
+
+export interface UpgradeDef {
+  nombre: string;
+  descripcion: string;
+  max: number;
+  requiere?: UpgradeId;
+  desdeOleada?: number; // no se ofrece antes de esta oleada (1 = la primera)
 }
 
 export interface WaveSpawn {
@@ -122,12 +150,12 @@ export const CONFIG = {
     chatarraInicial: 120,
     bonusOleada: 50,
     /** Con dos jugadores salen más zombis (y más seguidos). */
-    multiplicadorDosJugadores: 1.8,
+    multiplicadorDosJugadores: 1.4,
   },
 
   tiempos: {
-    preparacionInicial: 25, // segundos antes de la oleada 1
-    entreOleadas: 15,
+    preparacionInicial: 75, // tiempo para montar la base antes de la oleada 1
+    entreOleadas: 25,
   },
 
   zombis: {
@@ -164,7 +192,19 @@ export const CONFIG = {
       costeRomper: 6, // prefiere ir recto y destrozar
       recompensa: 20,
     },
-  } satisfies Record<ZombieKind, ZombieStats>,
+    hinchado: {
+      nombre: 'Hinchado',
+      velocidad: 1.1,
+      vida: 70,
+      danoRadio: 0,
+      danoBarricada: 0,
+      cadenciaGolpe: 1,
+      radio: 0.4,
+      costeRomper: 8, // va a por las barricadas para reventarlas
+      recompensa: 8,
+      explota: { radio: 1.8, danoPiezas: 110, danoRadio: 35, danoZombis: 90 },
+    },
+  } as Record<ZombieKind, ZombieStats>,
 
   piezas: {
     barricada: {
@@ -194,26 +234,68 @@ export const CONFIG = {
       factorVelocidad: 0.38,
       duracionLento: 1.5,
     },
-  } satisfies Record<PieceKind, PieceStats>,
+    torreta: {
+      nombre: 'Torreta',
+      coste: 100,
+      vida: 160,
+      bloquea: true,
+      danoPorSegundo: 0,
+      factorVelocidad: 1,
+      duracionLento: 0,
+      torreta: { alcance: 6, cadencia: 0.55, dano: 9 },
+      requiere: 'torreta',
+    },
+  } as Record<PieceKind, PieceStats>,
 
-  oleadas: [
-    { grupos: [{ tipo: 'comun', cantidad: 16 }], intervalo: 0.8 },
-    {
-      grupos: [
-        { tipo: 'comun', cantidad: 14 },
-        { tipo: 'corredor', cantidad: 16 },
-      ],
-      intervalo: 0.5,
-    },
-    {
-      grupos: [
-        { tipo: 'comun', cantidad: 12 },
-        { tipo: 'corredor', cantidad: 10 },
-        { tipo: 'bruto', cantidad: 4 },
-      ],
-      intervalo: 0.8,
-    },
-  ] as WaveDef[],
+  /** Mejoras de equipo: al superar cada oleada se ofrecen 3 y el equipo elige una. */
+  mejoras: {
+    barricadas: { nombre: 'Barricadas de chapa', descripcion: '+40 % de vida en barricadas y torretas, y se reparan todas.', max: 3 },
+    pinchos: { nombre: 'Pinchos afilados', descripcion: '+35 % de daño de los pinchos.', max: 3 },
+    ralentizador: { nombre: 'Bobinas potentes', descripcion: 'El ralentizador frena más y durante más tiempo.', max: 2 },
+    antena: { nombre: 'Antena reforzada', descripcion: '+100 de vida máxima de la radio (y se repara esa cantidad).', max: 3 },
+    reparacion: { nombre: 'Soldadura de urgencia', descripcion: 'Repara 150 de vida de la radio.', max: 99, desdeOleada: 2 },
+    calibre: { nombre: 'Munición pesada', descripcion: '+20 % de daño con todas las armas.', max: 3 },
+    gatillo: { nombre: 'Gatillo ligero', descripcion: '+15 % de cadencia de disparo.', max: 3 },
+    botas: { nombre: 'Botas de correr', descripcion: '+12 % de velocidad al moverse.', max: 2 },
+    chatarrero: { nombre: 'Chatarrero', descripcion: '+25 % de chatarra por cada zombi.', max: 3 },
+    cartuchera: { nombre: 'Cartuchera', descripcion: '+8 cartuchos y +2 cohetes ahora, y más recarga por oleada.', max: 3 },
+    torreta: { nombre: 'Torreta automática', descripcion: 'Desbloquea la torreta (tecla 7): dispara sola a los zombis cercanos.', max: 1, desdeOleada: 2 },
+    torretaPlus: { nombre: 'Torretas mejoradas', descripcion: '+40 % de daño y +1 de alcance de las torretas.', max: 2, requiere: 'torreta' },
+  } satisfies Record<UpgradeId, UpgradeDef>,
+
+  oleadas: {
+    /** Sobrevive a todas para ganar. */
+    total: 30,
+    /** Las tres primeras están hechas a mano para presentar a cada zombi. */
+    primeras: [
+      { grupos: [{ tipo: 'comun', cantidad: 16 }], intervalo: 0.8 },
+      {
+        grupos: [
+          { tipo: 'comun', cantidad: 14 },
+          { tipo: 'corredor', cantidad: 16 },
+        ],
+        intervalo: 0.5,
+      },
+      {
+        grupos: [
+          { tipo: 'comun', cantidad: 12 },
+          { tipo: 'corredor', cantidad: 10 },
+          { tipo: 'bruto', cantidad: 4 },
+        ],
+        intervalo: 0.8,
+      },
+    ] as WaveDef[],
+    // A partir de la 4 se generan: cada vez más zombis, más duros y más seguidos.
+    zombisBase: 28,
+    zombisPorOleada: 4.5,
+    vidaExtraPorOleada: 0.16, // +16 % de vida por oleada desde la 4
+    /** La chatarra por zombi baja un poco cada oleada (hay muchos más), hasta este mínimo. */
+    recompensaMinima: 0.4,
+    intervaloBase: 0.7,
+    intervaloMinimo: 0.15,
+    hinchadosDesde: 5, // primera oleada con hinchados
+    jefeCada: 5, // cada 5 oleadas, una horda de brutos
+  },
 };
 
 export type GameConfig = typeof CONFIG;

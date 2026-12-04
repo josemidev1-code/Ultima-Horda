@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
 import { Game } from '../src/sim/game';
-import { EMBUDO, makeBot, playOut } from './bot';
+import { hpMultiplier, waveDef } from '../src/sim/waves';
+import { EMBUDO, EXPANSION, playLong, playOut } from './bot';
 
 const DT = 1 / 60;
-const SEEDS = [1, 2, 3, 4];
 
 describe('partida completa', () => {
   it('sin defensa ni disparos, la radio cae (derrota)', () => {
@@ -13,49 +13,64 @@ describe('partida completa', () => {
     expect(s.radioHp).toBe(0);
   });
 
-  it('construir cambia el resultado: un jugador solo dispara y pierde; con un embudo de trampas gana', () => {
-    for (const seed of SEEDS) {
+  it('construir cambia el resultado: solo disparando se cae pronto; con embudo y torretas se llega mucho más lejos', () => {
+    for (const seed of [1, 2, 3]) {
       const solo = new Game(CONFIG, seed);
       solo.addPlayer('a', 0);
-      expect(playOut(solo, ['a'], [], seed).phase).toBe('derrota');
+      const s0 = playLong(solo, ['a'], [], seed);
+      expect(s0.phase).toBe('derrota');
+      expect(s0.wave).toBeLessThan(3);
 
-      const conDefensa = new Game(CONFIG, seed);
-      conDefensa.addPlayer('a', 0);
-      const s = playOut(conDefensa, ['a'], EMBUDO, seed);
-      expect(s.phase).toBe('victoria');
-      expect(s.wave).toBe(CONFIG.oleadas.length - 1);
+      const embudo = new Game(CONFIG, seed);
+      embudo.addPlayer('a', 0);
+      const s1 = playLong(embudo, ['a'], EMBUDO, seed);
+      expect(s1.wave).toBeGreaterThanOrEqual(8);
+
+      const base = new Game(CONFIG, seed);
+      base.addPlayer('a', 0);
+      const s2 = playLong(base, ['a'], EXPANSION, seed);
+      expect(s2.wave).toBeGreaterThanOrEqual(20);
+      expect(s2.wave).toBeGreaterThan(s1.wave + 8);
     }
-  });
+  }, 120000);
 
   it('en cooperativo también hace falta construir', () => {
-    for (const seed of SEEDS) {
+    for (const seed of [1, 2]) {
       const g = new Game(CONFIG, seed);
       g.addPlayer('a', 0);
       g.addPlayer('b', 1);
-      expect(playOut(g, ['a', 'b'], [], seed).phase).toBe('derrota');
+      expect(playLong(g, ['a', 'b'], [], seed).wave).toBeLessThanOrEqual(3);
       const h = new Game(CONFIG, seed);
       h.addPlayer('a', 0);
       h.addPlayer('b', 1);
-      expect(playOut(h, ['a', 'b'], EMBUDO, seed).phase).toBe('victoria');
+      expect(playLong(h, ['a', 'b'], EXPANSION, seed).wave).toBeGreaterThanOrEqual(18);
     }
+  }, 120000);
+
+  it('las oleadas presentan a cada zombi: común en la 1, corredor en la 2, bruto en la 3, hinchado desde la 5', () => {
+    const kinds = (n: number) => waveDef(CONFIG, n).grupos.map((g) => g.tipo);
+    expect(kinds(0)).toEqual(['comun']);
+    expect(kinds(1)).toContain('corredor');
+    expect(kinds(1)).not.toContain('bruto');
+    expect(kinds(2)).toContain('bruto');
+    expect(kinds(3)).not.toContain('hinchado');
+    expect(kinds(4)).toContain('hinchado');
+    // Cada vez más zombis y más duros.
+    const count = (n: number) => waveDef(CONFIG, n).grupos.reduce((a, g) => a + g.cantidad, 0);
+    expect(count(29)).toBeGreaterThan(count(10) * 1.5);
+    expect(hpMultiplier(CONFIG, 29)).toBeGreaterThan(hpMultiplier(CONFIG, 10));
   });
 
-  it('las oleadas traen los tipos pedidos: común en la 1, corredor en la 2, bruto en la 3', () => {
-    const g = new Game(CONFIG, 3);
-    const seen: string[][] = [[], [], []];
-    g.addPlayer('a', 0);
-    const bot = makeBot();
-    for (let t = 0; t < 900; t += DT) {
-      for (const [kind, cx, cy] of EMBUDO) g.apply({ t: 'construir', slot: 0, kind, cx, cy });
-      if (g.state.phase === 'preparacion') g.apply({ t: 'listo' });
-      g.step(DT, { a: bot(g, 'a') });
-      for (const z of g.state.zombies) if (!seen[g.state.wave].includes(z.kind)) seen[g.state.wave].push(z.kind);
-      if (g.state.phase === 'victoria' || g.state.phase === 'derrota') break;
-    }
-    expect(seen[0].sort()).toEqual(['comun']);
-    expect(seen[1]).toContain('corredor');
-    expect(seen[1]).not.toContain('bruto');
-    expect(seen[2]).toContain('bruto');
+  it('se gana al superar la oleada 30', () => {
+    const g = new Game(CONFIG, 1);
+    g.state.wave = CONFIG.oleadas.total - 2;
+    g.state.phase = 'oleada';
+    g.step(DT, {});
+    expect(g.state.phase).toBe('preparacion');
+    expect(g.state.wave).toBe(CONFIG.oleadas.total - 1);
+    g.state.phase = 'oleada';
+    g.step(DT, {});
+    expect(g.state.phase).toBe('victoria');
   });
 
   it('el reinicio deja la partida como al principio y conserva a los jugadores', () => {

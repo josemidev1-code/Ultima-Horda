@@ -369,21 +369,21 @@ export class Renderer {
         inner.scale.setScalar(1.3);
         const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.07), new THREE.MeshBasicMaterial({ color: 0xff4040, depthTest: false }));
         bar.renderOrder = 10;
-        bar.position.y = z.kind === 'bruto' ? 2.3 : 1.8;
+        bar.position.y = z.kind === 'bruto' ? 2.3 : z.kind === 'hinchado' ? 1.9 : 1.8;
         group.add(bar);
         const slow = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 16), new THREE.MeshBasicMaterial({ color: PALETTE.lento, transparent: true, opacity: 0.8 }));
         slow.rotation.x = -Math.PI / 2;
         slow.position.y = 0.06;
         group.add(slow);
         group.position.set(z.x, 0, z.y);
-        e = { group, inner, bar, slow, maxHp: this.cfg.zombis[z.kind].vida };
+        e = { group, inner, bar, slow, maxHp: z.maxHp };
         this.zombies.set(z.id, e);
         this.scene.add(group);
       }
       e.group.position.x += (z.x - e.group.position.x) * k;
       e.group.position.z += (z.y - e.group.position.z) * k;
       e.group.rotation.y = -z.heading;
-      const t = this.time * (z.kind === 'corredor' ? 14 : z.kind === 'bruto' ? 4 : 7) + z.id;
+      const t = this.time * (z.kind === 'corredor' ? 14 : z.kind === 'bruto' || z.kind === 'hinchado' ? 4 : 7) + z.id;
       if (z.mode === 'andar') {
         e.inner.position.y = Math.abs(Math.sin(t)) * 0.06;
         e.inner.rotation.x = Math.sin(t) * 0.08;
@@ -393,6 +393,11 @@ export class Renderer {
         e.inner.rotation.x = 0;
       }
       e.inner.scale.setScalar(z.slowed ? 1.2 : 1.3);
+      if (z.kind === 'hinchado') {
+        // La barriga late; más deprisa cuando está a punto de reventar.
+        const belly = e.inner.getObjectByName('barriga');
+        if (belly) belly.scale.setScalar(1 + Math.sin(this.time * (z.selfDestruct !== undefined ? 22 : 5) + z.id) * (z.selfDestruct !== undefined ? 0.12 : 0.04));
+      }
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
       e.bar.visible = frac < 0.999;
@@ -416,7 +421,7 @@ export class Renderer {
         const y = Math.floor(cell / this.map.w);
         obj.position.set(x + 0.5, 0, y + 0.5);
         let bar: THREE.Mesh | undefined;
-        if (pc.kind === 'barricada') {
+        if (this.cfg.piezas[pc.kind].bloquea) {
           bar = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.07), new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false }));
           bar.renderOrder = 10;
           bar.position.y = 1.3;
@@ -428,6 +433,15 @@ export class Renderer {
         this.scene.add(obj);
       }
       if (e.obj.scale.x < 1) e.obj.scale.setScalar(Math.min(1, e.obj.scale.x + dt * 6));
+      if (pc.kind === 'torreta' && pc.aim !== undefined) {
+        const head = e.obj.getObjectByName('cabeza');
+        if (head) {
+          const want = -pc.aim;
+          let d = want - head.rotation.y;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          head.rotation.y += d * Math.min(1, dt * 12);
+        }
+      }
       if (pc.kind === 'barricada') {
         // Orienta la barricada según sus vecinas para que formen un muro continuo.
         const x = cell % this.map.w;
@@ -437,18 +451,18 @@ export class Renderer {
         e.obj.rotation.y = vert && !horiz ? Math.PI / 2 : 0;
       }
       if (e.bar) {
-        const frac = pc.hp / this.cfg.piezas[pc.kind].vida;
+        const frac = Math.min(1, pc.hp / Math.round(this.cfg.piezas[pc.kind].vida * (1 + 0.4 * (state.upgrades.barricadas ?? 0))));
         e.bar.visible = frac < 0.999;
         e.bar.scale.x = Math.max(0.01, frac);
         e.bar.quaternion.copy(this.camera.quaternion).premultiply(e.obj.quaternion.clone().invert());
         // la barricada se va inclinando según se daña
-        e.obj.children[0].rotation.z = (1 - frac) * 0.25;
+        if (pc.kind === 'barricada') e.obj.children[0].rotation.z = (1 - frac) * 0.25;
       }
     }
     for (const [cell, e] of this.pieces) if (!seenC.has(cell)) (this.scene.remove(e.obj), this.pieces.delete(cell));
 
     // Radio: baliza parpadeante y ondas de señal cuyo color depende de la vida.
-    const hpFrac = state.radioHp / this.cfg.radio.vida;
+    const hpFrac = state.radioHp / state.radioMax;
     (this.radio.beacon.material as THREE.MeshBasicMaterial).color.setHSL(0, 1, Math.sin(this.time * 4) > 0 ? 0.55 : 0.2);
     this.ringTimer -= dt;
     if (this.ringTimer <= 0 && state.phase !== 'derrota') {
@@ -535,8 +549,16 @@ export class Renderer {
         if (ev.hit) this.burst(ev.x2, 1.0, ev.y2, 0x9be05a, 3, 0.25);
       } else if (ev.t === 'explosion') {
         this.explosion(ev.x, ev.y, ev.r);
+      } else if (ev.t === 'revienta') {
+        this.explosion(ev.x, ev.y, ev.r, 0xb6ff3a);
+      } else if (ev.t === 'torreta') {
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ev.x1, 0.8, ev.y1), new THREE.Vector3(ev.x2, 0.9, ev.y2)]);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: PALETTE.senal, transparent: true }));
+        this.scene.add(line);
+        this.fx.push({ obj: line, life: 0.06, max: 0.06, update: (kk) => ((line.material as THREE.LineBasicMaterial).opacity = kk) });
+        if (ev.hit) this.burst(ev.x2, 0.9, ev.y2, 0x9be05a, 2, 0.2);
       } else if (ev.t === 'muerte') {
-        const color = ev.kind === 'comun' ? PALETTE.comun : ev.kind === 'corredor' ? PALETTE.corredor : PALETTE.bruto;
+        const color = PALETTE[ev.kind];
         this.burst(ev.x, 0.6, ev.y, color, ev.kind === 'bruto' ? 18 : 9, 0.6);
         // Mancha en el suelo.
         const stain = new THREE.Mesh(new THREE.CircleGeometry(ev.kind === 'bruto' ? 0.6 : 0.35, 9), new THREE.MeshBasicMaterial({ color: 0x1a2412, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -569,8 +591,8 @@ export class Renderer {
     return slot === this.localSlot;
   }
 
-  private explosion(x: number, z: number, r: number) {
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, depthWrite: false }));
+  private explosion(x: number, z: number, r: number, tint?: number) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: tint ?? 0xffa030, transparent: true, depthWrite: false }));
     ball.position.set(x, 0.6, z);
     this.scene.add(ball);
     const light = new THREE.PointLight(0xff9a40, 60, r * 5, 2);
@@ -583,11 +605,11 @@ export class Renderer {
       update: (kk) => {
         ball.scale.setScalar(r * (1.1 - kk * 0.8));
         (ball.material as THREE.MeshBasicMaterial).opacity = kk;
-        (ball.material as THREE.MeshBasicMaterial).color.setHSL(0.08 * kk, 1, 0.4 + kk * 0.2);
+        if (tint === undefined) (ball.material as THREE.MeshBasicMaterial).color.setHSL(0.08 * kk, 1, 0.4 + kk * 0.2);
       },
     });
     this.fx.push({ obj: light, life: 0.35, max: 0.35, update: (kk) => (light.intensity = 60 * kk) });
-    this.burst(x, 0.5, z, 0xff7a20, 16, 1.2);
+    this.burst(x, 0.5, z, tint ?? 0xff7a20, 16, 1.2);
     this.burst(x, 0.3, z, 0x3a3d44, 12, 0.9);
     const scorch = new THREE.Mesh(new THREE.CircleGeometry(r * 0.7, 16), new THREE.MeshBasicMaterial({ color: 0x0b0c0e, transparent: true, opacity: 0.6, depthWrite: false }));
     scorch.rotation.x = -Math.PI / 2;

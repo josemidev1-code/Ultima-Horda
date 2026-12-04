@@ -89,7 +89,7 @@ describe('cooperativo por sala', () => {
 
   it('los dos ven la misma partida y el mismo resultado', async () => {
     const { host, guest, bus } = await room();
-    host.send({ t: 'listo' });
+    host.send({ t: 'listo', slot: 0 });
     let t = 0;
     // El invitado se mueve y construye; la partida corre en el anfitrión.
     guest.send({ t: 'construir', slot: 1, kind: 'ralentizador', cx: 5, cy: 10 });

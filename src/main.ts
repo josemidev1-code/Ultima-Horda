@@ -8,7 +8,7 @@ import { GuestSession } from './net/guest';
 import { newPeerId, newRoomCode, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
-import { Hud, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
+import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent } from './sim/types';
 import { YardMap } from './sim/grid';
 
@@ -29,6 +29,7 @@ let debugLog: GameEvent[] | null = null;
 let showRoutes = true;
 let lastBuildCell = -1;
 let endShown = false;
+let lastPhase = '';
 let mouseScreen = { x: 0, y: 0 };
 canvas.addEventListener('mousemove', (e) => (mouseScreen = { x: e.clientX, y: e.clientY }));
 
@@ -43,7 +44,7 @@ function showMenu(message = '') {
   const s = hud.screen(`
     <div class="card panel">
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
-      <div class="sub">Defended la estación de radio durante tres oleadas.</div>
+      <div class="sub">Defended la estación de radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
       <button class="btn" id="local">Jugar en local</button>
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
       <button class="btn alt" id="host">Crear sala</button>
@@ -104,6 +105,8 @@ function showMenu(message = '') {
   code.addEventListener('keydown', (e) => e.key === 'Enter' && doJoin());
 }
 
+hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
+
 function start(sess: Session) {
   session?.dispose();
   session = sess;
@@ -129,8 +132,8 @@ function showEnd(victory: boolean) {
   const s = hud.screen(`
     <div class="card panel">
       <h1>${victory ? 'SEÑAL <span>A SALVO</span>' : 'SEÑAL <span style="color:var(--danger)">PERDIDA</span>'}</h1>
-      <div class="sub">${victory ? 'La radio aguantó las tres oleadas.' : 'La radio ha caído.'}</div>
-      <div class="stats">Oleada ${Math.min(st.wave + 1, CONFIG.oleadas.length)} · ${st.kills} abatidos · radio ${Math.max(0, Math.ceil(st.radioHp))}/${CONFIG.radio.vida}</div>
+      <div class="sub">${victory ? `La radio aguantó las ${CONFIG.oleadas.total} oleadas.` : 'La radio ha caído.'}</div>
+      <div class="stats">Oleada ${Math.min(st.wave + 1, CONFIG.oleadas.total)} · ${st.kills} abatidos · radio ${Math.max(0, Math.ceil(st.radioHp))}/${st.radioMax}</div>
       <button class="btn" id="again">Reiniciar partida</button>
       <button class="btn alt" id="menu">Menú principal</button>
     </div>`);
@@ -170,9 +173,11 @@ function frame(now: number) {
     };
     for (const k of input.pressed) {
       const n = Number(k);
-      if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
+      const oi = OFFER_KEYS.indexOf(k);
+      if (oi >= 0 && game.state.offer?.[oi]) session.send({ t: 'mejora', slot: session.mySlot, id: game.state.offer[oi] });
+      else if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
       else if (k === 'q' || k === 'escape') selected = null;
-      else if (k === 'enter') session.send({ t: 'listo' });
+      else if (k === 'enter') session.send({ t: 'listo', slot: session.mySlot });
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'v') showRoutes = !showRoutes;
       else if (k === 'c') {
@@ -243,11 +248,14 @@ function frame(now: number) {
 
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
-      if (ev.t === 'oleada') hud.banner(`OLEADA ${ev.n}`);
+      if (ev.t === 'oleada') hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
+      if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
       if (ev.t === 'construido' && ev.slot !== session.mySlot) hud.toast('Tu compañero ha construido');
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
+    if (lastPhase === 'oleada' && st.phase === 'preparacion') hud.banner(`OLEADA ${st.wave} SUPERADA`, 'good');
+    lastPhase = st.phase;
     if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
       endShown = true;
       showEnd(st.phase === 'victoria');

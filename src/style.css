@@ -454,3 +454,128 @@ body {
     font-size: 10px;
   }
 }
+
+/* ---------- Mejoras, jefes y piezas bloqueadas ---------- */
+.slot {
+  width: 96px;
+}
+.slot.locked {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.slot.locked .cost {
+  color: var(--muted);
+}
+.phase.boss {
+  border-color: var(--danger);
+  box-shadow: 0 0 22px rgba(255, 74, 58, 0.35);
+}
+.banner.boss {
+  font-size: 34px;
+  animation-duration: 3s;
+}
+.banner.good {
+  color: var(--signal);
+  text-shadow: 0 0 24px rgba(79, 240, 208, 0.55);
+  font-size: 30px;
+}
+.offer {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: auto;
+  animation: offerIn 0.35s ease-out;
+}
+@keyframes offerIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+.offer-title {
+  font-family: var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--sodium);
+  font-size: 13px;
+  margin-bottom: 12px;
+  text-shadow: 0 1px 6px #000;
+}
+.offer .cards {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.upg {
+  position: relative;
+  width: 200px;
+  padding: 14px 14px 12px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.upg:hover {
+  transform: translateY(-3px);
+  border-color: var(--signal);
+}
+.upg .key {
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 6px;
+}
+.upg b {
+  display: block;
+  color: var(--signal);
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.upg small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pips {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.pips i {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.pips i.on {
+  background: var(--signal);
+}
+.pips i.next {
+  background: var(--sodium);
+}
+.offer-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  text-shadow: 0 1px 4px #000;
+}
+@media (max-width: 760px) {
+  .slot {
+    width: 74px;
+  }
+  .upg {
+    width: 150px;
+  }
+}

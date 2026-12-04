@@ -1,5 +1,6 @@
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
-import { CONFIG, type GameConfig, type PieceKind, type WeaponKind, type ZombieKind } from '../config';
+import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
+import { hpMultiplier, isBossWave, waveDef } from './waves';
 import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
 import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from './types';
@@ -33,6 +34,10 @@ export class Game {
       wave: 0,
       scrap: this.cfg.economia.chatarraInicial,
       radioHp: this.cfg.radio.vida,
+      radioMax: this.cfg.radio.vida,
+      upgrades: {},
+      offer: null,
+      ready: [],
       players: [],
       zombies: [],
       rockets: [],
@@ -75,6 +80,72 @@ export class Game {
     this.state.players = this.state.players.filter((p) => p.id !== id);
   }
 
+  // ---------- Mejoras ----------
+
+  lvl(id: UpgradeId) {
+    return this.state.upgrades[id] ?? 0;
+  }
+  pieceMaxHp(kind: PieceKind) {
+    return Math.round(this.cfg.piezas[kind].vida * (1 + 0.4 * this.lvl('barricadas')));
+  }
+  spikeDps() {
+    return this.cfg.piezas.pinchos.danoPorSegundo * (1 + 0.35 * this.lvl('pinchos'));
+  }
+  slowFactor() {
+    return Math.max(0.15, this.cfg.piezas.ralentizador.factorVelocidad - 0.08 * this.lvl('ralentizador'));
+  }
+  slowDuration() {
+    return this.cfg.piezas.ralentizador.duracionLento + 0.6 * this.lvl('ralentizador');
+  }
+  damageMult() {
+    return 1 + 0.2 * this.lvl('calibre');
+  }
+  fireRateMult() {
+    return 1 + 0.15 * this.lvl('gatillo');
+  }
+  moveSpeed() {
+    return this.cfg.jugador.velocidad * (1 + 0.12 * this.lvl('botas'));
+  }
+  isUnlocked(kind: PieceKind) {
+    const req = this.cfg.piezas[kind].requiere;
+    return !req || this.lvl(req) > 0;
+  }
+
+  /** Elige 3 mejoras distintas que todavía se puedan subir. */
+  private makeOffer(): UpgradeId[] {
+    const s = this.state;
+    const pool = (Object.keys(this.cfg.mejoras) as UpgradeId[]).filter((id) => {
+      const d = this.cfg.mejoras[id] as { max: number; requiere?: UpgradeId; desdeOleada?: number };
+      if (this.lvl(id) >= d.max) return false;
+      if (d.requiere && this.lvl(d.requiere) === 0) return false;
+      if (d.desdeOleada && s.wave + 1 < d.desdeOleada) return false;
+      if (id === 'reparacion' && s.radioHp >= s.radioMax) return false;
+      return true;
+    });
+    const out: UpgradeId[] = [];
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
+    return out;
+  }
+
+  private applyUpgrade(id: UpgradeId, slot: number) {
+    const s = this.state;
+    s.upgrades[id] = this.lvl(id) + 1;
+    if (id === 'barricadas')
+      for (const pc of Object.values(s.pieces)) if (this.cfg.piezas[pc.kind].bloquea) pc.hp = this.pieceMaxHp(pc.kind);
+    if (id === 'antena') {
+      s.radioMax += 100;
+      s.radioHp = Math.min(s.radioMax, s.radioHp + 100);
+    }
+    if (id === 'reparacion') s.radioHp = Math.min(s.radioMax, s.radioHp + 150);
+    if (id === 'cartuchera')
+      for (const p of s.players) {
+        p.ammo.escopeta += 8;
+        p.ammo.bazuca += 2;
+      }
+    s.offer = null;
+    s.events.push({ t: 'mejora', id, slot });
+  }
+
   // ---------- Construcción ----------
 
   pieceAt(cx: number, cy: number) {
@@ -83,16 +154,18 @@ export class Game {
 
   isBarricade = (cx: number, cy: number) => {
     if (!this.map.inside(cx, cy)) return false;
-    return this.state.pieces[this.map.idx(cx, cy)]?.kind === 'barricada';
+    const pc = this.state.pieces[this.map.idx(cx, cy)];
+    return !!pc && this.cfg.piezas[pc.kind].bloquea;
   };
 
   /** Devuelve null si se puede construir, o el motivo por el que no. */
   canBuild(kind: PieceKind, cx: number, cy: number): BuildBlock | null {
     const s = this.state;
     if (s.phase !== 'preparacion' && s.phase !== 'oleada') return 'fase';
+    if (!this.isUnlocked(kind)) return 'bloqueada';
     if (!this.map.inside(cx, cy) || !this.map.buildable[this.map.idx(cx, cy)]) return 'fuera';
     if (this.pieceAt(cx, cy)) return 'ocupado';
-    if (kind === 'barricada') {
+    if (this.cfg.piezas[kind].bloquea) {
       for (const p of s.players) if (circleHitsCell(p.x, p.y, this.cfg.jugador.radio, cx, cy)) return 'ocupado';
       for (const z of s.zombies) if (circleHitsCell(z.x, z.y, this.cfg.zombis[z.kind].radio, cx, cy)) return 'ocupado';
     }
@@ -110,13 +183,24 @@ export class Game {
         // Solo se cobra aquí, cuando la colocación se confirma.
         s.scrap -= st.coste;
         const cell = this.map.idx(cmd.cx, cmd.cy);
-        s.pieces[cell] = { kind: cmd.kind, hp: st.vida, owner: cmd.slot };
+        s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot };
+        if (st.torreta) {
+          s.pieces[cell].cd = 0;
+          s.pieces[cell].aim = -Math.PI / 2;
+        }
         if (st.bloquea) s.gridVersion++;
         s.events.push({ t: 'construido', cell, kind: cmd.kind, slot: cmd.slot });
         return { ok: true };
       }
       case 'listo':
-        if (s.phase === 'preparacion') s.phaseTimer = Math.min(s.phaseTimer, 0.01);
+        if (s.phase !== 'preparacion') return { ok: false };
+        if (!s.ready.includes(cmd.slot)) s.ready.push(cmd.slot);
+        // La oleada empieza cuando todos los jugadores están listos.
+        if (s.players.every((p) => s.ready.includes(p.slot))) s.phaseTimer = Math.min(s.phaseTimer, 0.01);
+        return { ok: true };
+      case 'mejora':
+        if (!s.offer || !s.offer.includes(cmd.id)) return { ok: false };
+        this.applyUpgrade(cmd.id, cmd.slot);
         return { ok: true };
       case 'reiniciar':
         if (s.phase === 'victoria' || s.phase === 'derrota') this.reset();
@@ -198,6 +282,7 @@ export class Game {
 
     this.movePlayers(dt, inputs, true);
     this.updateRockets(dt);
+    this.updateTurrets(dt);
     this.updateZombies(dt);
 
     if (s.radioHp <= 0) {
@@ -208,14 +293,18 @@ export class Game {
     }
 
     if (s.phase === 'oleada' && s.spawnQueue.length === 0 && s.zombies.length === 0) {
-      if (s.wave >= this.cfg.oleadas.length - 1) {
+      if (s.wave >= this.cfg.oleadas.total - 1) {
         s.phase = 'victoria';
         s.events.push({ t: 'fin', victoria: true });
       } else {
         s.wave++;
         s.scrap += this.cfg.economia.bonusOleada;
+        const extra = this.lvl('cartuchera');
         for (const p of s.players)
-          for (const k of Object.keys(p.ammo) as WeaponKind[]) if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada;
+          for (const k of Object.keys(p.ammo) as WeaponKind[])
+            if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada + (k === 'escopeta' ? 4 : k === 'bazuca' ? 1 : 0) * extra;
+        s.offer = this.makeOffer();
+        s.ready = [];
         s.phase = 'preparacion';
         s.phaseTimer = this.cfg.tiempos.entreOleadas;
       }
@@ -224,7 +313,11 @@ export class Game {
 
   private startWave() {
     const s = this.state;
-    const def = this.cfg.oleadas[s.wave];
+    const def = waveDef(this.cfg, s.wave);
+    // Si nadie eligió mejora, se aplica la primera ofrecida para no perderla.
+    if (s.offer && s.offer.length) this.applyUpgrade(s.offer[0], -1);
+    s.offer = null;
+    s.ready = [];
     // Mezcla los grupos para que lleguen intercalados.
     const queue: ZombieKind[] = [];
     // Más zombis si juegan dos personas.
@@ -238,7 +331,7 @@ export class Game {
     s.spawnTimer = 0;
     s.phase = 'oleada';
     s.phaseTimer = 0;
-    s.events.push({ t: 'oleada', n: s.wave + 1 });
+    s.events.push({ t: 'oleada', n: s.wave + 1, jefe: isBossWave(this.cfg, s.wave) });
   }
 
   private spawnTick(dt: number) {
@@ -249,7 +342,7 @@ export class Game {
       const sp = this.map.spawns[Math.floor(rand(s) * this.map.spawns.length)];
       this.spawnZombie(kind, sp.x + 0.5, sp.y + 0.5);
       const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
-      s.spawnTimer += this.cfg.oleadas[s.wave].intervalo / mult;
+      s.spawnTimer += waveDef(this.cfg, s.wave).intervalo / mult;
     }
   }
 
@@ -260,7 +353,8 @@ export class Game {
       kind,
       x,
       y,
-      hp: this.cfg.zombis[kind].vida,
+      hp: Math.round(this.cfg.zombis[kind].vida * hpMultiplier(this.cfg, s.wave)),
+      maxHp: Math.round(this.cfg.zombis[kind].vida * hpMultiplier(this.cfg, s.wave)),
       attackCd: 0,
       mode: 'andar',
       slowed: false,
@@ -282,8 +376,8 @@ export class Game {
       const len = Math.hypot(inp.mx, inp.my);
       if (len > 0.01) {
         const k = Math.min(1, len);
-        p.x += (inp.mx / len) * k * P.velocidad * dt;
-        p.y += (inp.my / len) * k * P.velocidad * dt;
+        p.x += (inp.mx / len) * k * this.moveSpeed() * dt;
+        p.y += (inp.my / len) * k * this.moveSpeed() * dt;
       }
       const r = resolveCircle(p.x, p.y, P.radio, this.blockedForMovers);
       p.x = r.x;
@@ -305,7 +399,7 @@ export class Game {
       return;
     }
     if (p.ammo[p.weapon] > 0) p.ammo[p.weapon]--;
-    p.cooldown = W.cadencia;
+    p.cooldown = W.cadencia / this.fireRateMult();
     // Sale desde delante del jugador, no desde su centro.
     const ox = p.x + Math.cos(p.aim) * 0.35;
     const oy = p.y + Math.sin(p.aim) * 0.35;
@@ -317,7 +411,7 @@ export class Game {
     for (let i = 0; i < W.perdigones; i++) {
       // Reparto uniforme de los perdigones dentro del cono (determinista, sin azar).
       const off = W.perdigones > 1 ? (i / (W.perdigones - 1) - 0.5) * W.dispersion : 0;
-      this.hitscan(p.slot, p.weapon, ox, oy, p.aim + off, W.alcance, W.dano);
+      this.hitscan(p.slot, p.weapon, ox, oy, p.aim + off, W.alcance, W.dano * this.damageMult());
     }
   }
 
@@ -375,11 +469,64 @@ export class Game {
       // Explosión: daño máximo en el centro, la mitad en el borde.
       for (const z of s.zombies) {
         const d = Math.hypot(z.x - r.x, z.y - r.y);
-        if (d <= W.radioExplosion) z.hp -= W.dano * (1 - 0.5 * (d / W.radioExplosion));
+        if (d <= W.radioExplosion) z.hp -= W.dano * this.damageMult() * (1 - 0.5 * (d / W.radioExplosion));
       }
       s.events.push({ t: 'explosion', x: r.x, y: r.y, r: W.radioExplosion });
     }
     s.rockets = keep;
+  }
+
+  /** Reventón de un hinchado: daña piezas que bloquean, la radio y a otros zombis. */
+  private burst(x: number, y: number, e: { radio: number; danoPiezas: number; danoRadio: number; danoZombis: number }) {
+    const s = this.state;
+    s.events.push({ t: 'revienta', x, y, r: e.radio });
+    for (const key of Object.keys(s.pieces)) {
+      const cell = Number(key);
+      const pc = s.pieces[cell];
+      if (!this.cfg.piezas[pc.kind].bloquea) continue;
+      const cx = cell % this.map.w;
+      const cy = Math.floor(cell / this.map.w);
+      if (distToRect(x, y, cx, cy, 1, 1) > e.radio) continue;
+      pc.hp -= e.danoPiezas;
+      if (pc.hp <= 0) {
+        delete s.pieces[cell];
+        s.gridVersion++;
+        s.events.push({ t: 'roto', cell });
+      }
+    }
+    const r = this.cfg.mapa.radio;
+    if (distToRect(x, y, r.x, r.y, r.ancho, r.alto) <= e.radio) s.radioHp -= e.danoRadio;
+    for (const z of s.zombies) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) <= e.radio) z.hp -= e.danoZombis;
+  }
+
+  private updateTurrets(dt: number) {
+    const s = this.state;
+    const T = this.cfg.piezas.torreta.torreta!;
+    const plus = this.lvl('torretaPlus');
+    const range = T.alcance + plus;
+    for (const key of Object.keys(s.pieces)) {
+      const pc = s.pieces[Number(key)];
+      if (pc.kind !== 'torreta') continue;
+      pc.cd = Math.max(0, (pc.cd ?? 0) - dt);
+      const cell = Number(key);
+      const x = (cell % this.map.w) + 0.5;
+      const y = Math.floor(cell / this.map.w) + 0.5;
+      let target: ZombieState | null = null;
+      let best = range;
+      for (const z of s.zombies) {
+        const d = Math.hypot(z.x - x, z.y - y);
+        if (d < best && this.wallDistance(x, y, (z.x - x) / d, (z.y - y) / d, d) >= d) {
+          best = d;
+          target = z;
+        }
+      }
+      if (!target) continue;
+      pc.aim = Math.atan2(target.y - y, target.x - x);
+      if (pc.cd > 0) continue;
+      pc.cd = T.cadencia;
+      target.hp -= T.dano * (1 + 0.4 * plus);
+      s.events.push({ t: 'torreta', x1: x, y1: y, x2: target.x, y2: target.y, hit: true });
+    }
   }
 
   private updateZombies(dt: number) {
@@ -393,11 +540,11 @@ export class Game {
 
       // Trampas en la casilla actual.
       const piece = map.inside(cx, cy) ? s.pieces[map.idx(cx, cy)] : undefined;
-      if (piece?.kind === 'ralentizador') z.slowTimer = this.cfg.piezas.ralentizador.duracionLento;
+      if (piece?.kind === 'ralentizador') z.slowTimer = this.slowDuration();
       else z.slowTimer = Math.max(0, z.slowTimer - dt);
       z.slowed = z.slowTimer > 0;
-      if (piece?.kind === 'pinchos') z.hp -= this.cfg.piezas.pinchos.danoPorSegundo * dt;
-      const speed = st.velocidad * (z.slowed ? this.cfg.piezas.ralentizador.factorVelocidad : 1);
+      if (piece?.kind === 'pinchos') z.hp -= this.spikeDps() * dt;
+      const speed = st.velocidad * (z.slowed ? this.slowFactor() : 1);
 
       let tx: number;
       let ty: number;
@@ -409,7 +556,10 @@ export class Game {
         z.mode = 'radio';
         tx = map.radioCenter.x;
         ty = map.radioCenter.y;
-        if (z.attackCd <= 0) {
+        if (st.explota) {
+          z.hp = 0;
+          z.selfDestruct = true;
+        } else if (z.attackCd <= 0) {
           z.attackCd = st.cadenciaGolpe;
           s.radioHp -= st.danoRadio;
           s.events.push({ t: 'golpe', target: 'radio', x: z.x, y: z.y });
@@ -426,7 +576,10 @@ export class Game {
           ty = next.y + 0.5;
           if (next.barricade && distToRect(z.x, z.y, next.x, next.y, 1, 1) < st.radio + 0.15) {
             z.mode = 'barricada';
-            if (z.attackCd <= 0) {
+            if (st.explota) {
+              z.hp = 0;
+              z.selfDestruct = true;
+            } else if (z.attackCd <= 0) {
               z.attackCd = st.cadenciaGolpe;
               const cell = map.idx(next.x, next.y);
               const b = s.pieces[cell];
@@ -505,15 +658,30 @@ export class Game {
       z.y = r.y;
     }
 
-    // Muertes.
-    const alive: ZombieState[] = [];
-    for (const z of zs) {
-      if (z.hp <= 0) {
-        s.scrap += this.cfg.zombis[z.kind].recompensa;
-        s.kills++;
+    // Muertes. Los hinchados revientan y pueden matar a otros, así que se repite hasta que no caiga nadie más.
+    const exploded = new Set<number>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const z of s.zombies) {
+        if (z.hp > 0 || exploded.has(z.id)) continue;
+        exploded.add(z.id);
+        const st = this.cfg.zombis[z.kind];
+        if (st.explota) {
+          this.burst(z.x, z.y, st.explota);
+          changed = true;
+        }
+        if (!z.selfDestruct) {
+          const k = Math.max(0, s.wave - this.cfg.oleadas.primeras.length + 1);
+          const decay = Math.max(this.cfg.oleadas.recompensaMinima, 1 - 0.025 * k);
+          s.scrap += Math.max(1, Math.round(st.recompensa * decay * (1 + 0.25 * this.lvl('chatarrero'))));
+          s.kills++;
+        }
         s.events.push({ t: 'muerte', id: z.id, kind: z.kind, x: z.x, y: z.y });
-      } else alive.push(z);
+      }
     }
+    const alive: ZombieState[] = [];
+    for (const z of s.zombies) if (z.hp > 0) alive.push(z);
     s.zombies = alive;
   }
 }

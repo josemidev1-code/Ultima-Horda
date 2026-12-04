@@ -1,8 +1,10 @@
 // Interfaz HTML superpuesta: vida de la radio, chatarra, oleada, piezas, controles y pantallas.
-import type { GameConfig, PieceKind, WeaponKind } from '../config';
+import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
-export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador'];
+export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
+/** Teclas para elegir cada carta de mejora. */
+export const OFFER_KEYS = ['8', '9', '0'];
 export const WEAPON_ORDER: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
 export const SLOTS: (WeaponKind | PieceKind)[] = [...WEAPON_ORDER, ...PIECE_ORDER];
 
@@ -11,16 +13,21 @@ const REASONS: Record<BuildBlock | 'lejos', string> = {
   ocupado: 'Casilla ocupada',
   chatarra: 'Falta chatarra',
   fase: 'No se puede construir ahora',
+  bloqueada: 'Aún no la tienes: sale como mejora',
   lejos: 'Demasiado lejos',
 };
 export const reasonText = (r: BuildBlock | 'lejos') => REASONS[r];
 
+const waveTag = (cfg: GameConfig, n: number) => (n % cfg.oleadas.jefeCada === 0 ? ' · JEFE' : '');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 
 export class Hud {
   private el: Record<string, HTMLElement> = {};
   private lastScrap = -1;
   private toastTimer = 0;
+  private offerKey = '';
+  /** Se llama al pulsar una carta de mejora con el ratón. */
+  onPick?: (id: UpgradeId) => void;
 
   constructor(
     root: HTMLElement,
@@ -38,20 +45,23 @@ export class Hud {
       <div class="phase panel" id="phase"></div>
       <div class="net panel hidden" id="net"></div>
       <div class="toast panel hidden" id="toast"></div>
+      <div class="offer hidden" id="offer"></div>
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel" id="help">
         <h4>Controles</h4>
         <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> mirar<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
-        <kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> piezas · <kbd>Rueda</kbd> cambiar<br/>
+        <kbd>4</kbd>-<kbd>7</kbd> piezas · <kbd>Rueda</kbd> cambiar<br/>
+        <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
         <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
         <kbd>C</kbd> vista cenital para planear<br/>
-        <kbd>Enter</kbd> empezar oleada · <kbd>V</kbd> ruta zombi · <kbd>H</kbd> ocultar
+        <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi · <kbd>H</kbd> ocultar
         <div class="legend">
           <span><i class="swatch" style="background:#7d9a48"></i>Común</span>
           <span><i class="swatch" style="background:#d9cf6a"></i>Corredor</span>
           <span><i class="swatch" style="background:#8a3358"></i>Bruto</span>
+          <span><i class="swatch" style="background:#b98a4e"></i>Hinchado</span>
         </div>
       </div>
       <div class="crosshair hidden" id="cross"><i></i><i></i><i></i><i></i></div>
@@ -60,7 +70,7 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer'])
       this.el[id] = root.querySelector('#' + id)!;
     const short = (n: string) => n.replace('Trampa de ralentización', 'Ralentizador');
     this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
@@ -83,8 +93,8 @@ export class Hud {
 
   update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number) {
     const hp = Math.max(0, s.radioHp);
-    const frac = hp / this.cfg.radio.vida;
-    this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${this.cfg.radio.vida}`;
+    const frac = hp / s.radioMax;
+    this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${s.radioMax}`;
     this.el.hpFill.style.width = `${frac * 100}%`;
     this.el.hpBar.classList.toggle('low', frac < 0.35);
     this.el.freq.textContent = frac > 0.5 ? 'TX 98.6 MHz' : frac > 0.2 ? 'TX 98.6 · INESTABLE' : 'TX ··· SEÑAL DÉBIL';
@@ -97,18 +107,22 @@ export class Hud {
       }
       this.lastScrap = s.scrap;
     }
-    const total = this.cfg.oleadas.length;
+    const total = this.cfg.oleadas.total;
     this.el.wave.textContent = `${Math.min(s.wave + 1, total)} / ${total}`;
     this.el.kills.textContent = String(s.kills);
 
     const ph = this.el.phase;
     if (s.phase === 'preparacion') {
       ph.className = 'phase panel';
-      ph.innerHTML = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1} en camino · Enter para empezar ya</small>`;
+      const n = s.players.length;
+      const ready = me && s.ready.includes(me.slot);
+      const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
+      const next = waveTag(this.cfg, s.wave + 1);
+      ph.innerHTML = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} en camino${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
-      ph.className = 'phase panel wave';
-      ph.innerHTML = `<div class="big">OLEADA ${s.wave + 1}</div><small>Quedan ${left} zombis</small>`;
+      ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
+      ph.innerHTML = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Quedan ${left} zombis</small>`;
     } else {
       ph.className = 'phase panel hidden';
     }
@@ -120,7 +134,33 @@ export class Hud {
         const a = me?.ammo[k as WeaponKind] ?? -1;
         slot.querySelector('.cost')!.textContent = a < 0 ? '∞' : `${a} disparos`;
         slot.classList.toggle('poor', a === 0);
-      } else slot.classList.toggle('poor', s.scrap < this.cfg.piezas[k as PieceKind].coste);
+      } else {
+        const req = this.cfg.piezas[k as PieceKind].requiere;
+        const locked = !!req && !(s.upgrades[req] ?? 0);
+        slot.classList.toggle('locked', locked);
+        slot.classList.toggle('poor', !locked && s.scrap < this.cfg.piezas[k as PieceKind].coste);
+        slot.querySelector('.cost')!.textContent = locked ? 'mejora' : `${this.cfg.piezas[k as PieceKind].coste} chatarra`;
+      }
+    }
+
+    // Cartas de mejora: aparecen al acabar cada oleada; se elige una (o se aplica la primera al empezar).
+    const offer = s.phase === 'preparacion' ? s.offer : null;
+    const key = offer ? offer.join(',') : '';
+    if (key !== this.offerKey) {
+      this.offerKey = key;
+      const o = this.el.offer;
+      o.classList.toggle('hidden', !offer);
+      if (offer) {
+        o.innerHTML = `<div class="offer-title">Elige una mejora</div><div class="cards">${offer
+          .map((id, i) => {
+            const d = this.cfg.mejoras[id];
+            const lv = s.upgrades[id] ?? 0;
+            const pips = d.max > 1 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
+            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><b>${d.nombre}</b><small>${d.descripcion}</small>${pips}</button>`;
+          })
+          .join('')}</div><div class="offer-note">Si nadie elige, se aplica la primera al empezar la oleada.</div>`;
+        for (const b of o.querySelectorAll<HTMLElement>('.upg')) b.addEventListener('click', () => this.onPick?.(b.dataset.id as UpgradeId));
+      }
     }
 
     if (this.toastTimer > 0) {
@@ -147,9 +187,9 @@ export class Hud {
     this.toastTimer = 1.6;
   }
 
-  banner(text: string) {
+  banner(text: string, cls = '') {
     const b = document.createElement('div');
-    b.className = 'banner';
+    b.className = `banner ${cls}`;
     b.textContent = text;
     this.el.banners.appendChild(b);
     setTimeout(() => b.remove(), 2300);
