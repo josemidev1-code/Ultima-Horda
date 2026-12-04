@@ -47,7 +47,7 @@ radio no se puede reparar, así que cada golpe que llega cuenta.
 
 ### Chatarra
 
-- Se empieza con 90. Cada zombi abatido da chatarra (5 / 4 / 20). Al superar una oleada, +50.
+- Se empieza con 120. Cada zombi abatido da chatarra (común 5, corredor 4, bruto 20). Al superar una oleada, +50.
 - En cooperativo la chatarra es **compartida**.
 - Solo se gasta cuando la colocación se confirma. Si no se puede colocar, no se cobra nada.
 
@@ -62,8 +62,8 @@ radio no se puede reparar, así que cada golpe que llega cuenta.
 | Pieza | Coste | Efecto |
 | --- | --- | --- |
 | Barricada | 15 | Corta el paso y tiene 120 de vida. Los zombis la rodean si hay otro camino razonable; si no, la golpean hasta romperla. |
-| Pinchos | 25 | 22 de daño por segundo a cada zombi que esté encima. |
-| Trampa de ralentización | 20 | Los zombis encima van al 38 % de su velocidad. Combina bien con pinchos y con los disparos. |
+| Pinchos | 25 | 35 de daño por segundo a cada zombi que esté encima. Nunca se rompen. |
+| Trampa de ralentización | 20 | Los zombis van al 38 % de su velocidad mientras la pisan y durante 1,5 s después. Ponla justo antes de los pinchos. |
 
 ### Cómo deciden el camino los zombis
 
@@ -78,13 +78,34 @@ Cada tipo acepta un coste distinto, lo que les da personalidad:
 
 | Zombi | Aparece en | Velocidad | Vida | Daño a radio | Daño a barricada | costeRomper |
 | --- | --- | --- | --- | --- | --- | --- |
-| Común (verde, mediano) | Oleada 1 | 1,35 | 60 | 8 | 10 | 18 |
+| Común (verde, mediano) | Oleada 1 | 1,35 | 60 | 6 | 10 | 18 |
 | Corredor (amarillo, flaco e inclinado) | Oleada 2 | 3,1 | 28 | 5 | 4 | 40 (busca huecos) |
-| Bruto (granate, enorme) | Oleada 3 | 0,8 | 260 | 25 | 45 | 6 (va recto y rompe) |
+| Bruto (granate, enorme) | Oleada 3 | 0,8 | 320 | 18 | 45 | 6 (va recto y rompe) |
+
+### Oleadas
+
+| Oleada | Zombis (una persona) | Separación entre apariciones |
+| --- | --- | --- |
+| 1 | 16 comunes | 0,8 s |
+| 2 | 14 comunes y 16 corredores | 0,5 s |
+| 3 | 12 comunes, 10 corredores y 4 brutos | 0,8 s |
+
+Con dos jugadores salen 1,8 veces más zombis y más seguidos.
+
+### Equilibrio comprobado
+
+Las pruebas de `tests/partida.test.ts` juegan partidas completas con un jugador automático que
+apunta con algo de error. Con los números actuales:
+
+- Un jugador que solo dispara pierde en la oleada 2 o 3. Dos jugadores que solo disparan, también.
+- Con un embudo (barricadas que cierran los bordes de cada puerta y un pasillo con ralentizadores y
+  pinchos) ganan tanto uno como dos jugadores.
+
+Es decir, construir es lo que decide la partida.
 
 ### Disparo
 
-Disparo instantáneo (12 de daño, 6 por segundo, alcance 16 casillas). Las balas pasan por encima
+Disparo instantáneo (12 de daño, unos 5,5 disparos por segundo, alcance 15 casillas). Las balas pasan por encima
 de las barricadas pero no atraviesan muros ni contenedores.
 
 ## Configuración

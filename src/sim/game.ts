@@ -207,7 +207,9 @@ export class Game {
     const def = this.cfg.oleadas[s.wave];
     // Mezcla los grupos para que lleguen intercalados.
     const queue: ZombieKind[] = [];
-    for (const g of def.grupos) for (let i = 0; i < g.cantidad; i++) queue.push(g.tipo);
+    // Más zombis si juegan dos personas.
+    const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
+    for (const g of def.grupos) for (let i = 0; i < Math.round(g.cantidad * mult); i++) queue.push(g.tipo);
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(rand(s) * (i + 1));
       [queue[i], queue[j]] = [queue[j], queue[i]];
@@ -226,7 +228,8 @@ export class Game {
       const kind = s.spawnQueue.shift()!;
       const sp = this.map.spawns[Math.floor(rand(s) * this.map.spawns.length)];
       this.spawnZombie(kind, sp.x + 0.5, sp.y + 0.5);
-      s.spawnTimer += this.cfg.oleadas[s.wave].intervalo;
+      const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
+      s.spawnTimer += this.cfg.oleadas[s.wave].intervalo / mult;
     }
   }
 
@@ -241,6 +244,7 @@ export class Game {
       attackCd: 0,
       mode: 'andar',
       slowed: false,
+      slowTimer: 0,
       heading: 0,
     };
     s.zombies.push(z);
@@ -315,7 +319,9 @@ export class Game {
 
       // Trampas en la casilla actual.
       const piece = map.inside(cx, cy) ? s.pieces[map.idx(cx, cy)] : undefined;
-      z.slowed = piece?.kind === 'ralentizador';
+      if (piece?.kind === 'ralentizador') z.slowTimer = this.cfg.piezas.ralentizador.duracionLento;
+      else z.slowTimer = Math.max(0, z.slowTimer - dt);
+      z.slowed = z.slowTimer > 0;
       if (piece?.kind === 'pinchos') z.hp -= this.cfg.piezas.pinchos.danoPorSegundo * dt;
       const speed = st.velocidad * (z.slowed ? this.cfg.piezas.ralentizador.factorVelocidad : 1);
 

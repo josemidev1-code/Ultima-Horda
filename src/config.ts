@@ -25,6 +25,7 @@ export interface PieceStats {
   bloquea: boolean;
   danoPorSegundo: number; // pinchos
   factorVelocidad: number; // ralentizador (1 = sin efecto)
+  duracionLento: number; // segundos que dura el efecto al salir de la trampa
 }
 
 export interface WaveSpawn {
@@ -58,9 +59,9 @@ export const CONFIG = {
   jugador: {
     velocidad: 5.2, // casillas por segundo
     radio: 0.32,
-    cadencia: 0.16, // segundos entre disparos
+    cadencia: 0.18, // segundos entre disparos
     dano: 12,
-    alcance: 16,
+    alcance: 15,
   },
 
   radio: {
@@ -68,8 +69,10 @@ export const CONFIG = {
   },
 
   economia: {
-    chatarraInicial: 90,
+    chatarraInicial: 120,
     bonusOleada: 50,
+    /** Con dos jugadores salen más zombis (y más seguidos). */
+    multiplicadorDosJugadores: 1.8,
   },
 
   tiempos: {
@@ -82,7 +85,7 @@ export const CONFIG = {
       nombre: 'Común',
       velocidad: 1.35,
       vida: 60,
-      danoRadio: 8,
+      danoRadio: 6,
       danoBarricada: 10,
       cadenciaGolpe: 1.0,
       radio: 0.33,
@@ -103,8 +106,8 @@ export const CONFIG = {
     bruto: {
       nombre: 'Bruto',
       velocidad: 0.8,
-      vida: 260,
-      danoRadio: 25,
+      vida: 320,
+      danoRadio: 18,
       danoBarricada: 45,
       cadenciaGolpe: 1.4,
       radio: 0.42,
@@ -121,14 +124,16 @@ export const CONFIG = {
       bloquea: true,
       danoPorSegundo: 0,
       factorVelocidad: 1,
+      duracionLento: 0,
     },
     pinchos: {
       nombre: 'Pinchos',
       coste: 25,
       vida: 1,
       bloquea: false,
-      danoPorSegundo: 22,
+      danoPorSegundo: 35,
       factorVelocidad: 1,
+      duracionLento: 0,
     },
     ralentizador: {
       nombre: 'Trampa de ralentización',
@@ -137,23 +142,24 @@ export const CONFIG = {
       bloquea: false,
       danoPorSegundo: 0,
       factorVelocidad: 0.38,
+      duracionLento: 1.5,
     },
   } satisfies Record<PieceKind, PieceStats>,
 
   oleadas: [
-    { grupos: [{ tipo: 'comun', cantidad: 12 }], intervalo: 1.3 },
+    { grupos: [{ tipo: 'comun', cantidad: 16 }], intervalo: 0.8 },
+    {
+      grupos: [
+        { tipo: 'comun', cantidad: 14 },
+        { tipo: 'corredor', cantidad: 16 },
+      ],
+      intervalo: 0.5,
+    },
     {
       grupos: [
         { tipo: 'comun', cantidad: 12 },
         { tipo: 'corredor', cantidad: 10 },
-      ],
-      intervalo: 0.9,
-    },
-    {
-      grupos: [
-        { tipo: 'comun', cantidad: 14 },
-        { tipo: 'corredor', cantidad: 10 },
-        { tipo: 'bruto', cantidad: 5 },
+        { tipo: 'bruto', cantidad: 4 },
       ],
       intervalo: 0.8,
     },

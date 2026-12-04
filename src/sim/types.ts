@@ -22,6 +22,8 @@ export interface ZombieState {
   /** Qué está haciendo: andar, golpear barricada o golpear radio. */
   mode: 'andar' | 'barricada' | 'radio';
   slowed: boolean;
+  /** Segundos de ralentización que le quedan (sigue pegajoso al salir de la trampa). */
+  slowTimer: number;
   heading: number;
 }
 
