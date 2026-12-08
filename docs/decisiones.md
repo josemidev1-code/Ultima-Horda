@@ -1,0 +1,14 @@
+# Registro de decisiones de Última Señal
+
+Las entradas documentan elecciones del proyecto y su evidencia. No atribuyen al alumno decisiones no confirmadas.
+
+| Identificador | Qué se eligió | Qué se descartó y por qué |
+|---|---|---|
+| DECISIÓN 001 | Three.js, Vite y TypeScript estricto, sin motor. | Un motor de propósito general ocultaría piezas de la arquitectura que interesa explicar. |
+| DECISIÓN 002 | Reglas en `src/sim` y paso fijo de 1/60 s. | Ligar daño y movimiento a los FPS mezclaría presentación con reglas y haría más difícil probarlas. |
+| DECISIÓN 003 | Estado autoritativo en el anfitrión; el invitado envía intenciones. | Que ambos clientes resuelvan por su cuenta una colocación concurrente puede cobrarla o aplicarla dos veces. |
+| DECISIÓN 004 | BroadcastChannel en una misma sesión de navegador si no hay credenciales; Supabase Realtime para el modo online. | Hacer obligatorio un servicio externo impediría probar y defender el prototipo en un equipo sin cuenta. |
+| DECISIÓN 005 | Arte y sonidos originales procedurales; estilo cartoon, lectura de siluetas y FPS por defecto con cámara elevada en C. | Copiar modelos, texturas o marca de otro juego no sirve para demostrar autoría ni encaja con sus licencias. |
+| DECISIÓN 006 | Ajustar equilibrio con simulaciones reproducibles y separar resultados del bot de sensaciones de jugadores. | Un único resultado en un mapa no permite concluir que se deba rebajar la dificultad general. |
+| DECISIÓN 007 | Futuro R13: Rapier fuera de `src/sim/`, autoridad física del anfitrión, cámara con colisión visual. | Importar física del navegador en reglas rompería la separación y complicaría las pruebas del paso fijo. Está por implementar y verificar; no describe código ya hecho. |
+| DECISIÓN 008 | Rutas relativas en la distribución Vite para servir el juego en el servidor de clase bajo una subcarpeta. | Rutas absolutas a /assets fallan fuera de la raíz del dominio. |
