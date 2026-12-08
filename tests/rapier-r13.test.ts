@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Game } from '../src/sim/game';
 import { loadPhysics, type PhysicsFactory } from '../src/fisica';
 import { LocalSession, FIXED_DT } from '../src/net/session';
+import { GuestSession } from '../src/net/guest';
 import { HostSession } from '../src/net/host';
 import { MemoryBus, MemoryTransport } from '../src/net/transport';
 import { CONFIG } from '../src/config';
@@ -57,5 +58,23 @@ describe('R13 · controlador Rapier WASM autoritativo', () => {
     expect(host.game.state.players[0].x).toEqual(local.game.state.players[0].x);
     bus.flush(); expect(snapX).toBeCloseTo(local.game.state.players[0].x,2);
     local.dispose(); host.dispose(); gt.close();
+  });
+  it('el invitado predice sin WASM y reconcilia con la cápsula que mueve el anfitrión', async () => {
+    const bus = new MemoryBus(), ht = new MemoryTransport(bus); await ht.connect();
+    const host = new HostSession(ht,'R13AA','host',CONFIG,factory);
+    const joining = GuestSession.join(new MemoryTransport(bus),'R13AA','peer');
+    for(let i=0;i<5;i++){ await Promise.resolve(); bus.flush(); }
+    const guest = await joining, radio = CONFIG.mapa.radio;
+    expect(guest.game.resolvePlayerMove).toBeUndefined();
+    const target = host.game.state.players.find(p=>p.id === 'peer')!;
+    Object.assign(target,{x:radio.x-1,y:radio.y+.5});
+    for(let i=0;i<100;i++){
+      guest.tick(FIXED_DT,{mx:1,my:0,aim:0,shoot:false});
+      host.tick(FIXED_DT,{mx:0,my:0,aim:0,shoot:false}); bus.flush();
+    }
+    const prediction = guest.game.state.players.find(p=>p.id === 'peer')!;
+    expect(target.x).toBeCloseTo(radio.x-CONFIG.jugador.radio,1);
+    expect(Math.abs(prediction.x-target.x)).toBeLessThan(0.02);
+    guest.dispose(); host.dispose();
   });
 });

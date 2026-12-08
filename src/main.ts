@@ -1,3 +1,4 @@
+import { loadPhysics, type PhysicsFactory } from './fisica';
 import { readPreferences } from './ui/preferences';
 import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
@@ -163,20 +164,35 @@ function showMenu(message = '') {
   const msg = s.querySelector<HTMLElement>('#msg')!;
   const code = s.querySelector<HTMLInputElement>('#code')!;
   code.addEventListener('input', () => (code.value = normalizeCode(code.value)));
-  s.querySelector('#local')!.addEventListener('click', () => start(new LocalSession(currentConfig())));
+  const localButton = s.querySelector<HTMLButtonElement>('#local')!;
+  localButton.addEventListener('click', async () => {
+    localButton.disabled = true;
+    msg.textContent = 'Preparando el patio…';
+    try {
+      const physics = await loadPhysics();
+      if (localButton.isConnected) start(new LocalSession(currentConfig(), physics));
+    } catch {
+      localButton.disabled = false;
+      msg.textContent = 'No se pudo cargar la física. Reintenta para entrar en la partida.';
+    }
+  });
   s.querySelector('#host')!.addEventListener('click', async () => {
     const room = newRoomCode();
     msg.style.color = 'var(--muted)';
     msg.textContent = 'Creando sala…';
     const t = makeTransport(room);
+    let physics: PhysicsFactory;
     try {
+      physics = await loadPhysics();
+      if (!msg.isConnected) return;
       await t.connect();
+      if (!msg.isConnected) { t.close(); return; }
     } catch (e) {
       msg.style.color = 'var(--danger)';
       msg.textContent = `No se pudo crear la sala: ${(e as Error).message}`;
       return;
     }
-    const host = new HostSession(t, room, newPeerId(), currentConfig(), { lobby:true });
+    const host = new HostSession(t, room, newPeerId(), currentConfig(), { lobby:true, physics });
     host.onPeerChange = (c) => hud.toast(c ? 'Tu compañero se ha unido' : 'Tu compañero se ha ido');
     start(host);
   });
@@ -543,7 +559,7 @@ requestAnimationFrame(frame);
   get session() {
     return session;
   },
-  start: () => start(new LocalSession()),
+  start: async () => start(new LocalSession(CONFIG, await loadPhysics())),
   showMenu,
   renderer,
   startLog() {

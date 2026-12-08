@@ -1,3 +1,4 @@
+import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
 import type { OperatorRig } from './operators';
@@ -265,7 +266,9 @@ export class Renderer {
   }
 
   private setFov(value: number) {
-    if (Math.abs(this.camera.fov - value) < 0.001) return;
+    const near = this.viewMode === 'fps' ? eyeNear(this.camera.aspect, value, this.cfg.jugador.radio) : 0.03;
+    if (Math.abs(this.camera.fov - value) < 0.001 && Math.abs(this.camera.near - near) < 0.00001) return;
+    this.camera.near = near;
     this.camera.fov = value;
     this.camera.updateProjectionMatrix();
   }
