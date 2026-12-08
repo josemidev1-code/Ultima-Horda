@@ -223,6 +223,7 @@ function start(sess: Session) {
   pitch = OPENING_PITCH;
   lastBuildCell = -1;
   lastPhase = '';
+  hud.setMissionConfig(sess.game.cfg);
   renderer.setMap(sess.game.cfg);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;

@@ -3,6 +3,7 @@ import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
 import { teammateLine, equipmentLine } from './feedback';
+import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
 import { mountSettings } from './settings-panel';
 
@@ -36,6 +37,7 @@ export class Hud {
   private offerKey = '';
   private hitTimer = 0;
   private phaseMarkup = '';
+  private brief: {wave: number; players: number; value: ReturnType<typeof waveBrief>} | null = null;
   private netMarkup: string | null = null;
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
@@ -107,6 +109,11 @@ export class Hud {
     }).join('');
   }
 
+  setMissionConfig(cfg: GameConfig) {
+    this.cfg = cfg;
+    this.brief = null;
+  }
+
   /** Mira central y aviso para capturar el ratón (solo en primera persona). */
   view(fps: boolean, locked: boolean, inGame: boolean) {
     const toggle = this.el.viewSwitch;
@@ -170,7 +177,11 @@ export class Hud {
       const ready = me && s.ready.includes(me.slot);
       const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
       const next = waveTag(this.cfg, s.wave + 1);
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>4–7: construye · Oleada ${s.wave + 1}${next}${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
+      if (!this.brief || this.brief.wave !== s.wave || this.brief.players !== n) {
+        this.brief = { wave: s.wave, players: n, value: waveBrief(this.cfg, s.wave, n) };
+      }
+      const forecast = this.brief.value;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${forecast.tip}</small><small>4–7: construye${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;

@@ -762,3 +762,8 @@ body {
   width: max-content; max-width: min(86vw, 400px); white-space: normal;
   transform: translate(-50%, 23px); text-align: center; pointer-events: none;
 }
+
+.phase .assault-tip { display: block; white-space: normal; max-width: 38ch; margin: 3px auto; color: var(--text); }
+@media (max-width:760px) {
+  .phase .assault-tip { font-size: 10px; line-height: 1.2; }
+}

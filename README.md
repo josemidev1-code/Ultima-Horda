@@ -26,7 +26,7 @@ npm test           # pruebas de las reglas (Vitest)
 2. Elige mapa y nivel y pulsa **Jugar en local**.
 3. Empiezas en **primera persona**, mirando hacia una entrada del mapa. Haz clic una vez para activar el ratón y suelta; ese gesto no dispara ni coloca nada. WASD mueve, el ratón orienta la mira.
 4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo, a un máximo de 7 casillas. La silueta y el texto indican si puedes colocarla y cuánto cuesta. Un clic solicita la colocación; el aviso la confirma.
-5. `C` o el botón de vista abre la **cámara táctica elevada** para estudiar rutas y posiciones; vuelve con C. Cuando termines de construir, pulsa `Enter` para marcarte listo. En la oleada, protege la radio con tu compañero.
+5. `C` o el botón de vista abre la **cámara táctica elevada** para estudiar rutas y posiciones; vuelve con C. La previsión en preparación indica cuántos zombis llegarán y sugiere cómo defenderse; cambia si entra tu compañero. Cuando termines de construir, pulsa `Enter` para marcarte listo. En la oleada, protege la radio con tu compañero.
 6. Al superar una oleada, `8` `9` `0` eligen una de las tres mejoras.
 
 ## Cooperativo online (salas por código)
