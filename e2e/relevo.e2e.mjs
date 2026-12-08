@@ -1,6 +1,6 @@
 import { expect,test } from '@playwright/test';
 
-test('la salida voluntaria transfiere una partida en curso y el antiguo anfitrión vuelve con el mismo código',async({page:a,context})=>{
+for (const cierre of ['menú','ventana']) test('el relevo mantiene la oleada al salir por '+cierre,async({page:a,context})=>{
   test.setTimeout(120000);
   const cdp=await context.newCDPSession(a), {targetInfo}=await cdp.send('Target.getTargetInfo');
   const [b]=await Promise.all([context.waitForEvent('page'),cdp.send('Target.createTarget',{url:'about:blank',newWindow:true,browserContextId:targetInfo.browserContextId})]);
@@ -21,13 +21,15 @@ test('la salida voluntaria transfiere una partida en curso y el antiguo anfitri�
   for(const p of [a,b]) await p.evaluate(()=>{const s=window.__us.session;s.send({t:'listo',slot:s.mySlot});});
   await expect.poll(()=>b.evaluate(()=>window.__us.session.game.state.phase)).toBe('oleada');
   const t0=await b.evaluate(()=>window.__us.session.game.state.time);
-  await a.locator('#pauseSwitch').click();
-  await a.locator('#leaveMatch').click();await expect(a.locator('#local')).toBeVisible();
+  if(cierre==='ventana') await a.close({runBeforeUnload:true});
+  else {await a.locator('#pauseSwitch').click();
+  await a.locator('#leaveMatch').click();await expect(a.locator('#local')).toBeVisible();}
   await expect.poll(()=>b.evaluate(()=>window.__us.session?.mySlot)).toBe(0);
   expect(await b.evaluate(()=>window.__us.session.myId)).toBe(survivor);
   expect(await b.evaluate(()=>window.__us.session.room)).toBe(room);
   expect(await b.evaluate(()=>window.__us.session.game.state.phase)).toBe('oleada');
   await expect.poll(()=>b.evaluate(()=>window.__us.session.game.state.time)).toBeGreaterThan(t0);
+  if(cierre==='ventana'){expect(errors).toEqual([]);return;}
   await join(a);
   await expect.poll(()=>a.evaluate(()=>window.__us.session?.mySlot)).toBe(1);
   await expect.poll(()=>a.evaluate(()=>window.__us.session?.game.state.players.length)).toBe(2);
