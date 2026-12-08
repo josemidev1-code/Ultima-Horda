@@ -1,6 +1,6 @@
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
 import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
-import { hpMultiplier, isBossWave, waveDef } from './waves';
+import { hpMultiplier, isBossWave, waveBrief, waveInterval } from './waves';
 import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
 import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from './types';
@@ -313,16 +313,14 @@ export class Game {
 
   private startWave() {
     const s = this.state;
-    const def = waveDef(this.cfg, s.wave);
+    const forecast = waveBrief(this.cfg, s.wave, s.players.length);
     // Si nadie eligió mejora, se aplica la primera ofrecida para no perderla.
     if (s.offer && s.offer.length) this.applyUpgrade(s.offer[0], -1);
     s.offer = null;
     s.ready = [];
     // Mezcla los grupos para que lleguen intercalados.
     const queue: ZombieKind[] = [];
-    // Más zombis si juegan dos personas.
-    const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
-    for (const g of def.grupos) for (let i = 0; i < Math.round(g.cantidad * mult); i++) queue.push(g.tipo);
+    for (const g of forecast.groups) for (let i = 0; i < g.cantidad; i++) queue.push(g.tipo);
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(rand(s) * (i + 1));
       [queue[i], queue[j]] = [queue[j], queue[i]];
@@ -342,7 +340,7 @@ export class Game {
       const sp = this.map.spawns[Math.floor(rand(s) * this.map.spawns.length)];
       this.spawnZombie(kind, sp.x + 0.5, sp.y + 0.5);
       const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
-      s.spawnTimer += waveDef(this.cfg, s.wave).intervalo / mult;
+      s.spawnTimer += waveInterval(this.cfg, s.wave) / mult;
     }
   }
 
