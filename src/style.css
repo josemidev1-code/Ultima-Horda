@@ -859,3 +859,18 @@ body {
 @media (max-width:760px), (max-height:430px) {
   .mission-actions .view-switch { font-size: 10px; padding: 3px; }
 }
+
+.lobby-card { width: min(460px, calc(100vw - 24px)); }
+.lobby-card h1 { font-size: clamp(20px, 4vw, 29px); }
+.lobby-meta, .lobby-roster li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lobby-meta { padding: 14px 0; text-align: left; }
+.lobby-meta small, .lobby-roster small { display: block; color: #b7c8d8; font: 12px/1.5 var(--sans); }
+.lobby-meta strong { overflow-wrap: anywhere; }
+.lobby-meta [data-room] { color: #ffda80; font: 700 22px var(--mono); letter-spacing: .14em; }
+.lobby-roster { list-style: none; padding: 0; margin: 0; text-align: left; }
+.lobby-roster li { background: #192936; border-left: 3px solid #8797a6; padding: 9px 10px; margin: 5px 0; }
+.lobby-roster li > div { min-width: 0; overflow-wrap: anywhere; }
+.lobby-roster [data-presence] { flex: none; font: 13px var(--mono); color: #f7db9b; }
+.lobby-roster [data-status="Listo"] { border-color: #8af0ca; }
+.lobby-roster [data-status="Listo"] [data-presence] { color: #a4ffda; }
+.lobby-roster [data-status="Sin conectar"] [data-presence] { color: #bdc8d2; }

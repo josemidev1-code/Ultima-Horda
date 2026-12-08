@@ -5,6 +5,7 @@ import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 import { teammateLine, equipmentLine } from './feedback';
 import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
+import { LobbyPanel, lobbyMarkup, type LobbyView } from './lobby-panel';
 import { fieldState, pausePanel, type MissionScreen } from './session-panels';
 import { mountSettings } from './settings-panel';
 import { icon, upgradeIcons } from './icons';
@@ -46,6 +47,7 @@ export class Hud {
   onPick?: (id: UpgradeId) => void;
   onToggleView?: () => void;
   onPause?: () => void;
+  private lobbyPanel?: LobbyPanel;
   private modalState: MissionScreen | null = null;
   private playingState: MissionScreen = 'preparacion';
 
@@ -295,6 +297,12 @@ export class Hud {
     if (root && root.dataset.state !== state) root.dataset.state = state;
   }
 
+  /** Solo dibuja el estado recibido; el inicio y las confirmaciones dependen de la sesión. */
+  showLobby(state: LobbyView, onToggleReady: (ready: boolean) => void, onLeave: () => void) {
+    if (!this.lobbyPanel) this.lobbyPanel = new LobbyPanel(this.screen(lobbyMarkup, 'vestibulo'));
+    this.lobbyPanel.update(state, onToggleReady, onLeave);
+  }
+
   showPause(online: boolean, onResume: () => void, onMenu: () => void) {
     const s = this.screen(pausePanel(online), 'pausa');
     const resume = s.querySelector<HTMLButtonElement>('#resume')!;
@@ -306,6 +314,7 @@ export class Hud {
 
   /** Muestra una pantalla modal. Devuelve el contenedor para engancharle eventos. */
   screen(html: string | null, kind?: 'menu' | 'vestibulo' | 'pausa' | 'victoria' | 'derrota') {
+    this.lobbyPanel = undefined;
     const s = this.el.screen;
     s.classList.toggle('hidden', !html);
     const focus = document.activeElement as HTMLElement | null;
