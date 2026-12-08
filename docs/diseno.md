@@ -155,15 +155,24 @@ Con dos jugadores salen 1,4 veces más zombis.
 
 ### Equilibrio comprobado
 
-Las pruebas de `tests/partida.test.ts` juegan partidas completas con un jugador automático que
-apunta con algo de error. Con los números actuales:
+Resultados del bot en **Normal**, semillas 1, 2 y 3. La cifra es la oleada **alcanzada** (primera = 1), no necesariamente superada. Rangos mínimo–máximo, no promedios. Cada semilla se prueba con una y dos personas simuladas, con las mismas reglas de chatarra que una partida real.
 
-- Un jugador que solo dispara pierde en la oleada 2 o 3. Dos jugadores que solo disparan, también.
-- Con un embudo fijo (sin ampliarlo) se llega a la oleada 8–12.
-- Ampliando la base cada oleada con torretas y mejoras, el bot llega a la 20–29. La 30 queda para
-  jugadores que usan bien la escopeta y la bazuca.
+| Mapa | Jugadores | Solo disparos | Embudo fijo | Embudo ampliado |
+| --- | ---: | ---: | ---: | ---: |
+| Patio | 1 | 2–3 | 11–16 | 27–28 |
+| Patio | 2 | 3–4 | 15–20 | 26–27 |
+| Gasolinera | 1 | 1 | 1 | 1 |
+| Gasolinera | 2 | 1–4 | 1–20 | 1–28 |
+| Muelle | 1 | 1–2 | 1–2 | 1–2 |
+| Muelle | 2 | 1–2 | 1–2 | 1–2 |
+| Hospital | 1 | 1 | 1 | 1 |
+| Hospital | 2 | 1–3 | 1–15 | 1–30 |
 
-Es decir, construir es lo que decide la partida.
+En 72 partidas hubo una victoria: Hospital, dos jugadores, expansión, semilla 2, con 94 de vida en la radio. Las otras 71 terminaron en derrota (ningún tiempo agotado). En el Patio, construir sí marca la diferencia. En el Muelle, ni siquiera ampliar los embudos de puerta salva al bot: apunta con pistola, no planifica rutas para los jugadores y no reubica la defensa junto a la radio. Antes de reducir la dificultad para todos, conviene probar una defensa central y contrastarla con humanos en ese mapa.
+
+**Qué cambió en las oleadas:** desde la cuarta, el reparto por restos mayores conserva exactamente el presupuesto individual previsto para esa oleada. Antes, redondear cada grupo por separado podía añadir o quitar enemigos: por ejemplo, la quinta en Tranquilo generaba 30 en lugar de 31. Los guiones iniciales, la velocidad de aparición, las armas y la red no cambian. Con el bot de expansión en el Patio, el rango anterior era 27–29 en solitario y 27 en pareja; tras corregirlo queda en 27–28 y 26–27. No se debe interpretar el resultado de tres semillas como una tasa de victoria humana.
+
+**Reproducir:** `VITE_BALANCE_STUDY=1 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false`. Se imprimen mapa, semilla, número de jugadores, estrategia, oleada alcanzada, fase final y vida de la radio. El estudio largo es optativo; la prueba del presupuesto sí forma parte de `npm test`.
 
 ### Disparo
 
@@ -236,5 +245,4 @@ nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una config
 ★★★ aguantar las 30. *Normal* se desbloquea con 1 ★ en *Tranquilo* del mismo mapa, y *Pesadilla*
 con 2 ★ en *Normal*. Todos los mapas están abiertos desde el principio.
 
-El equilibrio con el bot de pruebas está medido en el Patio (nivel Normal). En los otros mapas las
-pruebas comprueban que todas las puertas llegan a la radio y que sin construir se pierde pronto.
+El estudio del apartado **Equilibrio comprobado** cubre los cuatro mapas en Normal. No extrapolar sus cifras a Tranquilo o Pesadilla.

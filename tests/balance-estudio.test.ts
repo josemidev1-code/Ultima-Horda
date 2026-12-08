@@ -7,7 +7,7 @@ import { EMBUDO, EXPANSION, playLong } from './bot';
 
 it('reparte exactamente el presupuesto de enemigos en las oleadas generadas de cada nivel', () => {
   for (const nivel of [1, 2, 3]) {
-    const cfg = buildConfig('patio', nivel);
+    const cfg = buildConfig(MAPAS[0].id, nivel);
     const o = cfg.oleadas;
     for (let n = o.primeras.length; n < o.total; ++n) {
       const expected = Math.round(o.zombisBase + o.zombisPorOleada * (n - o.primeras.length + 1));
