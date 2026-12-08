@@ -1,3 +1,4 @@
+import { ConfirmedStride } from './render/confirmedStride';
 import { loadPhysics, type PhysicsFactory } from './fisica';
 import { readPreferences } from './ui/preferences';
 import './style.css';
@@ -36,6 +37,7 @@ let weapon: WeaponKind = 'pistola';
 const primary = new FirstClickGate();
 let view: 'fps' | 'top' = 'fps';
 let orientOnSpawn = false;
+const stride = new ConfirmedStride();
 let yaw = -Math.PI / 2;
 let pitch = OPENING_PITCH;
 const SENS = 0.0024;
@@ -282,6 +284,7 @@ function toggleView() {
 hud.onToggleView = toggleView;
 
 function start(sess: Session, heredada=false) {
+  stride.reset();
   session?.dispose();
   session = sess;
   paused=false;
@@ -457,7 +460,7 @@ function frame(now: number) {
     }
 
     const mv = input.move();
-    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion, preferences.fov);
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, stride.moving, preferences.reducedMotion, preferences.fov);
     renderer.prepareView(view);
     // Dónde apunta el jugador: en primera persona, el centro de la pantalla.
     const pick = fps ? renderer.pick(0, 0) : renderer.pick(input.mouseNdc.x, input.mouseNdc.y);
@@ -514,8 +517,9 @@ function frame(now: number) {
       aim = Math.atan2(pick.y - me.y, pick.x - me.x);
       yaw = aim; // al volver a primera persona, miras hacia donde apuntabas
     }
+    const prevX = me?.x ?? 0, prevY = me?.y ?? 0;
     const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon });
-    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion, preferences.fov);
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, stride.observe(dt, mv.x !== 0 || mv.y !== 0, me.x - prevX, me.y - prevY), preferences.reducedMotion, preferences.fov);
 
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
