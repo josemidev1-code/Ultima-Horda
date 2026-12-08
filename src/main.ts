@@ -20,6 +20,7 @@ import { YardMap } from './sim/grid';
 import { Sfx } from './audio';
 import { MAPAS, NIVELES, buildConfig } from './maps';
 import * as progress from './ui/progress';
+import { finalRankingResult } from './net/ranking';
 import type { GameConfig } from './config';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -225,6 +226,17 @@ function showMenu(message = '') {
 hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
 let paused=false, waitingLobby=false;
+let rankingRunId:string|null=null;
+function newRankingRun() {
+  const api=globalThis.crypto;
+  if (!api?.getRandomValues) return null;
+  if (typeof api.randomUUID==='function') return api.randomUUID();
+  const b=api.getRandomValues(new Uint8Array(16));
+  b[6]=(b[6] & 15) | 64;
+  b[8]=(b[8] & 63) | 128;
+  const h=Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
+  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+}
 const neutralInput = () => ({ mx:0,my:0,aim:yaw,shoot:false,weapon });
 
 function leaveToMenu() {
@@ -264,6 +276,7 @@ function start(sess: Session) {
   session = sess;
   paused=false;
   waitingLobby=!!sess.lobby;
+  rankingRunId=newRankingRun();
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -301,6 +314,8 @@ function showEnd(victory: boolean) {
       <button class="btn" id="again">Reiniciar partida</button>
       <button class="btn alt" id="menu">Menú principal</button>
     </div>`, victory ? 'victoria' : 'derrota');
+  const rank=rankingRunId && finalRankingResult(rankingRunId,session.game.cfg,st,session.myId);
+  if (rank) hud.attachRankingResult(rank);
   s.querySelector('#again')!.addEventListener('click', restart);
   s.querySelector('#menu')!.addEventListener('click', () => {
     session?.dispose();
@@ -509,7 +524,8 @@ function frame(now: number) {
       endShown = true;
       showEnd(st.phase === 'victoria');
     } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
-      // Reinicio confirmado: misma perspectiva inicial que al entrar en sala.
+      // Reinicio confirmado: nueva partida y misma perspectiva que al entrar en sala.
+      rankingRunId=newRankingRun();
       view = 'fps';
       orientOnSpawn = true;
       pitch = OPENING_PITCH;

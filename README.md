@@ -71,3 +71,12 @@ configuración `base: './'` hace relativas las rutas de archivos del juego. Comp
 el arranque del menú, una partida local y, si se configura Supabase, el cooperativo
 entre dos perfiles o dispositivos. Publica el artefacto con el mecanismo del centro
 y no subas `.env.local` ni claves privadas.
+
+## Clasificación opcional
+
+Para publicar resultados en un proyecto Supabase autorizado, habilita **Anonymous Sign-Ins**
+en Auth, aplica [el esquema y las políticas RLS](docs/supabase-ranking.sql) en ese proyecto
+y configura solo la URL y la clave pública. El botón de clasificación no envía datos al abrir el
+menú. Al acabar, cada participante decide si publica su propio resultado. La clasificación
+muestra un alias seudónimo, mapa, dificultad, oleadas y bajas; no muestra identificadores de Auth.
+La RLS valida el propietario, no sustituye un servidor antitrampas.
