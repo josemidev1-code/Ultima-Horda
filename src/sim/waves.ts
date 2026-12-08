@@ -17,9 +17,15 @@ export function waveDef(cfg: GameConfig, n: number): WaveDef {
     hinchado: n + 1 >= O.hinchadosDesde ? 0.08 + 0.08 * t : 0,
   };
   const sum = Object.values(share).reduce((a, b) => a + b, 0);
-  const grupos = (Object.keys(share) as ZombieKind[])
-    .map((tipo) => ({ tipo, cantidad: Math.round((total * share[tipo]) / sum) }))
-    .filter((g) => g.cantidad > 0);
+  // Reparto por restos mayores: el redondeo individual cambiaba el total de la oleada.
+  const quotas = (Object.keys(share) as ZombieKind[]).map((tipo) => {
+    const exact = total * share[tipo] / sum;
+    return { tipo, cantidad: Math.floor(exact), resto: exact - Math.floor(exact) };
+  });
+  const remaining = total - quotas.reduce((count, q) => count + q.cantidad, 0);
+  // El orden estable de ECMAScript resuelve empates sin introducir azar.
+  for (const q of [...quotas].sort((a, b) => b.resto - a.resto).slice(0, remaining)) q.cantidad++;
+  const grupos = quotas.filter(q => q.cantidad > 0).map(({ tipo, cantidad }) => ({ tipo, cantidad }));
   const intervalo = Math.max(O.intervaloMinimo, O.intervaloBase * Math.pow(0.95, k)) * (boss ? 1.3 : 1);
   return { grupos, intervalo };
 }
