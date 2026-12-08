@@ -33,7 +33,7 @@ function send(method,params={},sessionId){
   chrome.stdio[3].write(JSON.stringify({id:n,method,params,sessionId})+'\0');return p;
 }
 // Esta función se ejecuta en una pestaña efímera. Se usa el constructor y render reales del juego.
-async function escenario(id,cap){
+async function escenario(id,cap,exigeGLB,probarRafaga){
   const f=()=>new Promise(r=>requestAnimationFrame(r));
   const us=window.__us;
   us.showMenu();document.querySelector('[data-map="'+id+'"]').click();document.querySelector('#local').click();
@@ -59,14 +59,30 @@ async function escenario(id,cap){
   // Rutas activadas en ambas perspectivas. Despega el personaje y los modelos del suelo.
   r.updateRoutes(g.map.gates.map(e=>g.predictRoute('comun',e.x,e.y)),true,'auditar:'+id);
   for(let i=0;i<70;i++)r.sync(s,1/60,1);
+  const actores=()=>[...Array.from(r.zombies.values(),e=>e.rig),...r.players.values()];
+  if(exigeGLB) {
+    const limite=performance.now()+15000;
+    while(actores().some(e=>!e.skin?.ready)&&performance.now()<limite)await f();
+    const list=actores();if(list.length!==34||!list.every(e=>e.skin?.ready))
+      throw Error('Carga GLB incompleta: '+list.filter(e=>e.skin?.ready).length+'/34');
+  }
   const rows=[];
-  for(const view of ['fps','top']){
-    r.viewMode=view;
-    if(view==='fps')r.setFirstPerson(1.7,g.map.h*.5,0,0,false,true);
-    r.sync(s,1/60,1);r.render();
-    const gl=r.renderer.getContext(),stats=r.renderer.info.render;
-    rows.push({map:id,view,players:s.players.length,zombies:s.zombies.length,pieces:Object.keys(s.pieces).length,
-      calls:stats.calls,triangles:stats.triangles,errorGL:gl.getError(),...(cap?{image:r.renderer.domElement.toDataURL('image/png')}:{} )});
+  for(const momento of (probarRafaga?['estable','ráfaga']:['estable'])){
+    if(momento==='ráfaga'){
+      const x=g.map.w*.47,y=g.map.h*.52;
+      r.handleEvents([{t:'explosion',x,y,r:2.5},...Array.from({length:8},(_,i)=>({
+        t:i%2?'disparo':'torreta',slot:i%2,weapon:'pistola',hit:true,x1:x-2,y1:y-1,x2:x+i*.11,y2:y
+      }))]);
+    }
+    for(const view of ['fps','top']){
+      r.viewMode=view;
+      if(view==='fps')r.setFirstPerson(1.7,g.map.h*.5,0,0,false,true);
+      r.sync(s,1/60,1);r.render();
+      const gl=r.renderer.getContext(),stats=r.renderer.info.render;
+      rows.push({map:id,view,momento,players:s.players.length,zombies:s.zombies.length,pieces:Object.keys(s.pieces).length,
+        glb:actores().filter(e=>e.skin?.ready).length,calls:stats.calls,triangles:stats.triangles,errorGL:gl.getError(),
+        ...(cap?{image:r.renderer.domElement.toDataURL('image/png')}:{} )});
+    }
   }
   return rows;
 }
@@ -83,8 +99,8 @@ try{
   const rows=[];const cap=process.env.CAPTURE_DIR;
   if(cap)await mkdir(cap,{recursive:true});
   for(const id of ['emisora','gasolinera','muelle','hospital']){
-    const result=await ev('('+escenario.toString()+')('+JSON.stringify(id)+','+!!cap+')');
-    for(const row of result){if(row.image){await writeFile(join(cap,row.map+'-'+row.view+'.png'),Buffer.from(row.image.split(',')[1],'base64'));delete row.image}rows.push(row);}
+    const result=await ev('('+escenario.toString()+')('+JSON.stringify(id)+','+!!cap+','+(process.env.REQUIRE_GLBS==='1')+','+(process.env.CHECK_BURST==='1')+')');
+    for(const row of result){if(row.image){await writeFile(join(cap,row.map+'-'+row.view+'-'+row.momento+'.png'),Buffer.from(row.image.split(',')[1],'base64'));delete row.image}rows.push(row);}
   }
   console.table(rows);
   if(process.env.CHECK_F3==='1'){

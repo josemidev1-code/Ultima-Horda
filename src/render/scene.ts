@@ -2,6 +2,7 @@ import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
 import { PanelRendimiento } from './metricas';
+import { ParticulasImpacto } from './particulasImpacto';
 import { LotesDefensas } from './lotesDefensas';
 import { marcasRuta, liberarMarcas } from './marcasRuta';
 import type { OperatorRig } from './operators';
@@ -46,6 +47,7 @@ export class Renderer {
   private readonly lotesDefensas = new LotesDefensas();
   private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
   private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
+  private readonly particulasImpacto = new ParticulasImpacto();
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
   private gridLines: THREE.LineSegments;
@@ -102,7 +104,7 @@ export class Renderer {
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
     this.scene.add(this.ghost);
-    this.scene.add(this.routeDots, this.lotesDefensas.grupo);
+    this.scene.add(this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -690,31 +692,11 @@ export class Renderer {
   }
 
   private burst(x: number, y: number, z: number, color: number, n: number, power: number) {
-    const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-    const m = new THREE.MeshBasicMaterial({ color, transparent: true });
-    for (let i = 0; i < n; i++) {
-      const p = new THREE.Mesh(geo, m);
-      p.position.set(x, y, z);
-      const v = new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4).multiplyScalar(power);
-      this.scene.add(p);
-      this.fx.push({
-        obj: p,
-        life: 0.6,
-        max: 0.6,
-        update: (kk, dt) => {
-          v.y -= 12 * dt;
-          p.position.addScaledVector(v, dt);
-          if (p.position.y < 0.04) {
-            p.position.y = 0.04;
-            v.set(0, 0, 0);
-          }
-          m.opacity = Math.min(1, kk * 2);
-        },
-      });
-    }
+    this.particulasImpacto.emitir(x, y, z, color, n, power);
   }
 
   private updateFx(dt: number) {
+    this.particulasImpacto.avanzar(dt);
     const keep: Fx[] = [];
     for (const f of this.fx) {
       f.life -= dt;
@@ -735,6 +717,7 @@ export class Renderer {
 
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
+    this.particulasImpacto.limpiar();
     this.feel = new FirstPersonFeel();
     this.shake = 0;
     this.muzzle.intensity = 0;
