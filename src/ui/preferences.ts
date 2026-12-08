@@ -2,9 +2,12 @@
 export interface Preferences {
   sensitivity: number;
   volume: number;
+  /** Campo de visión vertical de la cámara FPS (grados). */
+  fov: number;
   reducedMotion: boolean;
 }
 
+export const FOV_RANGE = { min: 55, max: 100, base: 72 } as const;
 const KEY = 'ultima-senal-ajustes-v1';
 const bounded = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -13,6 +16,7 @@ export function normalizePreferences(raw: unknown, systemReduced: boolean): Pref
   const values = raw && typeof raw === 'object' ? raw as Partial<Preferences> : {};
   return {
     sensitivity: bounded(values.sensitivity, 0.4, 2, 1),
+    fov: bounded(values.fov, FOV_RANGE.min, FOV_RANGE.max, FOV_RANGE.base),
     volume: bounded(values.volume, 0, 1, 1),
     reducedMotion: typeof values.reducedMotion === 'boolean' ? values.reducedMotion : systemReduced,
   };
