@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config';
+import { buildConfig, MAPAS, NIVELES } from '../src/maps';
+import { packState, unpackState } from '../src/net/protocol';
 import { Game } from '../src/sim/game';
 import { waveBrief, waveDef } from '../src/sim/waves';
 
@@ -34,7 +36,7 @@ describe('previsión de asaltos', () => {
       host.state.wave = n;
       for(let slot=0;slot<players;slot++) host.addPlayer(String(slot),slot);
       const guest = new Game(CONFIG, 99);
-      guest.setState(structuredClone(host.state));
+      guest.setState(unpackState(packState(host.state)));
       const brief = waveBrief(CONFIG, guest.state.wave, guest.state.players.length);
       expect(waveBrief(CONFIG,n,players)).toEqual(brief);
       if(players===1) expect(brief.groups).toEqual(waveDef(CONFIG,n).grupos);
@@ -42,7 +44,27 @@ describe('previsión de asaltos', () => {
       host.step(1/30,{});
       const actual = [...host.state.spawnQueue,...host.state.zombies.map(z=>z.kind)];
       expect(actual.length).toBe(brief.total);
+      guest.setState(unpackState(packState(host.state)));
+      expect(guest.state.phase).toBe('oleada');
+      expect(guest.state.spawnQueue.length + guest.state.zombies.length).toBe(brief.total);
       for(const group of brief.groups) expect(actual.filter(kind=>kind===group.tipo).length).toBe(group.cantidad);
+    }
+  });
+
+  it('mantiene el informe de los clientes al reconstruir todos los mapas y niveles tras unirse', () => {
+    for (const map of MAPAS) for (const level of NIVELES) {
+      // El invitado reconstruye la configuración a partir del mapa y el nivel del anfitrión.
+      const hostCfg = buildConfig(map.id, level.n);
+      const guestCfg = buildConfig(map.id, level.n);
+      const host = new Game(hostCfg, 4);
+      host.addPlayer('host', 0);
+      host.addPlayer('guest', 1);
+      for (const wave of [0, 3, 4, 5, 28, 29]) {
+        host.state.wave = wave;
+        const guest = unpackState(packState(host.state));
+        expect(waveBrief(guestCfg, guest.wave, guest.players.length))
+          .toEqual(waveBrief(hostCfg, wave, 2));
+      }
     }
   });
 });
