@@ -5,6 +5,7 @@ import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 import { teammateLine, equipmentLine } from './feedback';
 import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
+import { fieldState, pausePanel, type MissionScreen } from './session-panels';
 import { mountSettings } from './settings-panel';
 import { icon, upgradeIcons } from './icons';
 import { colorSwatch } from '../render/cartoon';
@@ -44,6 +45,9 @@ export class Hud {
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
   onToggleView?: () => void;
+  onPause?: () => void;
+  private modalState: MissionScreen | null = null;
+  private playingState: MissionScreen = 'preparacion';
 
   constructor(
     root: HTMLElement,
@@ -58,7 +62,7 @@ export class Hud {
         <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
         <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
-        <button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button>
+        <div class="mission-actions"><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P Escape">Ⅱ Pausa · P</button></div>
         <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
       <div class="field-kit panel" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
@@ -79,7 +83,7 @@ export class Hud {
         <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
         <kbd>C</kbd> alternar táctica elevada / primera persona<br/>
         <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi<br/>
-        <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
+        <kbd>P</kbd> / <kbd>Esc</kbd> pausa · <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
         <div class="legend">
           <span><i class="swatch" style="background:${colorSwatch('comun')}"></i>Común</span>
           <span><i class="swatch" style="background:${colorSwatch('corredor')}"></i>Corredor</span>
@@ -94,8 +98,12 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
+    this.el.pauseSwitch.addEventListener('click', () => this.onPause?.());
+    this.el.pauseSwitch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    });
     this.el.viewSwitch.addEventListener('click', () => {
       this.onToggleView?.();
       this.el.viewSwitch.blur();
@@ -120,6 +128,7 @@ export class Hud {
 
   /** Mira central y aviso para capturar el ratón (solo en primera persona). */
   view(fps: boolean, locked: boolean, inGame: boolean) {
+    this.el.pauseSwitch.classList.toggle('hidden', !inGame || !this.onPause);
     const toggle = this.el.viewSwitch;
     toggle.classList.toggle('hidden', !inGame);
     const mode = fps ? 'fps' : 'top';
@@ -142,6 +151,8 @@ export class Hud {
   }
 
   update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0) {
+    this.playingState = fieldState(s.phase, !!s.offer?.length);
+    this.reflectState();
     const hp = Math.max(0, s.radioHp);
     const frac = hp / s.radioMax;
     const markerVisible = this.hitTimer > 0;
@@ -278,8 +289,23 @@ export class Hud {
     if (html) this.el.net.innerHTML = html;
   }
 
+  private reflectState() {
+    const root = this.el.screen.parentElement;
+    const state = this.modalState ?? this.playingState;
+    if (root && root.dataset.state !== state) root.dataset.state = state;
+  }
+
+  showPause(online: boolean, onResume: () => void, onMenu: () => void) {
+    const s = this.screen(pausePanel(online), 'pausa');
+    const resume = s.querySelector<HTMLButtonElement>('#resume')!;
+    resume.addEventListener('click', onResume);
+    s.querySelector('#leaveMatch')!.addEventListener('click', onMenu);
+    mountSettings(s.querySelector<HTMLElement>('#breakSettings')!);
+    resume.focus({ preventScroll: true });
+  }
+
   /** Muestra una pantalla modal. Devuelve el contenedor para engancharle eventos. */
-  screen(html: string | null) {
+  screen(html: string | null, kind?: 'menu' | 'vestibulo' | 'pausa' | 'victoria' | 'derrota') {
     const s = this.el.screen;
     s.classList.toggle('hidden', !html);
     const focus = document.activeElement as HTMLElement | null;
@@ -287,6 +313,8 @@ export class Hud {
     s.parentElement?.classList.toggle('modal-open', !!html);
     s.innerHTML = html ?? '';
     const card = s.querySelector<HTMLElement>('.card');
+    this.modalState = html ? kind ?? (card?.querySelector('#local') ? 'menu' : this.playingState) : null;
+    this.reflectState();
     if (!card) return s;
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
@@ -301,7 +329,7 @@ export class Hud {
         if ((map && choice.dataset.map === map) || (level && choice.dataset.lvl === level)) choice.focus({ preventScroll: true });
       }
       mountSettings(card);
-    } else {
+    } else if (card.querySelector('#again')) {
       card.classList.add('mission-result');
       card.querySelector<HTMLButtonElement>('#again')?.focus({ preventScroll: true });
     }

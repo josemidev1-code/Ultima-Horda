@@ -847,3 +847,15 @@ body {
 .banner.boss { color: #ff978f; }
 .slot-figure .game-icon { filter: drop-shadow(1px 2px #17142a); }
 .slot.active { box-shadow: 0 3px #283360, 0 0 0 1px #8dfce3; }
+
+/* Controles de sesión: pausa y sala no requieren capturar el puntero. */
+.mission-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+.mission-actions .view-switch { width: auto; flex: 1 1 auto; }
+.panel-tag { font: 700 11px var(--mono); letter-spacing: .14em; color: var(--signal); margin-bottom: 12px; }
+.panel-lead { color: var(--text); font-size: 15px; line-height: 1.45; }
+.panel-hint { display: block; color: #b7c8d8; font: 12px/1.5 var(--sans); }
+.mission-break h1 { font-size: clamp(20px, 4vw, 30px); }
+.mission-break #leaveMatch { margin-top: 20px; }
+@media (max-width:760px), (max-height:430px) {
+  .mission-actions .view-switch { font-size: 10px; padding: 3px; }
+}
