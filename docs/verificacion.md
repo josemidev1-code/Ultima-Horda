@@ -15,7 +15,7 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
 | R8 | Parcial | Vestíbulo, interpolación y [reconexión/relevo por menú o cierre normal en Chromium](diseno.md#cómo-se-ve-una-sala-en-el-invitado-r8) probados; ranking visible y SQL RLS comprobado en PostgreSQL embebido. Pendientes: relevo garantizado tras corte abrupto y verificación con Supabase autorizado en dos equipos. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
-| R10 | Verificado | `vite.config.ts` usa `base: './'`; `dist/index.html` tiene rutas relativas. Ver README para publicar. |
+| R10 | Verificado | `vite.config.ts` usa `base: './'`. En Chromium se sirvió `dist/` bajo `/curso/dam/ultima-senal/`: menú y primera oleada, CSS, Rapier y GLB de operador y zombi cargaron desde la subcarpeta sin errores. Ver README para publicar. |
 | R11 | Parcial | Commits pequeños y README. Etiquetas de hitos y versión 1.0.0 quedan para la versión final verificada; no etiquetar por adelantado. |
 | R12 | Verificado en local | `npm run test:e2e`: dos ventanas entran por código, pasan el vestíbulo, comprueban el mismo estado y ensayan el relevo por menú y cierre de ventana. Se prueba el modo sin credenciales en el mismo perfil. |
 | R13 | Verificado | Rapier en `src/fisica/`, cápsula solo en local/anfitrión; pruebas WASM y cámara en `tests/browser/r13_capsule.py`. |
