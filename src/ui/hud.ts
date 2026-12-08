@@ -83,7 +83,7 @@ export class Hud {
       </div>
       <div class="crosshair hidden" id="cross"><i></i><i></i><i></i><i></i></div>
       <div id="hitmark" class="hitmark hidden" aria-hidden="true">×</div>
-      <div class="lockhint panel hidden" id="lockhint">Haz clic para controlar la cámara</div>
+      <div class="lockhint panel hidden" id="lockhint"><b>Clic para tomar el control</b><small>El primer clic solo activa el ratón · C: vista táctica</small></div>
       <div class="tip hidden" id="tip"></div>
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
@@ -170,11 +170,11 @@ export class Hud {
       const ready = me && s.ready.includes(me.slot);
       const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
       const next = waveTag(this.cfg, s.wave + 1);
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} en camino${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>4–7: construye · Oleada ${s.wave + 1}${next}${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
-      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Quedan ${left} zombis</small>`;
+      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Defiende la radio · Quedan ${left} zombis</small>`;
     } else {
       ph.className = 'phase panel hidden';
     }
@@ -226,14 +226,14 @@ export class Hud {
     }
   }
 
-  tip(screenX: number, screenY: number, text: string | null, bad: boolean) {
+  tip(screenX: number, screenY: number, text: string | null, bad: boolean, fps = false) {
     const t = this.el.tip;
     if (!text) {
       t.classList.add('hidden');
       return;
     }
-    t.className = `tip ${bad ? 'bad' : 'ok'}`;
-    t.textContent = bad ? 'No disponible · ' + text : text + ' · Clic para colocar';
+    t.className = `tip ${bad ? 'bad' : 'ok'}${fps ? ' fps-tip' : ''}`;
+    setText(t, bad ? text : text + ' · Clic: colocar');
     t.style.left = `${screenX}px`;
     t.style.top = `${screenY}px`;
   }

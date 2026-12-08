@@ -2,6 +2,7 @@ import { readPreferences } from './ui/preferences';
 import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { Input } from './input';
+import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
 import { Renderer } from './render/scene';
 import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
 import { LocalSession, type Session } from './net/session';
@@ -28,10 +29,11 @@ const sfx = new Sfx();
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
 let selected: PieceKind | null = null;
 let weapon: WeaponKind = 'pistola';
-let view: 'fps' | 'top' = 'top';
+const primary = new FirstClickGate();
+let view: 'fps' | 'top' = 'fps';
+let orientOnSpawn = false;
 let yaw = -Math.PI / 2;
-let pitch = -0.12;
-const BUILD_REACH = 7; // casillas: hasta dónde se puede construir en primera persona
+let pitch = OPENING_PITCH;
 const SENS = 0.0024;
 let debugLog: GameEvent[] | null = null;
 let showRoutes = true;
@@ -213,11 +215,14 @@ function start(sess: Session) {
   session?.dispose();
   session = sess;
   input.unlock();
-  view = 'top';
+  view = 'fps';
+  orientOnSpawn = true;
   selected = null;
   weapon = 'pistola';
   yaw = -Math.PI / 2;
-  pitch = -0.12;
+  pitch = OPENING_PITCH;
+  lastBuildCell = -1;
+  lastPhase = '';
   renderer.setMap(sess.game.cfg);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;
@@ -225,7 +230,7 @@ function start(sess: Session) {
   renderer.clearTransient();
   hud.screen(null);
   sess.onBuildResult = (ok, reason) => {
-    if (!ok && reason) hud.toast(reasonText(reason));
+    if (!ok && reason) hud.toast('No se colocó: ' + reasonText(reason));
   };
   hud.banner('PREPARAD LA DEFENSA');
 }
@@ -279,6 +284,10 @@ function frame(now: number) {
   if (session) {
     const game = session.game;
     const me = game.state.players.find((p) => p.id === session!.myId);
+    if (me && orientOnSpawn) {
+      yaw = openingHeading(game.map, me);
+      orientOnSpawn = false;
+    }
     const ended = game.state.phase === 'victoria' || game.state.phase === 'derrota';
 
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
@@ -307,13 +316,8 @@ function frame(now: number) {
 
     const fps = view === 'fps';
     // En primera persona el primer clic solo captura el ratón.
-    let clicked = input.clicked;
-    let held = input.mouseDown;
-    if (fps && !input.looking) {
-      if (clicked && !ended) input.lock();
-      clicked = false;
-      held = false;
-    }
+    const { capture, clicked, held } = primary.read(fps, input.looking, input.primaryPress, input.clicked, input.mouseDown);
+    if (capture && !ended) input.lock();
     const preferences = readPreferences();
     if (fps) {
       const sensitivity = SENS * preferences.sensitivity;
@@ -330,11 +334,15 @@ function frame(now: number) {
 
     let shoot = false;
     if (selected && !ended) {
-      const far = !pick || !me || Math.hypot(pick.x - me.x, pick.y - me.y) > BUILD_REACH;
-      if (pick && !far) {
+      const target = buildAim(pick, me);
+      // No imprimir una orden de colocar encima del aviso de captura.
+      const showTip = !fps || input.looking;
+      if (pick && target.state === 'target') {
         const block = game.canBuild(selected, pick.cx, pick.cy);
         renderer.setGhost(selected, pick.cx, pick.cy, block);
-        hud.tip(tipAt.x, tipAt.y, block ? reasonText(block) : `${CONFIG.piezas[selected].nombre} · ${CONFIG.piezas[selected].coste}`, !!block);
+        const piece = game.cfg.piezas[selected];
+        const text = block ? reasonText(block) : `${piece.nombre} · ${piece.coste} chatarra`;
+        hud.tip(tipAt.x, tipAt.y, showTip ? `${text} · ${rangeLabel(target.distance)}` : null, !!block, fps);
         const cell = pick.cy * game.map.w + pick.cx;
         if (clicked || (held && cell !== lastBuildCell)) {
           lastBuildCell = cell;
@@ -342,7 +350,10 @@ function frame(now: number) {
         }
       } else {
         renderer.setGhost(null, 0, 0, null);
-        hud.tip(tipAt.x, tipAt.y, reasonText('lejos'), true);
+        const text = target.state === 'too-far' ? 'Acércate · ' + rangeLabel(target.distance)
+          : target.state === 'waiting' ? 'Esperando posición del jugador'
+          : fps ? 'Mira al suelo · alcance ' + BUILD_REACH + ' casillas' : 'Apunta al terreno';
+        hud.tip(tipAt.x, tipAt.y, showTip ? text : null, true, fps);
       }
     } else {
       renderer.setGhost(null, 0, 0, null);
@@ -374,7 +385,10 @@ function frame(now: number) {
       if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
       if (ev.t === 'oleada') hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
       if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
-      if (ev.t === 'construido' && ev.slot !== session.mySlot) hud.toast('Tu compañero ha construido');
+      if (ev.t === 'construido') {
+        const name = game.cfg.piezas[ev.kind].nombre;
+        hud.toast(ev.slot === session.mySlot ? 'Colocada: ' + name : 'Tu compañero ha colocado: ' + name);
+      }
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
@@ -389,7 +403,12 @@ function frame(now: number) {
       showEnd(st.phase === 'victoria');
     } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
       // Reinicio confirmado: misma perspectiva inicial que al entrar en sala.
-      view = 'top';
+      view = 'fps';
+      orientOnSpawn = true;
+      pitch = OPENING_PITCH;
+      selected = null;
+      weapon = 'pistola';
+      lastBuildCell = -1;
       input.unlock();
       endShown = false;
       hud.screen(null);

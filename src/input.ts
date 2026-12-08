@@ -3,6 +3,7 @@ export class Input {
   keys = new Set<string>();
   mouseNdc = { x: 0, y: 0 };
   mouseDown = false;
+  primaryPress = 0; // identidad de la pulsación física, no del fotograma
   /** Pulsaciones de una sola vez (se vacían cada fotograma). */
   pressed: string[] = [];
   clicked = false;
@@ -34,6 +35,8 @@ export class Input {
     }
   }
   unlock() {
+    this.lockFailed = false;
+    this.lastX = null;
     if (this.locked) document.exitPointerLock();
   }
 
@@ -83,6 +86,7 @@ export class Input {
     });
     target.addEventListener('mousedown', (e) => {
       if (e.button === 0) {
+        this.primaryPress++;
         this.mouseDown = true;
         this.clicked = true;
       } else if (e.button === 2) this.rightClicked = true;

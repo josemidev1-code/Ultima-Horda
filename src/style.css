@@ -755,3 +755,10 @@ body {
   border-radius: 3px; cursor: pointer; font: 11px var(--mono); text-align: left;
 }
 .view-switch:hover, .view-switch:focus-visible { border-color: var(--signal); }
+
+.lockhint { max-width: min(96vw, 390px); width: max-content; text-align: center; }
+.lockhint small { display: block; color: var(--text); margin-top: 3px; font-size: 11px; }
+.tip.fps-tip {
+  width: max-content; max-width: min(86vw, 400px); white-space: normal;
+  transform: translate(-50%, 23px); text-align: center; pointer-events: none;
+}
