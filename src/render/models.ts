@@ -1,5 +1,6 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
 import * as THREE from 'three';
+import { batch } from './modelBatch';
 import type { PieceKind, ZombieKind } from '../config';
 
 export const PALETTE = {
@@ -135,6 +136,17 @@ function ownMat(color: number, vary: number, opts: { emissive?: number } = {}) {
   return new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
 }
 
+// Volúmenes facetados reutilizados; la armadura articulada conserva el mando de la pose.
+const cuerpoFacetas = new THREE.IcosahedronGeometry(.5, 1);
+const craneoFacetas = new THREE.SphereGeometry(.5, 7, 5);
+function volumen(geo: THREE.BufferGeometry, m: THREE.Material, x:number,y:number,z:number,
+                 sx:number,sy:number,sz:number) {
+  const mesh = new THREE.Mesh(geo,m);
+  mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
   const b = BUILDS[kind];
   const vary = Math.sin(seed * 12.9898) * 0.5; // -0.5..0.5, fijo por zombi
@@ -167,12 +179,12 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
   torso.rotation.z = -b.lean;
   inner.add(torso);
   const [tx, ty, tz] = b.torso;
-  torso.add(box(tx, ty, tz, cloth, 0, ty / 2, 0));
+  torso.add(volumen(cuerpoFacetas, cloth, 0, ty*.51, 0, tx*1.25, ty*1.08, tz*1.13));
   // Camisa rota: se ve la piel por un lado.
   torso.add(box(tx * 1.02, ty * 0.35, tz * 0.4, skin, 0, ty * 0.3, tz * 0.25));
   const head = new THREE.Group();
   head.position.set(tx * 0.15, ty + b.head * 0.55, 0);
-  head.add(box(b.head, b.head, b.head * 0.95, skin, 0, 0, 0));
+  head.add(volumen(craneoFacetas, skin, 0, 0, 0, b.head*1.06, b.head*1.1, b.head));
   head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, b.head * 0.22));
   head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, -b.head * 0.22));
   head.add(box(0.03, b.head * 0.2, b.head * 0.5, mat(0x2a0d0d), b.head / 2, -b.head * 0.28, 0)); // boca
@@ -182,7 +194,7 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
     const p = new THREE.Group();
     p.position.set(0, ty * 0.88, z);
     p.add(box(b.arm[0], b.arm[1], b.arm[1], skin, b.arm[0] / 2, 0, 0));
-    p.add(box(b.arm[0] * 0.45, b.arm[1] * 1.15, b.arm[1] * 1.15, cloth, b.arm[0] * 0.2, 0, 0)); // manga
+    p.add(volumen(cuerpoFacetas, cloth, b.arm[0]*.2, 0, 0, b.arm[0]*.56, b.arm[1]*1.52, b.arm[1]*1.48)); // manga
     p.rotation.z = b.armRest;
     torso.add(p);
     return p;
@@ -192,33 +204,37 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
 
   let belly: THREE.Object3D | undefined;
   if (kind === 'bruto') {
-    // Placa de chatarra atornillada al hombro y cabeza hundida.
-    torso.add(box(tx * 0.7, 0.18, tz * 0.75, mat(0x9aa3ad, { metal: 0.5, rough: 0.5 }), 0.04, ty + 0.02, 0));
-    head.position.y = ty + 0.06;
-    head.position.x = tx * 0.42;
+    // Dos hombros desiguales forman una silueta de yunque desde arriba.
+    torso.add(batch('silueta-bruto',s=>{
+      s.oval(0xb9a68d,[-.10,.77,.45],[.63,.32,.49],[.09,0,-.17]);
+      s.oval(0x776b77,[-.02,.76,-.43],[.48,.29,.43]);
+      for(const z of [.29,.50]) s.beam(0xe4c89e,[-.19,.87,z],[-.34,1.04,z+.05],.065,0);
+      s.beam(0x9e8d77,[-.24,.67,-.29],[.16,.83,.31],.072);
+    }));
+    head.position.y=ty+.06; head.position.x=tx*.42;
   } else if (kind === 'hinchado') {
-    const pus = mat(PALETTE.pustula, { emissive: PALETTE.pustula });
-    const bg = new THREE.Group();
-    bg.position.set(0.1, ty * 0.45, 0);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), skin);
-    ball.scale.set(1.05, 0.95, 1.1);
-    ball.castShadow = true;
-    bg.add(ball);
-    for (const [x, y, z, r] of [[0.36, 0.1, 0.1, 0.07], [0.26, -0.16, -0.24, 0.06], [0.16, 0.26, 0.22, 0.05], [0.32, -0.06, 0.26, 0.05], [-0.14, 0.18, -0.3, 0.06], [0.0, -0.3, 0.2, 0.05]]) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), pus);
-      s.position.set(x, y, z);
-      bg.add(s);
-    }
-    torso.add(bg);
-    belly = bg;
-    head.position.y = ty + 0.2;
+    const bg=new THREE.Group();
+    bg.position.set(.10,ty*.45,0);
+    bg.add(volumen(cuerpoFacetas,skin,0,0,0,.91,.85,.96));
+    bg.add(batch('silueta-hinchado',s=>{
+      // Pudrición en racimo, asimétrica y visible desde el techo.
+      for(const [x,y,z,r] of [[-.19,.28,-.20,.19],[.04,.36,-.18,.16],[-.20,.36,.10,.14],[.26,.19,.25,.13],[.34,.04,-.24,.095]])
+        s.oval(0xbee478,[x,y,z],[r*1.22,r,r*.93]);
+    },undefined,true));
+    torso.add(bg); belly=bg; head.position.y=ty+.20;
   } else if (kind === 'corredor') {
-    // Pelo largo y sucio.
-    head.add(box(b.head * 0.9, 0.06, b.head * 1.05, mat(0x2a2218), -0.02, b.head / 2, 0));
-    head.add(box(0.05, b.head * 0.9, b.head * 1.0, mat(0x2a2218), -b.head / 2, -0.04, 0));
+    // Cresta estrecha, con la punta barrida hacia atrás; contrasta con su torso.
+    head.add(batch('silueta-corredor',s=>{
+      s.oval(0x654534,[-.028,.084,0],[.24,.11,.115]);
+      for(let i=0;i<3;i++) s.beam(0xe7be72,[-.026-i*.032,.111,-.003],
+        [-.11-i*.069,.17-i*.014,-.006],.034-i*.003,0);
+    }));
   } else {
-    // Común: gorra o mechones según el zombi.
-    if (vary > 0) head.add(box(b.head * 1.05, 0.07, b.head * 1.05, mat(0x3a4a6a), 0.02, b.head / 2 + 0.02, 0));
+    // Capucha desgastada y solapa en diagonal: figura redonda con un hombro caído.
+    torso.add(batch('silueta-comun',s=>{
+      s.oval(0x596c67,[-.064,.43,.105],[.26,.17,.23],[-.21,0,0]);
+      s.beam(0x9ca58b,[-.128,.445,-.165],[.086,.40,.150],.033,.048);
+    }));
   }
   return { group: g, inner, torso, head, legL, legR, armL, armR, armRest: b.armRest, mats, belly };
 }
@@ -226,106 +242,113 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
 // ---------- Piezas ----------
 export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
   const g = new THREE.Group();
-  const m = (c: number, o?: Parameters<typeof mat>[1]) => materialOverride ?? mat(c, o);
-  if (kind === 'barricada') {
-    // Sacos terreros abajo, tablones clavados encima y franja de peligro: se lee como muro desde arriba.
-    for (let i = 0; i < 3; i++) {
-      g.add(box(0.31, 0.2, 0.62, m(0x8d8064), -0.32 + i * 0.32, 0.1, 0));
-      g.add(box(0.31, 0.2, 0.56, m(0x7a6f56), -0.16 + i * 0.32 - (i === 2 ? 0.32 : 0), 0.3, 0));
-    }
-    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), -0.42, 0.48, 0));
-    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), 0.42, 0.48, 0));
-    for (let i = 0; i < 3; i++) {
-      const p = box(1.0, 0.15, 0.1, m(i % 2 ? PALETTE.madera : 0x9c6a3c), 0, 0.5 + i * 0.17, i % 2 ? 0.05 : -0.05);
-      p.rotation.z = (i % 2 ? 1 : -1) * 0.05;
-      g.add(p);
-    }
-    g.add(box(1.0, 0.08, 0.3, m(PALETTE.peligro), 0, 0.92, 0));
-  } else if (kind === 'pinchos') {
-    g.add(box(0.9, 0.06, 0.9, m(0x2a2d33, { metal: 0.4 }), 0, 0.03, 0));
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 3; j++) {
-        const s = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.36, 5), m(PALETTE.metal, { metal: 0.7, rough: 0.35 }));
-        s.position.set(-0.28 + i * 0.28, 0.22, -0.28 + j * 0.28);
-        s.castShadow = true;
-        g.add(s);
+  const bo = (name:string, fn:Parameters<typeof batch>[1], glow=false) => batch(name,fn,materialOverride,glow);
+  const wood=0xb38251, dark=0x423e37, iron=0x929fa6, straw=0xceae72;
+  if (kind==='barricada') {
+    // Solo la parte clavada se inclina con el daño; los sacos permanecen asentados.
+    g.add(bo('tablones-y-estacas',s=>{
+      for(const x of [-.35,0,.35]) {
+        s.beam(wood,[x,.14,-.06],[x+.035,.87,.08],.071,.048,5);
+        s.beam(straw,[x+.035,.87,.08],[x+.05,1.04,.11],.049,0,5);
       }
-  } else if (kind === 'torreta') {
-    // Torreta automática: trípode, caja de munición y cabeza giratoria con doble cañón.
-    g.add(box(0.8, 0.12, 0.8, m(0x2a2d33, { metal: 0.4 }), 0, 0.06, 0));
-    const post = cyl(0.1, 0.14, 0.55, m(0x4a5160, { metal: 0.5 }), 6);
-    post.position.y = 0.4;
-    g.add(post);
-    g.add(box(0.26, 0.2, 0.3, m(0x56603a), -0.24, 0.22, 0.22));
-    const head = new THREE.Group();
-    head.name = 'cabeza';
-    head.position.y = 0.75;
-    head.add(box(0.42, 0.26, 0.36, m(0x5b6577, { metal: 0.5, rough: 0.5 }), 0, 0, 0));
-    head.add(box(0.3, 0.05, 0.38, m(PALETTE.peligro), -0.02, 0.15, 0));
-    for (const z of [-0.07, 0.07]) {
-      const barrel = cyl(0.035, 0.035, 0.5, m(0x22252b, { metal: 0.7 }), 6);
-      barrel.rotation.z = Math.PI / 2;
-      barrel.position.set(0.42, 0.02, z);
-      head.add(barrel);
-    }
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), m(PALETTE.senal, { emissive: PALETTE.senal }));
-    eye.position.set(0.21, 0.07, 0.12);
-    head.add(eye);
-    g.add(head);
+      s.beam(dark,[-.47,.36,.15],[.47,.72,-.10],.09,.075,4);
+      s.beam(wood,[-.46,.78,-.13],[.45,.39,.19],.08,.075,4);
+      s.box(PALETTE.peligro,[0,.82,.055],[.87,.09,.11],[0,.14,-.045]);
+      for(const x of [-.27,.05,.35]) s.box(dark,[x,.865,.055],[.1,.015,.12],[0,.3,-.045]);
+    }),bo('sacos-de-apoyo',s=>{
+      for(let j=0;j<2;j++) for(let i=0;i<(j?2:3);i++)
+        s.oval(j?0xa38d69:0x897957,[(i-(j?.5:1))*.31,.11+j*.15,0],[.40,.23,.55],[0,(i%2-.5)*.23,0]);
+    }));
+  } else if (kind==='pinchos') {
+    g.add(bo('rastrillo-de-pinchos',s=>{
+      for(const z of [-.27,.27]) s.box(dark,[0,.066,z],[.9,.13,.115]);
+      for(const x of [-.32,0,.32]) {
+        s.box(iron,[x,.12,0],[.095,.055,.82]);
+        for(const z of [-.29,0,.29]) {
+          const side=z<0?-1:1;
+          s.beam(0xb9cbd1,[x,.12,z],[x+.06,.43+(z===0?.12:0),z+side*.075],.094,0,5);
+        }
+      }
+      for(const x of [-.39,.39]) s.box(0xd98945,[x,.14,0],[.06,.04,.57]);
+    }));
+  } else if (kind==='torreta') {
+    g.add(bo('tripode-giratorio',s=>{
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI*2/3, x=.39*Math.cos(a), z=.39*Math.sin(a);
+        s.beam(0x899aa1,[x,.075,z],[0,.51,0],.065,.047);
+        s.oval(dark,[x,.055,z],[.16,.11,.18]);
+      }
+      s.cylinder(0x617381,[0,.46,0],.14,.11,.39);
+      s.box(0x86724f,[-.18,.24,.14],[.24,.22,.21],[0,.25,0]);
+    }));
+    const head=new THREE.Group(); head.name='cabeza'; head.position.y=.73;
+    head.add(bo('carcasa-direccional',s=>{
+      s.oval(0x76848d,[0,0,0],[.57,.32,.44]);
+      s.box(PALETTE.peligro,[-.08,.145,0],[.17,.025,.27]);
+      for(const z of [-.095,.095]) s.beam(0x46525b,[.15,.02,z],[.51,.02,z],.05,.047,8);
+      s.oval(PALETTE.senal,[.19,.095,.13],[.13,.09,.10]);
+    }));g.add(head);
   } else {
-    // Ralentizador: placa con bobinas que zumban en azul.
-    g.add(box(0.92, 0.05, 0.92, m(0x1f2838), 0, 0.025, 0));
-    for (let i = 0; i < 2; i++) {
-      const t = new THREE.Mesh(new THREE.TorusGeometry(0.18 + i * 0.16, 0.025, 4, 16), m(PALETTE.lento, { emissive: PALETTE.lento }));
-      t.rotation.x = -Math.PI / 2;
-      t.position.y = 0.07;
-      g.add(t);
-    }
-    const core = cyl(0.07, 0.09, 0.14, m(0xcfd8e6, { metal: 0.6 }), 6);
-    core.position.y = 0.1;
-    g.add(core);
+    g.add(bo('base-de-induccion',s=>{
+      s.cylinder(0x394252,[0,.048,0],.38,.42,.09,8);
+      for(const a of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+        const x=.38*Math.cos(a),z=.38*Math.sin(a);
+        s.box(iron,[x,.085,z],[.16,.13,.16],[0,a,0]);
+      }
+      s.cylinder(iron,[0,.145,0],.075,.12,.19,7);
+    }),bo('anillos-de-induccion',s=>{
+      for(const r of [.17,.305])s.ring(0x69acff,[0,.13,0],r,.03);
+    },true));
   }
   return g;
 }
 
 // ---------- Estación de radio ----------
 export function makeRadio() {
-  const g = new THREE.Group();
-  const caseta = box(1.8, 1.1, 1.8, mat(0x4b5566), 0, 0.55, 0);
-  const roof = box(2.0, 0.12, 2.0, mat(0x2b313b), 0, 1.16, 0);
-  const door = box(0.05, 0.7, 0.5, mat(0x1a1e25), 0.91, 0.35, 0.2);
-  const panel = box(0.05, 0.3, 0.6, mat(PALETTE.senal, { emissive: PALETTE.senal }), 0.91, 0.75, -0.45);
-  g.add(caseta, roof, door, panel);
-  // Torre de celosía.
-  const tower = new THREE.Group();
-  const leg = mat(0xb8c0cc, { metal: 0.6, rough: 0.4 });
-  const H = 4.2;
-  for (const [x, z] of [
-    [-0.25, -0.25],
-    [0.25, -0.25],
-    [-0.25, 0.25],
-    [0.25, 0.25],
-  ]) {
-    const l = cyl(0.03, 0.04, H, leg, 4);
-    l.position.set(x * 0.6, H / 2, z * 0.6);
-    l.rotation.set(z * 0.08, 0, -x * 0.08);
-    tower.add(l);
-  }
-  for (let i = 1; i < 6; i++) {
-    const r = box(0.42 - i * 0.04, 0.03, 0.42 - i * 0.04, leg, 0, i * 0.7, 0);
-    r.castShadow = false;
-    tower.add(r);
-  }
-  const dish = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.18, 10, 1, true), mat(0xdfe5ec, { metal: 0.3 }));
-  dish.position.set(0.25, 2.6, 0);
-  dish.rotation.z = Math.PI / 2;
-  tower.add(dish);
-  tower.position.set(-0.45, 1.2, -0.45);
-  g.add(tower);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
-  beacon.position.set(-0.45, 1.2 + H + 0.08, -0.45);
-  g.add(beacon);
-  return { group: g, beacon, panel };
+  const g=new THREE.Group(), steel=0xabb9c2, deep=0x45535d, copper=0xd59d65;
+  g.add(batch('consola-y-caseta',s=>{
+    s.box(0x617080,[0,.55,0],[1.75,1.1,1.64]);
+    s.box(0x424e5b,[0,1.15,0],[1.92,.1,1.85]);
+    s.box(0x202c34,[.882,.39,.23],[.035,.74,.43]);
+    // Ventilación en cubierta y consola inclinada, orientada al patio.
+    s.cylinder(steel,[.42,1.25,-.4],.26,.27,.12,10);
+    for(const z of [-.56,-.48,-.4,-.32,-.24]) s.box(deep,[.42,1.318,z],[.285,.022,.035]);
+    s.box(deep,[.23,1.29,.48],[.83,.17,.48],[-.18,0,0]);
+    s.box(0x33474a,[.10,1.4,.46],[.40,.03,.22],[-.18,0,0]);
+    for(let i=0;i<3;i++) s.cylinder(i===0?copper:steel,[.40+i*.065,1.42,.51],.026,.026,.057);
+    // Bajante y caja lateral: volumen distinto también desde primera persona.
+    s.beam(copper,[-.78,.17,.84],[-.78,1.12,.84],.035);
+    s.box(0x5d706f,[-.52,.62,.86],[.43,.44,.10]);
+  }),batch('mastil-y-tirantes',s=>{
+    const feet:[number,number][]=[[-.67,-.59],[-.13,-.54],[-.43,-.1]];
+    const upper:[number,number][]=[[-.46,-.44],[-.34,-.43],[-.40,-.31]];
+    for(let i=0;i<3;i++){
+      const [x,z]=feet[i], [u,v]=upper[i], j=(i+1)%3;
+      s.beam(steel,[x,1.19,z],[u,4.35,v],.052,.032);
+      for(let lv=0;lv<3;lv++){
+        const t=lv/3, e=(lv+1)/3;
+        const [nx,nz]=feet[j], [nu,nv]=upper[j];
+        s.beam(deep,[x+(u-x)*t,1.20+t*3.13,z+(v-z)*t],[nx+(nu-nx)*e,1.20+e*3.13,nz+(nv-nz)*e],.021);
+      }
+    }
+    for(const [x,z] of [[.78,.74],[-.83,.73],[.78,-.74]]) {
+      s.cylinder(copper,[x,1.24,z],.07,.10,.10);
+      s.beam(0xb0a197,[x,1.28,z],[-.40,3.55,-.39],.022,.018,5);
+    }
+    s.beam(steel,[-.4,4.28,-.38],[-.4,5.22,-.38],.051,.023);
+    // Rastrillo apuntando en diagonal: forma de flecha legible en la cubierta.
+    s.beam(copper,[-.78,4.53,-.70],[.07,4.68,.04],.046);
+    for(const [x,y,z,l] of [[-.67,4.55,-.60,.31],[-.46,4.60,-.42,.23],[-.23,4.64,-.22,.16]])
+      s.beam(steel,[x-l,y,z+l],[x+l,y,z-l],.036);
+  }));
+  const panel=batch('pantallas-de-emision',s=>{
+    s.box(0x81edcf,[.89,.79,-.41],[.045,.24,.38]);
+    s.box(PALETTE.senal,[.1,1.423,.465],[.29,.023,.14],[-.18,0,0]);
+  },undefined,true);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0xff3030}));
+  beacon.position.set(-.4,5.28,-.38);
+  g.add(panel,beacon);
+  return {group:g,beacon,panel};
 }
 
 // ---------- Armas (apuntan hacia -Z, como la cámara) ----------
