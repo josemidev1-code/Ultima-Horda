@@ -1,5 +1,10 @@
-// Teclado y ratón. Solo recoge intenciones; main.ts decide qué hacer con ellas.
+import { DeviceSurface } from './controls/deviceSurface';
+// Todos los dispositivos producen intenciones; sólo main.ts las convierte en PlayerInput/Command.
 export class Input {
+  private devices: DeviceSurface;
+  private analog={x:0,y:0};
+  private deviceClicked=false;
+  private deviceHeld=false;
   keys = new Set<string>();
   mouseNdc = { x: 0, y: 0 };
   mouseDown = false;
@@ -22,7 +27,7 @@ export class Input {
   }
   /** Se puede mirar con el ratón (capturado o, si no se puede capturar, libre). */
   get looking() {
-    return this.locked || this.lockFailed;
+    return this.devices.alternative || this.locked || this.lockFailed;
   }
   lock() {
     if (this.locked || this.lockFailed) return;
@@ -42,8 +47,10 @@ export class Input {
 
   constructor(target: HTMLElement) {
     this.target = target;
+    this.devices = new DeviceSurface(target);
     document.addEventListener('pointerlockerror', () => (this.lockFailed = true));
     window.addEventListener('mousemove', (e) => {
+      if (this.devices.primaryTouch) return;
       if (!this.locked) {
         // Modo sin captura: girar según cuánto se mueve el ratón.
         if (this.lockFailed) {
@@ -85,6 +92,7 @@ export class Input {
       this.mouseNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
     });
     target.addEventListener('mousedown', (e) => {
+      this.devices.onMouse();
       if (e.button === 0) {
         this.primaryPress++;
         this.mouseDown = true;
@@ -97,6 +105,19 @@ export class Input {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  get useClick() { return this.devices.alternative ? this.deviceClicked : this.clicked; }
+  get useHeld() { return this.devices.alternative ? this.deviceHeld || this.deviceClicked : this.mouseDown; }
+  get virtualAim() { return this.devices.alternative; }
+  setPlaying(active:boolean) { this.devices.setActive(active); }
+  sampleDevices(dt:number, fps:boolean, sensitivity:number) {
+    const d=this.devices.sample(dt,fps,this.mouseNdc,sensitivity);
+    this.analog=d.move; this.deviceClicked=d.click; this.deviceHeld=d.held;
+    if(d.click) this.primaryPress++;
+    this.look.dx+=d.dx; this.look.dy+=d.dy;
+    this.wheel+=d.wheel;
+    for(const k of d.keys) this.pressed.push(k);
+  }
+
   move() {
     let x = 0;
     let y = 0;
@@ -104,7 +125,9 @@ export class Input {
     if (this.keys.has('d') || this.keys.has('arrowright')) x += 1;
     if (this.keys.has('w') || this.keys.has('arrowup')) y -= 1;
     if (this.keys.has('s') || this.keys.has('arrowdown')) y += 1;
-    return { x, y };
+    x+=this.analog.x; y+=this.analog.y;
+    const scale=Math.max(1,Math.hypot(x,y));
+    return { x:x/scale, y:y/scale };
   }
 
   endFrame() {

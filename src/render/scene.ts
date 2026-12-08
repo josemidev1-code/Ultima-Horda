@@ -58,7 +58,7 @@ export class Renderer {
   // Primera persona
   viewMode: 'fps' | 'top' = 'top';
   localId: string | null = null;
-  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0 };
+  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0, fov: 72 };
   private viewmodel = new THREE.Group();
   private viewWeapon: WeaponKind | null = null;
   private feel = new FirstPersonFeel();
@@ -260,8 +260,8 @@ export class Renderer {
   }
 
   /** Vista en primera persona desde los ojos del jugador local. */
-  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean, reducedMotion = this.systemMotion.matches) {
-    Object.assign(this.fp, { x, z, yaw, pitch, moving, reducedMotion });
+  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean, reducedMotion = this.systemMotion.matches, fov = 72) {
+    Object.assign(this.fp, { x, z, yaw, pitch, moving, reducedMotion, fov });
   }
 
   private setFov(value: number) {
@@ -277,7 +277,7 @@ export class Renderer {
       fog.near = fogBase;
       fog.far = fogBase + 32;
       const pose = this.feel.pose;
-      this.setFov(pose.fov);
+      this.setFov(this.fp.fov + (pose.fov - 72));
       const eye = pose.eyeY;
       this.camera.position.set(this.fp.x, eye, this.fp.z);
       const cp = Math.cos(this.fp.pitch);
@@ -641,7 +641,8 @@ export class Renderer {
         if (ev.target === 'barricada') this.burst(ev.x, 0.6, ev.y, PALETTE.madera, 4, 0.4);
         else {
           this.burst(ev.x, 0.8, ev.y, 0xff5050, 4, 0.4);
-          this.shake = Math.min(1, this.shake + 0.25);
+          // La señal golpeada llega del anfitrión, no de la intención de ataque.
+          if (!this.fp.reducedMotion) this.shake = Math.max(this.shake, 0.32);
         }
       } else if (ev.t === 'roto') {
         const x = ev.cell % this.map.w;

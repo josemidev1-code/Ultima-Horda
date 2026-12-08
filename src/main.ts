@@ -301,6 +301,9 @@ function frame(now: number) {
         selected = null;
       } else selected = k as PieceKind;
     };
+    const preferences = readPreferences();
+    input.setPlaying(!ended);
+    input.sampleDevices(dt,view==='fps',preferences.sensitivity);
     for (const k of input.pressed) {
       const n = Number(k);
       const oi = OFFER_KEYS.indexOf(k);
@@ -319,9 +322,8 @@ function frame(now: number) {
 
     const fps = view === 'fps';
     // En primera persona el primer clic solo captura el ratón.
-    const { capture, clicked, held } = primary.read(fps, input.looking, input.primaryPress, input.clicked, input.mouseDown);
+    const { capture, clicked, held } = primary.read(fps, input.looking, input.primaryPress, input.useClick, input.useHeld);
     if (capture && !ended) input.lock();
-    const preferences = readPreferences();
     if (fps) {
       const sensitivity = SENS * preferences.sensitivity;
       yaw += input.look.dx * sensitivity;
@@ -329,11 +331,12 @@ function frame(now: number) {
     }
 
     const mv = input.move();
-    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion);
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion, preferences.fov);
     renderer.prepareView(view);
     // Dónde apunta el jugador: en primera persona, el centro de la pantalla.
     const pick = fps ? renderer.pick(0, 0) : renderer.pick(input.mouseNdc.x, input.mouseNdc.y);
-    const tipAt = fps ? { x: window.innerWidth / 2, y: window.innerHeight / 2 } : mouseScreen;
+    const tipAt = fps ? { x: window.innerWidth / 2, y: window.innerHeight / 2 } : input.virtualAim
+      ? { x:(input.mouseNdc.x+1)*window.innerWidth/2, y:(1-input.mouseNdc.y)*window.innerHeight/2 } : mouseScreen;
 
     let shoot = false;
     if (selected && !ended) {
@@ -386,7 +389,7 @@ function frame(now: number) {
       yaw = aim; // al volver a primera persona, miras hacia donde apuntabas
     }
     const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon });
-    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion);
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion, preferences.fov);
 
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
@@ -437,6 +440,7 @@ function frame(now: number) {
     hud.net(session.status());
     hud.view(fps, input.looking, !endShown);
   } else {
+    input.setPlaying(false);
     renderer.viewMode = 'top';
     renderer.sync({ ...idleState }, dt, 1);
     hud.view(false, false, false);
