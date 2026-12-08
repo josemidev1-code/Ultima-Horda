@@ -13,3 +13,16 @@ CHROME_BIN=/ruta/a/chromium CHECK_F3=1 node scripts/auditar-render.mjs
 El comando abre Vite únicamente en loopback y una pestaña con perfil temporal, sin Supabase. Se pueden usar una URL Vite local existente como argumento, `CAPTURE_DIR` para conservar imágenes y `SOFTWARE_WEBGL=1` **solo en una nube de pruebas aislada** para usar SwiftShader sin sandbox del navegador. La auditoría sale con código distinto de cero cuando se supera cualquiera de los dos límites, aparece un error de consola/WebGL o falla la prueba opcional del panel.
 
 Carga determinista: cuatro mapas, dos operadores, 32 zombis (ocho de cada tipo; ocho heridos y cinco ralentizados), 16 defensas de cuatro tipos en celdas construibles y rutas visibles. La cámara FPS mira el tablero desde el oeste; la táctica muestra el conjunto. Los modelos y el recorrido de render son los del juego. `renderer.info` no mide latencia de GPU: el FPS observado en SwiftShader no representa un portátil con aceleración física.
+
+## Resultado medido: carga R6 con los actores esqueléticos R14
+
+Chromium headless, SwiftShader WebGL, ventana 1280 × 800, DPR 1, con sombras. Se comprobó que los 34 actores tenían cargado su GLB antes de medir. En la variante de ráfaga se añadió una explosión y ocho disparos con impacto (cuatro de jugador y cuatro de torreta). Dos perspectivas × dos variantes × cuatro mapas = **16 capturas medidas**, ninguna con error WebGL o de consola. No se ocultó la ruta ni se desactivaron sombras para la auditoría.
+
+| Mapa | Máx. llamadas (4 casos) | Máx. triángulos (4 casos) |
+| --- | ---: | ---: |
+| Patio de la emisora | 147 | 256.948 |
+| Gasolinera | 151 | 256.572 |
+| Muelle helado | 154 | 257.488 |
+| Hospital San Telmo | 150 | 260.776 |
+
+La carga indicada queda por debajo de ambos límites. Los contadores pueden variar ligeramente por la onda de la radio y el instante de captura; no se trata de un tope sobre cualquier número de enemigos, defensas o efectos. Para reproducir la medición completa, añadir `REQUIRE_GLBS=1 CHECK_BURST=1 CHECK_F3=1` al comando anterior. Se comprueba también que F3 abre y cierra el panel con eventos de teclado reales. Las ocho capturas estables del punto de partida (sin estas optimizaciones ni los actores R14) llegaban a **573 llamadas**; no se atribuye toda la rebaja al instanciado de defensas.
