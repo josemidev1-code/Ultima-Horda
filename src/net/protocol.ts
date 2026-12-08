@@ -27,6 +27,7 @@ export interface MsgHello {
   from: string;
 }
 export interface MsgWelcome {
+  lobby?: boolean;
   to: string;
   slot: number;
   /** Mapa y nivel que ha elegido el anfitrión. */
@@ -50,7 +51,11 @@ export interface MsgCmdResult {
   ok: boolean;
   reason?: BuildBlock;
 }
+export interface MsgLobbyReady { from: string; ready: boolean }
+
 export interface MsgSnap {
+  /** Presente solo antes de que el anfitrión arranque la partida. */
+  lobby?: number[];
   /** Crece durante toda la sesión, incluso al reiniciar una partida. */
   seq?: number;
   s: PackedState;

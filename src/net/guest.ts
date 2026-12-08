@@ -13,6 +13,7 @@ export type JoinError = 'llena' | 'no-encontrada';
 export class GuestSession implements Session {
   game = new Game();
   private welcomed = false;
+  private lobbyReady: number[] | null = null;
   readonly mySlot = 1;
   readonly smooth = 1; // las poses remotas ya están interpoladas entre dos fotos
   private readonly poses = new SnapshotBuffer();
@@ -41,6 +42,7 @@ export class GuestSession implements Session {
         this.lastSeq = m.seq;
       }
       this.lastSnap = this.clock;
+      this.lobbyReady = Array.isArray(m.lobby) ? m.lobby.filter(slot => slot === 0 || slot === 1) : null;
       const next = unpackState(m.s);
       // Reconciliar la posición predicha con la del anfitrión.
       const srv = next.players.find((p) => p.id === this.myId);
@@ -73,6 +75,7 @@ export class GuestSession implements Session {
         clearInterval(timer);
         if (m.mapa) g.game = new Game(buildConfig(m.mapa, m.nivel ?? 2));
         g.game.state.players = [];
+        g.lobbyReady = m.lobby ? [] : null;
         g.welcomed = true;
         g.lastSnap = g.clock;
         resolve();
@@ -100,6 +103,14 @@ export class GuestSession implements Session {
       throw e;
     });
     return g;
+  }
+
+  get lobby() {
+    return this.lobbyReady ? { room: this.room, ready: this.lobbyReady } : null;
+  }
+
+  setLobbyReady(ready: boolean) {
+    if (this.lobbyReady) this.transport.send('lobby-ready', { from:this.myId, ready });
   }
 
   private loseHost() {

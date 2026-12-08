@@ -14,6 +14,8 @@ export interface Session {
   readonly smooth: number;
   /** Solo para dibujar: jamás usar como fuente de reglas, HUD u órdenes. */
   visualState?(): GameState;
+  readonly lobby?: { room: string; ready: readonly number[] } | null;
+  setLobbyReady?(ready: boolean): void;
   tick(dt: number, input: PlayerInput): GameEvent[];
   send(cmd: Command): void;
   /** Mensaje de estado de red para la interfaz (null en local). */

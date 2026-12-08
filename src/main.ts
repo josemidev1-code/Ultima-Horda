@@ -100,6 +100,7 @@ function currentConfig(): GameConfig {
 
 function showMenu(message = '') {
   paused = false;
+  waitingLobby = false;
   input.unlock();
   if (!progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
   setMenuBackground();
@@ -175,7 +176,7 @@ function showMenu(message = '') {
       msg.textContent = `No se pudo crear la sala: ${(e as Error).message}`;
       return;
     }
-    const host = new HostSession(t, room, newPeerId(), currentConfig());
+    const host = new HostSession(t, room, newPeerId(), currentConfig(), { lobby:true });
     host.onPeerChange = (c) => hud.toast(c ? 'Tu compañero se ha unido' : 'Tu compañero se ha ido');
     start(host);
   });
@@ -207,7 +208,7 @@ function showMenu(message = '') {
 
 hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
-let paused=false;
+let paused=false, waitingLobby=false;
 const neutralInput = () => ({ mx:0,my:0,aim:yaw,shoot:false,weapon });
 
 function leaveToMenu() {
@@ -223,7 +224,7 @@ function resume() {
 }
 
 function togglePause() {
-  if (!session || endShown) return;
+  if (!session || endShown || session.lobby) return;
   if (paused) {
     resume();
   } else {
@@ -236,7 +237,7 @@ function togglePause() {
 hud.onPause=togglePause;
 
 function toggleView() {
-  if (!session || endShown || paused) return;
+  if (!session || endShown || paused || session.lobby) return;
   view = view === 'fps' ? 'top' : 'fps';
   if (view === 'top') input.unlock();
 }
@@ -246,6 +247,7 @@ function start(sess: Session) {
   session?.dispose();
   session = sess;
   paused=false;
+  waitingLobby=!!sess.lobby;
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -265,7 +267,7 @@ function start(sess: Session) {
   sess.onBuildResult = (ok, reason) => {
     if (!ok && reason) hud.toast('No se colocó: ' + reasonText(reason));
   };
-  hud.banner('PREPARAD LA DEFENSA');
+  if (!waitingLobby) hud.banner('PREPARAD LA DEFENSA');
 }
 
 function showEnd(victory: boolean) {
@@ -317,6 +319,26 @@ function frame(now: number) {
 
   if (session) {
     const activeSession=session;
+    const lobby=activeSession.lobby;
+    if (lobby) {
+      input.setPlaying(false);
+      activeSession.tick(dt,neutralInput()); // heartbeat; anfitrión no avanza la simulación
+      if (session===activeSession && activeSession.lobby) {
+        hud.showLobby({
+          room:lobby.room,map:activeSession.game.cfg.mapa.nombre,mySlot:activeSession.mySlot,
+          players:activeSession.game.state.players.map(p=>({slot:p.slot,ready:lobby.ready.includes(p.slot)})),
+        }, ready=>activeSession.setLobbyReady?.(ready), leaveToMenu);
+        renderer.prepareView('top');
+        renderer.sync(activeSession.game.state,dt,activeSession.smooth);
+      }
+      renderer.render();
+      input.endFrame();requestAnimationFrame(frame);return;
+    }
+    if (waitingLobby) {
+      waitingLobby=false;
+      hud.screen(null);
+      hud.banner('PREPARAD LA DEFENSA');
+    }
     if (input.pressed.includes('p') || (paused && input.pressed.includes('escape'))) {
       togglePause();input.endFrame(); // no propagar teclas de pausa a controles de partida
     }

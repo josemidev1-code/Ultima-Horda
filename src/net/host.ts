@@ -5,7 +5,7 @@ import { Game } from '../sim/game';
 import { CONFIG, type GameConfig } from '../config';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 import { FIXED_DT, type Session } from './session';
-import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap } from './protocol';
+import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady } from './protocol';
 import type { Transport } from './transport';
 
 export class HostSession implements Session {
@@ -24,13 +24,17 @@ export class HostSession implements Session {
   private guestInput: PlayerInput = { mx: 0, my: 0, aim: 0, shoot: false };
   private guestSeen = 0;
   private clock = 0;
+  private waiting: boolean;
+  private readySlots = new Set<number>();
 
   constructor(
     private transport: Transport,
     readonly room: string,
     readonly myId: string,
     cfg: GameConfig = CONFIG,
+    options: { lobby?: boolean } = {},
   ) {
+    this.waiting = options.lobby === true;
     this.game = new Game(cfg);
     this.game.reset();
     this.game.addPlayer(myId, 0);
@@ -44,18 +48,25 @@ export class HostSession implements Session {
       this.guestId = m.from;
       this.guestSeen = this.clock;
       this.game.addPlayer(m.from, 1);
-      transport.send('bienvenida', { to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel });
+      transport.send('bienvenida', { to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, lobby: this.waiting });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
+    });
+    transport.on('lobby-ready', (m: MsgLobbyReady) => {
+      if (!this.waiting || m.from !== this.guestId || typeof m.ready !== 'boolean') return;
+      this.guestSeen = this.clock;
+      this.changeLobby(1, m.ready);
     });
     transport.on('entrada', (m: MsgInput) => {
       if (m.from !== this.guestId) return;
       this.guestSeen = this.clock;
+      if (this.waiting) return;
       this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot, weapon: m.weapon };
     });
     transport.on('orden', (m: MsgCmd) => {
       if (m.from !== this.guestId) return;
       this.guestSeen = this.clock;
+      if (this.waiting) return;
       // El anfitrión no se fía del slot que manda el invitado.
       const cmd: Command = 'slot' in m.cmd ? ({ ...m.cmd, slot: 1 } as Command) : m.cmd;
       const r = this.applyCmd(cmd);
@@ -64,6 +75,26 @@ export class HostSession implements Session {
     transport.on('adios', (m: { from: string }) => {
       if (m.from === this.guestId) this.dropGuest();
     });
+  }
+
+  get lobby() {
+    return this.waiting ? { room: this.room, ready: [...this.readySlots] } : null;
+  }
+
+  setLobbyReady(ready: boolean) {
+    this.changeLobby(0, ready);
+  }
+
+  private changeLobby(slot: number, ready: boolean) {
+    if (!this.waiting) return;
+    if (ready) this.readySlots.add(slot);
+    else this.readySlots.delete(slot);
+    if (this.guestId && this.readySlots.has(0) && this.readySlots.has(1)) {
+      this.waiting = false;
+      this.readySlots.clear();
+      this.acc = 0;
+    }
+    this.sendSnapshot();
   }
 
   get hasGuest() {
@@ -83,12 +114,24 @@ export class HostSession implements Session {
     if (!this.guestId) return;
     this.game.removePlayer(this.guestId);
     this.guestId = null;
+    this.readySlots.delete(1);
+    this.guestInput = { mx:0,my:0,aim:0,shoot:false };
+    this.sendSnapshot();
     this.onPeerChange?.(false);
   }
 
   tick(dt: number, input: PlayerInput) {
     this.clock += dt;
     if (this.guestId && this.clock - this.guestSeen > TIMEOUT_S) this.dropGuest();
+
+    if (this.waiting) {
+      this.snapAcc += dt;
+      if (this.snapAcc >= 1 / SNAPSHOT_HZ) {
+        this.snapAcc = 0;
+        this.sendSnapshot();
+      }
+      return [];
+    }
 
     const out = this.pending;
     this.pending = [];
@@ -110,12 +153,13 @@ export class HostSession implements Session {
   }
 
   private sendSnapshot() {
-    const msg: MsgSnap = { seq: ++this.snapSeq, s: packState(this.game.state), e: this.unsent };
+    const msg: MsgSnap = { seq: ++this.snapSeq, s: packState(this.game.state), e: this.unsent, ...(this.waiting ? { lobby: [...this.readySlots] } : {}) };
     this.unsent = [];
     this.transport.send('foto', msg);
   }
 
   send(cmd: Command) {
+    if (this.waiting) return;
     const r = this.applyCmd(cmd);
     if (cmd.t === 'construir') this.onBuildResult?.(r.ok, r.reason);
   }

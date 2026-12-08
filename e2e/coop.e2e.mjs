@@ -22,7 +22,8 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
     await p.goto('/');
   }
   await host.getByRole('button',{name:'Crear sala con este mapa'}).click();
-  const room=await host.locator('#net .code').textContent();
+  const room=await host.locator('[data-room]').textContent();
+  await expect(host.locator('[data-slot="1"] [data-presence]')).toHaveText('Sin conectar');
   expect(room?.trim()).toMatch(/^[A-Z2-9]{5}$/);
   // En Chromium headless, escribir en una ventana sin foco puede no alcanzar el campo.
   // Carga el código y ejecuta el evento de input real (incluida la normalización de la app).
@@ -33,7 +34,16 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
   },room.trim());
   await expect(code).toHaveValue(room.trim());
   await guest.getByRole('button',{name:'Unirse',exact:true}).click();
-  await expect(guest.locator('#net .code')).toHaveText(room.trim(), {timeout:20_000});
+  await expect(guest.locator('[data-room]')).toHaveText(room.trim(), {timeout:20_000});
+  await expect(host.locator('[data-slot="1"] [data-presence]')).toHaveText('No listo');
+  await host.locator('#lobbyReady').click();
+  await expect(guest.locator('[data-slot="0"] [data-presence]')).toHaveText('Listo');
+  await expect(guest.locator('[data-slot="1"] [data-presence]')).toHaveText('No listo');
+  for(const p of [host,guest]) {
+    expect(await p.evaluate(()=>window.__us.session.game.state.time)).toBe(0);
+  }
+  await guest.locator('#lobbyReady').click();
+  for(const p of [host,guest]) await expect(p.locator('#lobbyReady')).toHaveCount(0);
   for(const p of [host,guest]) {
     await expect.poll(async()=> (await state(p))?.players,{timeout:18_000}).toBe(2);
     await expect(p.locator('#wing')).toBeVisible();
