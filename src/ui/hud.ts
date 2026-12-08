@@ -2,6 +2,14 @@
 import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
+import { teammateLine, equipmentLine } from './feedback';
+import { readPreferences } from './preferences';
+import { mountSettings } from './settings-panel';
+
+const setText = (node: HTMLElement, value: string) => {
+  if (node.textContent !== value) node.textContent = value;
+};
+
 export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
 /** Teclas para elegir cada carta de mejora. */
 export const OFFER_KEYS = ['8', '9', '0'];
@@ -26,6 +34,9 @@ export class Hud {
   private lastScrap = -1;
   private toastTimer = 0;
   private offerKey = '';
+  private hitTimer = 0;
+  private phaseMarkup = '';
+  private netMarkup: string | null = null;
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
 
@@ -33,21 +44,24 @@ export class Hud {
     root: HTMLElement,
     private cfg: GameConfig,
   ) {
+    document.documentElement.classList.toggle('reduce-motion', readPreferences().reducedMotion);
     root.innerHTML = `
       <div class="readout panel">
         <div class="brand"><span>ÚLTIMA SEÑAL</span><small id="freq">TX 98.6 MHz</small></div>
         <div class="row"><span class="label">Radio</span><b id="hpTxt"></b></div>
-        <div class="bar" id="hpBar"><i id="hpFill"></i></div>
+        <div class="bar" id="hpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="hpFill"></i></div>
         <div class="row"><span class="label">Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label">Oleada</span><b id="wave"></b></div>
         <div class="row"><span class="label">Abatidos</span><b id="kills"></b></div>
+        <div class="wing hidden" id="wing"><small>COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
+      <div class="field-kit panel" id="kit"><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
       <div class="phase panel" id="phase"></div>
       <div class="net panel hidden" id="net"></div>
-      <div class="toast panel hidden" id="toast"></div>
+      <div class="toast panel hidden" id="toast" role="status"></div>
       <div class="offer hidden" id="offer"></div>
       <div class="toolbar" id="toolbar"></div>
-      <div class="help panel" id="help">
+      <div class="help panel hidden" id="help">
         <h4>Controles</h4>
         <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> mirar<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
@@ -66,12 +80,13 @@ export class Hud {
         </div>
       </div>
       <div class="crosshair hidden" id="cross"><i></i><i></i><i></i><i></i></div>
+      <div id="hitmark" class="hitmark hidden" aria-hidden="true">×</div>
       <div class="lockhint panel hidden" id="lockhint">Haz clic para controlar la cámara</div>
       <div class="tip hidden" id="tip"></div>
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitName', 'kitInfo', 'wing', 'wingInfo'])
       this.el[id] = root.querySelector('#' + id)!;
     const short = (n: string) => n.replace('Trampa de ralentización', 'Ralentizador');
     this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
@@ -88,6 +103,11 @@ export class Hud {
     this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked));
   }
 
+  /** Solo se activa tras un impacto confirmado del jugador local. */
+  hit() {
+    this.hitTimer = 0.15;
+  }
+
   toggleHelp() {
     this.el.help.classList.toggle('hidden');
   }
@@ -95,6 +115,18 @@ export class Hud {
   update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number) {
     const hp = Math.max(0, s.radioHp);
     const frac = hp / s.radioMax;
+    const markerVisible = this.hitTimer > 0;
+    this.hitTimer = Math.max(0, this.hitTimer - dt);
+    this.el.hitmark.classList.toggle('hidden', !markerVisible || this.el.cross.classList.contains('hidden'));
+    const other = me && s.players.find(p => p.slot !== me.slot);
+    this.el.wing.classList.toggle('hidden', !other);
+    if (me && other) setText(this.el.wingInfo, teammateLine(me, other));
+    const usingWeapon = active in this.cfg.armas;
+    setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
+    setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
+    setText(this.el.kitInfo, equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo));
+    this.el.hpBar.setAttribute('aria-valuenow', String(Math.ceil(hp)));
+    this.el.hpBar.setAttribute('aria-valuemax', String(s.radioMax));
     this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${s.radioMax}`;
     this.el.hpFill.style.width = `${frac * 100}%`;
     this.el.hpBar.classList.toggle('low', frac < 0.35);
@@ -113,19 +145,25 @@ export class Hud {
     this.el.kills.textContent = String(s.kills);
 
     const ph = this.el.phase;
+    let phaseMarkup = '';
     if (s.phase === 'preparacion') {
       ph.className = 'phase panel';
       const n = s.players.length;
       const ready = me && s.ready.includes(me.slot);
       const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
       const next = waveTag(this.cfg, s.wave + 1);
-      ph.innerHTML = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} en camino${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} en camino${who} · ${ready ? 'esperando a tu compañero' : 'Enter si estás listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
-      ph.innerHTML = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Quedan ${left} zombis</small>`;
+      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Quedan ${left} zombis</small>`;
     } else {
       ph.className = 'phase panel hidden';
+    }
+
+    if (phaseMarkup !== this.phaseMarkup) {
+      this.phaseMarkup = phaseMarkup;
+      ph.innerHTML = phaseMarkup;
     }
 
     for (const slot of this.el.toolbar.querySelectorAll<HTMLElement>('.slot')) {
@@ -157,7 +195,7 @@ export class Hud {
             const d = this.cfg.mejoras[id];
             const lv = s.upgrades[id] ?? 0;
             const pips = d.max > 1 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
-            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><b>${d.nombre}</b><small>${d.descripcion}</small>${pips}</button>`;
+            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
           })
           .join('')}</div><div class="offer-note">Si nadie elige, se aplica la primera al empezar la oleada.</div>`;
         for (const b of o.querySelectorAll<HTMLElement>('.upg')) b.addEventListener('click', () => this.onPick?.(b.dataset.id as UpgradeId));
@@ -177,7 +215,7 @@ export class Hud {
       return;
     }
     t.className = `tip ${bad ? 'bad' : 'ok'}`;
-    t.textContent = text;
+    t.textContent = bad ? 'No disponible · ' + text : text + ' · Clic para colocar';
     t.style.left = `${screenX}px`;
     t.style.top = `${screenY}px`;
   }
@@ -197,6 +235,8 @@ export class Hud {
   }
 
   net(html: string | null) {
+    if (html === this.netMarkup) return;
+    this.netMarkup = html;
     this.el.net.classList.toggle('hidden', !html);
     if (html) this.el.net.innerHTML = html;
   }
@@ -205,7 +245,29 @@ export class Hud {
   screen(html: string | null) {
     const s = this.el.screen;
     s.classList.toggle('hidden', !html);
+    const focus = document.activeElement as HTMLElement | null;
+    const map = focus?.dataset.map, level = focus?.dataset.lvl;
+    s.parentElement?.classList.toggle('modal-open', !!html);
     s.innerHTML = html ?? '';
+    const card = s.querySelector<HTMLElement>('.card');
+    if (!card) return s;
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    const title = card.querySelector('h1');
+    if (title) { title.id = 'modal-title'; card.setAttribute('aria-labelledby', title.id); }
+    if (card.querySelector('#local')) {
+      card.classList.add('mission-menu');
+      card.querySelector('#code')?.setAttribute('aria-label', 'Código de sala de cinco caracteres');
+      card.querySelector('#msg')?.setAttribute('role', 'status');
+      for (const choice of card.querySelectorAll<HTMLButtonElement>('.mapcard, .lvl')) {
+        choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
+        if ((map && choice.dataset.map === map) || (level && choice.dataset.lvl === level)) choice.focus({ preventScroll: true });
+      }
+      mountSettings(card);
+    } else {
+      card.classList.add('mission-result');
+      card.querySelector<HTMLButtonElement>('#again')?.focus({ preventScroll: true });
+    }
     return s;
   }
 }

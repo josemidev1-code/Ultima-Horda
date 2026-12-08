@@ -681,3 +681,69 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Consola de campo: lectura breve durante el combate, sin tapar la mira. */
+#hud.modal-open > :not(.screen) { display: none !important; }
+.field-kit {
+  position: absolute; right: 14px; bottom: 88px;
+  padding: 9px 13px; max-width: 260px; border-right: 3px solid var(--signal);
+  text-align: right; line-height: 1.25;
+}
+.field-kit b, .field-kit small, .wing b, .wing small { display: block; }
+.field-kit b { margin: 3px 0; font-size: 19px; }
+.field-kit small { color: #d7e4f0; font: 12px var(--mono); }
+.field-kit .label, .wing small, .upgrade-step { font: 10px var(--mono); letter-spacing: .12em; }
+.wing { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+.wing small { color: #78ddf6; }
+.wing b { margin-top: 3px; font-size: 12px; }
+.upgrade-step { display: block; color: var(--sodium); margin-top: 8px; }
+.hitmark {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  color: #ffdd82; font: 700 29px/1 var(--mono); text-shadow: 0 1px 3px #101016;
+}
+#hud:has(.offer:not(.hidden)) .field-kit { display: none; }
+.help { bottom: 88px; max-height: 66vh; overflow: auto; }
+.screen { place-items: safe center; }
+.card { background: #101724f5; border-top: 3px solid var(--signal); }
+.mission-menu::before, .mission-result::before {
+  display: block; color: #93afc3; margin-bottom: 10px;
+  font: 10px var(--mono); letter-spacing: .16em;
+}
+.mission-menu::before { content: 'CENTRO DE TRANSMISIÓN  /  98.6 MHz'; }
+.mission-result::before { content: 'FIN DE TRANSMISIÓN'; }
+.mission-result .stats { line-height: 1.6; color: var(--text); }
+.mapcard.on, .lvl.on { background-color: #16352f; }
+.settings-panel { text-align: left; padding: 10px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.settings-panel summary { cursor: pointer; color: var(--signal); font-size: 14px; font-weight: 650; }
+.settings-panel p { margin: 8px 0 0; font-size: 12px; color: #afbed1; }
+.setting-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 12px 0; font-size: 13px; }
+.setting-row input { grid-column: 1/-1; width: 100%; margin: 0; }
+.setting-row output { font: 13px var(--mono); color: var(--signal); }
+.settings-panel input { accent-color: var(--signal); }
+.motion-option { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#hud :is(button,input,summary):focus-visible { outline: 3px solid #ffdc80; outline-offset: 3px; }
+.reduce-motion #hud *, .reduce-motion #hud *::before { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+.reduce-motion #hud .banner { animation: none !important; }
+@media (max-width: 900px) {
+  .toolbar { width: min(100% - 14px, 700px); gap: 3px; }
+  .slot { flex: 1; min-width: 0; padding: 8px 3px 4px; }
+  .slot .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .readout { width: 190px; }
+  .brand { display: block; }
+  .brand small { display: block; margin-top: 3px; }
+}
+@media (max-width: 760px) {
+  .help:not(.hidden) { display: block; left: 7px; bottom: 78px; background: #0c101cf5; }
+  .phase { top: 8px; left: auto; right: 7px; transform: none; max-width: 48vw; white-space: normal; padding: 5px 8px; }
+  .phase .big { font-size: 13px; }
+  .readout { left: 7px; top: 8px; width: min(47vw, 190px); padding: 7px; }
+  .net { top: 82px; right: 7px; max-width: 43vw; }
+  .field-kit { right: 7px; bottom: 75px; max-width: 53vw; }
+  .offer { width: calc(100% - 14px); }
+  .offer .cards { gap: 4px; }
+  .upg { min-width: 0; flex: 1; width: auto; padding: 10px 5px 5px; }
+  .upg small, .slot .cost { font-size: 10px; }
+  .mission-menu { padding: 14px; }
+  .settings-panel summary { min-height: 30px; }
+  .banner, .banner.boss, .banner.good { font-size: clamp(14px, 4vw, 30px); white-space: normal; width: 90%; text-align: center; }
+}

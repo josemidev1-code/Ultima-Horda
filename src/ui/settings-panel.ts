@@ -1,0 +1,33 @@
+import { readPreferences, updatePreferences } from './preferences';
+
+export function mountSettings(card: HTMLElement) {
+  const panel = document.createElement('details');
+  panel.className = 'settings-panel interactive';
+  panel.innerHTML = `<summary>Ajustes y controles</summary>
+    <div class="setting-row"><label for="sense">Sensibilidad del ratón</label><output for="sense"></output>
+      <input id="sense" type="range" min="0.4" max="2" step="0.1"></div>
+    <div class="setting-row"><label for="mix">Volumen de efectos</label><output for="mix"></output>
+      <input id="mix" type="range" min="0" max="1" step="0.05"></div>
+    <label class="motion-option"><input id="lessMotion" type="checkbox"> Reducir movimiento de cámara y animaciones de interfaz</label>
+    <p>WASD: moverse · Ratón: mirar · Clic: usar equipo · 1–7: equipar · H: ver controles durante la partida.</p>`;
+  card.append(panel);
+  const prefs = readPreferences();
+  const sliders = [['sense', 'sensitivity'], ['mix', 'volume']] as const;
+  for (const [id, key] of sliders) {
+    const input = panel.querySelector<HTMLInputElement>('#' + id)!;
+    const value = panel.querySelector<HTMLOutputElement>('output[for="' + id + '"]')!;
+    const show = (n: number) => {
+      const shown = key === 'volume' ? Math.round(n * 100) + ' %' : n.toFixed(1).replace('.', ',') + '×';
+      value.value = shown;
+      input.setAttribute('aria-valuetext', shown);
+    };
+    input.value = String(prefs[key]);
+    show(prefs[key]);
+    input.addEventListener('input', () => show(updatePreferences({ [key]: input.valueAsNumber })[key]));
+  }
+  const motion = panel.querySelector<HTMLInputElement>('#lessMotion')!;
+  motion.checked = prefs.reducedMotion;
+  motion.addEventListener('change', () => {
+    document.documentElement.classList.toggle('reduce-motion', updatePreferences({ reducedMotion: motion.checked }).reducedMotion);
+  });
+}
