@@ -322,6 +322,15 @@ function saveProgress(waves: number, win: boolean) {
   if (r.unlockedNext) hud.toast(`Desbloqueado: nivel ${NIVELES[cfg.nivel].nombre} en ${cfg.mapa.nombre}`);
 }
 
+function observeProgress(phase: string, wave: number) {
+  if (lastPhase === 'oleada' && phase === 'preparacion') {
+    hud.banner(`OLEADA ${wave} SUPERADA`, 'good');
+    saveProgress(wave, false);
+  }
+  if (lastPhase !== 'victoria' && phase === 'victoria') saveProgress(CONFIG.oleadas.total, true);
+  lastPhase = phase;
+}
+
 function restart() {
   if (!session) return;
   session.send({ t: 'reiniciar' });
@@ -366,7 +375,8 @@ function frame(now: number) {
         if (session===activeSession) {
           renderer.handleEvents(events);
           renderer.sync(activeSession.visualState?.() ?? activeSession.game.state,dt,activeSession.smooth);
-          const phase=activeSession.game.state.phase;
+          const {phase,wave}=activeSession.game.state;
+          observeProgress(phase,wave);
           if ((phase==='victoria' || phase==='derrota') && !endShown) {
             endShown=true;
             showEnd(phase==='victoria');
@@ -494,12 +504,7 @@ function frame(now: number) {
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
-    if (lastPhase === 'oleada' && st.phase === 'preparacion') {
-      hud.banner(`OLEADA ${st.wave} SUPERADA`, 'good');
-      saveProgress(st.wave, false);
-    }
-    if (lastPhase === 'oleada' && st.phase === 'victoria') saveProgress(CONFIG.oleadas.total, true);
-    lastPhase = st.phase;
+    observeProgress(st.phase,st.wave);
     if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
       endShown = true;
       showEnd(st.phase === 'victoria');

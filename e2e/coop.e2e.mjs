@@ -59,6 +59,14 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
     await expect(p.locator('#phase')).toContainText(`Quedan ${count} zombis`);
     expect(await p.evaluate(()=>window.__us.renderer.renderer.getContext().getError())).toBe(0);
   }
+  // La pausa de un jugador no frena a su compañero ni pierde una victoria autenticada por el anfitrión.
+  await host.locator('#pauseSwitch').click();
+  await expect(host.locator('#resume')).toBeVisible();
+  const before=await guest.evaluate(()=>window.__us.session.game.state.time);
+  await expect.poll(()=>guest.evaluate(()=>window.__us.session.game.state.time)).toBeGreaterThan(before);
+  await host.evaluate(()=>{window.__us.session.game.state.phase='victoria'});
+  await expect(host.locator('.mission-result h1')).toContainText('A SALVO');
+  await expect(host.locator('.endstars')).toHaveText('★★★');
   expect(errors).toEqual([]);
 });
 
