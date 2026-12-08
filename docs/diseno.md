@@ -1,5 +1,31 @@
 # Última Señal · Documento de diseño
 
+## FILTRO DE ALCANCE
+
+Este filtro define qué debe poder demostrar el alumno. Es una especificación de entrega, **no** una afirmación de que la versión 1.0 ya esté terminada.
+
+### Mínimo jugable
+
+- En un mapa, dos jugadores pueden entrar por código y defender juntos una radio. El anfitrión decide las reglas; el invitado envía intenciones. Sin credenciales, dos pestañas del mismo navegador permiten probar el cooperativo.
+- En primera persona se puede mover, apuntar, disparar, gastar chatarra en una defensa, iniciar una oleada y observar si la radio sobrevive. Entre oleadas se elige una mejora; el ciclo tiene victoria, derrota y reinicio.
+- Base verificable: TypeScript estricto, Vite y Three.js sin motor de juego; reglas puras en `src/sim`, separadas del dibujo, con paso fijo a 1/60 s y pruebas Vitest. Los ajustes del juego se centralizan en `src/config.ts`; los cambios de balance requieren partidas completas con el bot antes y después.
+
+### Versión 1.0
+
+- **Juego completo:** 30 oleadas, cuatro tipos de zombi, barricadas, trampas, torretas, armas y mejoras; cuatro mapas y tres niveles. Audio, impactos, ayuda con H y progreso local. Menú, vestíbulo, preparación, oleada, elección de mejora, victoria, derrota y pausa. Ajustes de sensibilidad, volumen y FOV; temblor al dañar la radio. Teclado/ratón, mando y controles táctiles expresan las mismas intenciones (R9).
+- **Cooperativo:** vestíbulo con participantes y disponibilidad, anfitrión autoritativo, interpolación temporal de compañero y zombis entre fotos, reconexión por código, relevo del anfitrión y resultados propios en Supabase con RLS y ranking visible. Incluir SQL y conservar el modo sin credenciales. Prueba Playwright con dos páginas que comprueba el estado compartido (R8, R12).
+- **Físicas y animación:** cápsula y controlador Rapier contra paredes, barricadas y decorado, cámara que no atraviesa paredes; capa física aparte de las reglas puras, autoritativa en cooperativo. Zombis y compañero visible con esqueleto, clips de andar/correr/atacar/recibir daño/morir, fundidos con AnimationMixer y clonación con SkeletonUtils; modelo libre o generado, con origen documentado (R13–R14).
+- **Verificación:** captura reproducible de Chromium sin pantalla mediante `herramientas/captura.mjs`, panel F3 de FPS, llamadas de dibujo y triángulos; techo de 200 llamadas y 300 000 triángulos. Avance por consola `window.ultimaSenal.adelantar(segundos)` que ejecuta los pasos normales para probar la partida (R5–R7).
+- **Entrega y defensa:** este filtro (R1), instrucciones en AGENTS.md que CLAUDE.md importa (R2), decisiones numeradas con alternativas y motivos (R3) y créditos/licencias verificables (R4). Publicación desde subcarpeta con base relativa (R10); commits pequeños, etiquetas de hitos y versión 1.0.0, README para jugar/probar/desplegar (R11). El PR incluye trazabilidad R1–R14, pruebas, pendientes reales y guion de defensa. GitHub Pages es opcional, no sustituye la prueba en subcarpeta.
+
+### Fuera (no se hace)
+
+- PvP, fuego amigo competitivo, clanes y salas de más de dos personas.
+- Mundo abierto, vehículos conducibles, campaña narrativa y editor público de niveles.
+- Tienda, monedas de pago y pases de temporada. Los materiales y recursos visuales o sonoros sin derechos de uso tampoco entran.
+
+Estos extras no forman parte del camino a 1.0; una mejora visual no desplaza un requisito obligatorio.
+
 ## Objetivo
 
 Dos supervivientes defienden una estación de radio en un patio abandonado. Los zombis entran por
