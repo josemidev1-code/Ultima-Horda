@@ -21,6 +21,7 @@ export class GuestSession implements Session {
   private req = 1;
   private inputAcc = 0;
   private lastSnap = 0;
+  private lastSeq = -1;
   private clock = 0;
   private pred: { x: number; y: number } | null = null;
   private lost = false;
@@ -33,6 +34,10 @@ export class GuestSession implements Session {
     this.game.state.players = [];
     transport.on('foto', (m: MsgSnap) => {
       if (!this.welcomed) return;
+      if (m.seq !== undefined) {
+        if (m.seq <= this.lastSeq) return;
+        this.lastSeq = m.seq;
+      }
       this.lastSnap = this.clock;
       const next = unpackState(m.s);
       // Reconciliar la posición predicha con la del anfitrión.

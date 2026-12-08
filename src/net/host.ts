@@ -17,6 +17,7 @@ export class HostSession implements Session {
 
   private acc = 0;
   private snapAcc = 0;
+  private snapSeq = 0;
   private pending: GameEvent[] = [];
   private unsent: GameEvent[] = [];
   private guestId: string | null = null;
@@ -109,7 +110,7 @@ export class HostSession implements Session {
   }
 
   private sendSnapshot() {
-    const msg: MsgSnap = { s: packState(this.game.state), e: this.unsent };
+    const msg: MsgSnap = { seq: ++this.snapSeq, s: packState(this.game.state), e: this.unsent };
     this.unsent = [];
     this.transport.send('foto', msg);
   }
