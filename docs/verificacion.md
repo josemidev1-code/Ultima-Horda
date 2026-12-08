@@ -11,7 +11,7 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R3 | Verificado | [Registro de decisiones](decisiones.md). Incluye física como capa separada. |
 | R4 | Verificado | CREDITOS.md, dependencias, procedencia de GLB, fuentes y sonidos. |
 | R5 | Verificado | `npm run captura` guarda la partida en `capturas/captura.png` desde Chromium/SwiftShader. |
-| R6 | Pendiente | Medir en una escena de horda y defensas con F3, llamadas ≤200 y triángulos ≤300 000, también con sombras. |
+| R6 | Verificado bajo carga de prueba | [Auditoría WebGL](auditoria-render.md): 16 perfiles en cuatro mapas, con GLB, sombras y ráfaga. Máximos: 154 llamadas y 260 776 triángulos. F3 abre y oculta los contadores. No mide 60 FPS en hardware físico. |
 | R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
 | R8 | Parcial | Vestíbulo con dos listos y fotos interpoladas de poses remotas; ranking y SQL RLS preparados. Pendientes: reconexión, relevo real aquí integrado y prueba en dos dispositivos con Supabase autorizado. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
