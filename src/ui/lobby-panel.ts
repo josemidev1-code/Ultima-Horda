@@ -34,7 +34,7 @@ export const lobbyMarkup = `<section class="card panel lobby-card">
   <ul class="lobby-roster" aria-label="Jugadores conectados y disponibilidad">
     ${[0, 1].map(slot => `<li data-slot="${slot}"><div><b data-title></b><small data-player></small></div><strong data-presence></strong></li>`).join('')}
   </ul>
-  <p class="panel-lead" data-status role="status" aria-live="polite"></p>
+  <p class="panel-lead" data-lobby-status role="status" aria-live="polite"></p>
   <button class="btn" type="button" id="lobbyReady"></button>
   <button class="btn alt" type="button" id="leaveLobby">Salir del vestíbulo</button>
 </section>`;
@@ -70,7 +70,7 @@ export class LobbyPanel {
       setText(row.querySelector('[data-player]')!, player.name);
       setText(row.querySelector('[data-presence]')!, player.presence);
     });
-    setText(this.root.querySelector('[data-status]')!, lobbyStatus(s));
+    setText(this.root.querySelector('[data-lobby-status]')!, lobbyStatus(s));
     const me = s.players.find(p => p.slot === s.mySlot);
     this.nextReady = !me?.ready;
     this.readyButton.disabled = !me;
