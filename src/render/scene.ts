@@ -1,6 +1,7 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
 import { crearAmbiente } from './ambiente';
+import { obstaculoVisual } from './obstaculos';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
 import { Cell, YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
@@ -203,8 +204,6 @@ export class Renderer {
 
     const wallMat = mat(this.cfg.mapa.tema.muro);
     const capMat = mat(this.cfg.mapa.tema.muroTapa);
-    const crate = this.cfg.mapa.tema.contenedores.map((c) => mat(c));
-    let ci = 0;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const c = this.map.cells[this.map.idx(x, y)];
@@ -219,16 +218,7 @@ export class Renderer {
         }
       }
     }
-    for (const o of this.cfg.mapa.obstaculos) {
-      // Contenedores oxidados.
-      const m = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.06, 1.3, o.alto - 0.06), crate[ci++ % crate.length]);
-      m.position.set(o.x + o.ancho / 2, 0.65, o.y + o.alto / 2);
-      m.castShadow = m.receiveShadow = true;
-      this.world.add(m);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.02, 0.1, o.alto - 0.02), mat(PALETTE.peligro));
-      band.position.set(o.x + o.ancho / 2, 1.1, o.y + o.alto / 2);
-      this.world.add(band);
-    }
+    this.cfg.mapa.obstaculos.forEach((_, i) => this.world.add(obstaculoVisual(this.cfg.mapa, i)));
     // Luces de aviso a los lados de cada puerta.
     for (const e of this.cfg.mapa.entradas) {
       for (const i of [e.desde - 1, e.hasta + 1]) {
