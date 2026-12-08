@@ -3,6 +3,7 @@ import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { Input } from './input';
 import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
+import { icon, mapIcons } from './ui/icons';
 import { Renderer } from './render/scene';
 import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
 import { LocalSession, type Session } from './net/session';
@@ -103,7 +104,7 @@ function showMenu(message = '') {
   const maps = MAPAS.map((m) => {
     const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
     return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}">
-      <img src="${minimap(m.id)}" alt="" /><b>${m.nombre}</b><small>${m.entradas.length} entradas · ${progress.starText(best)}</small></button>`;
+      <img src="${minimap(m.id)}" alt="" /><b class="glyph-label">${icon(mapIcons[m.id] ?? 'radio')} ${m.nombre}</b><small>${m.entradas.length} entradas · ${progress.starText(best)}</small></button>`;
   }).join('');
   const cur = MAPAS.find((m) => m.id === sel.mapa)!;
   const levels = NIVELES.map((l) => {
@@ -118,7 +119,7 @@ function showMenu(message = '') {
           ? `Récord: oleada ${rec.best}`
           : l.descripcion;
     return `<button class="lvl ${l.n === sel.nivel ? 'on' : ''} ${open ? '' : 'locked'}" data-lvl="${l.n}" ${open ? '' : 'disabled'}>
-      <b>${open ? '' : '🔒 '}${l.nombre}</b><span class="stars">${progress.starText(st)}</span><small>${sub}</small></button>`;
+      <b class="glyph-label">${icon(open ? 'escudo' : 'candado')} ${l.nombre}</b><span class="stars">${progress.starText(st)}</span><small>${sub}</small></button>`;
   }).join('');
   const s = hud.screen(`
     <div class="card panel wide">
@@ -132,7 +133,7 @@ function showMenu(message = '') {
       <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
       <button class="btn" id="local">Jugar en local</button>
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
-      <button class="btn alt" id="host">Crear sala con este mapa</button>
+      <button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button>
       <div class="join">
         <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
         <button class="btn alt" id="join">Unirse</button>

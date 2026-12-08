@@ -782,3 +782,58 @@ body {
   .mission-status { top: 8px; right: 7px; left: auto; transform: none; max-width: 48vw; align-items: flex-end; }
   .mission-status .phase, .mission-status .toast, .mission-status .net { max-width: 100%; white-space: normal; }
 }
+
+/* Inventario ilustrado: los nombres y los controles siguen a la vista. */
+.game-icon {
+  display: inline-block; flex: none; width: 1.15em; height: 1.15em;
+  fill: currentColor; vertical-align: -.2em; pointer-events: none;
+  --icon-cut: #131d28;
+}
+.game-icon .icon-cut { fill: var(--icon-cut); }
+.game-icon .icon-line {
+  fill: none; stroke: var(--icon-cut); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.game-icon .icon-bright { stroke: currentColor; }
+.glyph-label { display: inline-flex; gap: .4em; align-items: center; }
+.readout [data-icon=chatarra] { color: #ffce75; }
+.readout [data-icon=radio] { color: #7deedf; }
+.readout [data-icon=zombi] { color: #e8ad9d; }
+.readout [data-icon=oleada] { color: #afc7f5; }
+.wing small.glyph-label { display: inline-flex; }
+.slot { text-align: center; }
+.slot-figure {
+  display: grid; place-items: center; height: 31px; margin: -2px 0 1px;
+  color: #ffcf82;
+  background: radial-gradient(ellipse at 50% 95%, #d89c5927 0, transparent 75%);
+}
+.slot.weapon .slot-figure {
+  color: #83eaeb; background: radial-gradient(ellipse at 50% 85%, #57d9db29 0, transparent 75%);
+}
+.slot.active .slot-figure { color: #d3fff2; }
+.slot.locked .slot-figure { color: #c9cdd5; }
+.slot-figure .game-icon { width: 29px; height: 29px; filter: drop-shadow(0 2px 2px #090e16); }
+.kit-icon { float: left; margin: 3px 12px 3px 0; color: #8cf5db; }
+.kit-icon .game-icon { width: 27px; height: 27px; }
+.upgrade-figure { display: inline-block; margin-bottom: 5px; color: #ffd28b; }
+.upgrade-figure .game-icon { width: 27px; height: 27px; }
+.offer { bottom: 112px; }
+.field-kit, .help { bottom: 102px; }
+.mission-menu .mapcard b.glyph-label, .mission-menu .lvl b.glyph-label { display: flex; }
+.mission-menu .glyph-label .game-icon, .mission-menu .btn.alt .game-icon { color: #9af4dc; }
+.mission-menu .lvl.locked .game-icon { color: #bdc5cc; }
+@media (max-width:760px), (max-height:430px) {
+  .slot-figure { height: 21px; margin-top: 0; }
+  .slot-figure .game-icon { width: 20px; height: 20px; }
+  .offer { bottom: 88px; }
+  .help:not(.hidden), .field-kit { bottom: 83px; }
+  .kit-icon { display: none; }
+  .upgrade-figure .game-icon { width: 22px; height: 22px; }
+}
+.readout [data-icon=chatarra] { width: 17px; height: 17px; margin-right: 1px; }
+.slot .cost { display: flex; justify-content: center; align-items: center; gap: 3px; white-space: nowrap; }
+.slot .cost-icon .game-icon { width: 12px; height: 12px; }
+.slot .cost-unit {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.slot.locked :is(.cost-icon, .cost-unit) { display: none; }

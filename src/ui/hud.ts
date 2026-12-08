@@ -6,6 +6,7 @@ import { teammateLine, equipmentLine } from './feedback';
 import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
 import { mountSettings } from './settings-panel';
+import { icon, upgradeIcons } from './icons';
 
 const setText = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
@@ -51,15 +52,15 @@ export class Hud {
     root.innerHTML = `
       <div class="readout panel">
         <div class="brand"><span>ÚLTIMA SEÑAL</span><small id="freq">TX 98.6 MHz</small></div>
-        <div class="row"><span class="label">Radio</span><b id="hpTxt"></b></div>
+        <div class="row"><span class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
         <div class="bar" id="hpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="hpFill"></i></div>
-        <div class="row"><span class="label">Chatarra</span><b class="scrap" id="scrap"></b></div>
-        <div class="row"><span class="label">Oleada</span><b id="wave"></b></div>
-        <div class="row"><span class="label">Abatidos</span><b id="kills"></b></div>
+        <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
+        <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
+        <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
         <button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button>
-        <div class="wing hidden" id="wing"><small>COMPAÑERO</small><b id="wingInfo"></b></div>
+        <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
-      <div class="field-kit panel" id="kit"><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
+      <div class="field-kit panel" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
       <div class="mission-status">
         <div class="phase panel" id="phase"></div>
         <div class="toast panel hidden" id="toast" role="status"></div>
@@ -92,7 +93,7 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
     this.el.viewSwitch.addEventListener('click', () => {
       this.onToggleView?.();
@@ -106,8 +107,8 @@ export class Hud {
     this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
       const isW = (WEAPON_ORDER as string[]).includes(k);
       const name = isW ? cfg.armas[k as WeaponKind].nombre : short(cfg.piezas[k as PieceKind].nombre);
-      const sub = isW ? '' : `${cfg.piezas[k as PieceKind].coste} chatarra`;
-      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span><div class="name">${name}</div><div class="cost">${sub}</div></div>`;
+      const cost = isW ? '' : String(cfg.piezas[k as PieceKind].coste);
+      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span><div class="slot-figure">${icon(k)}</div><div class="name">${name}</div><div class="cost"><span class="cost-icon">${icon(isW ? 'municion' : 'chatarra')}</span><span class="cost-value">${cost}</span><span class="cost-unit">${isW ? ' de munición' : ' de chatarra'}</span></div></div>`;
     }).join('');
   }
 
@@ -149,6 +150,10 @@ export class Hud {
     this.el.wing.classList.toggle('hidden', !other);
     if (me && other) setText(this.el.wingInfo, teammateLine(me, other, viewYaw));
     const usingWeapon = active in this.cfg.armas;
+    if (this.el.kitIcon.dataset.kind !== active) {
+      this.el.kitIcon.dataset.kind = active;
+      this.el.kitIcon.innerHTML = icon(active);
+    }
     setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
     setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
     setText(this.el.kitInfo, equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo));
@@ -202,14 +207,14 @@ export class Hud {
       slot.classList.toggle('active', k === active);
       if (slot.classList.contains('weapon')) {
         const a = me?.ammo[k as WeaponKind] ?? -1;
-        slot.querySelector('.cost')!.textContent = a < 0 ? '∞' : `${a} disparos`;
+        setText(slot.querySelector('.cost-value')!, a < 0 ? '∞' : String(a));
         slot.classList.toggle('poor', a === 0);
       } else {
         const req = this.cfg.piezas[k as PieceKind].requiere;
         const locked = !!req && !(s.upgrades[req] ?? 0);
         slot.classList.toggle('locked', locked);
         slot.classList.toggle('poor', !locked && s.scrap < this.cfg.piezas[k as PieceKind].coste);
-        slot.querySelector('.cost')!.textContent = locked ? 'mejora' : `${this.cfg.piezas[k as PieceKind].coste} chatarra`;
+        setText(slot.querySelector('.cost-value')!, locked ? 'mejora' : String(this.cfg.piezas[k as PieceKind].coste));
       }
     }
 
@@ -221,12 +226,12 @@ export class Hud {
       const o = this.el.offer;
       o.classList.toggle('hidden', !offer);
       if (offer) {
-        o.innerHTML = `<div class="offer-title">Elige una mejora</div><div class="cards">${offer
+        o.innerHTML = `<div class="offer-title glyph-label">${icon('reparacion')} Elige una mejora</div><div class="cards">${offer
           .map((id, i) => {
             const d = this.cfg.mejoras[id];
             const lv = s.upgrades[id] ?? 0;
             const pips = d.max > 1 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
-            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
+            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><span class="upgrade-figure">${icon(upgradeIcons[id])}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
           })
           .join('')}</div><div class="offer-note">Si nadie elige, se aplica la primera al empezar la oleada.</div>`;
         for (const b of o.querySelectorAll<HTMLElement>('.upg')) b.addEventListener('click', () => this.onPick?.(b.dataset.id as UpgradeId));
