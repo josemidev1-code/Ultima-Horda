@@ -7,7 +7,14 @@ const state = page => page.evaluate(() => {
 
 test('dos páginas comparten estado al entrar por código y comenzar la oleada',async ({page:host,context})=>{
   // Mismo perfil: BroadcastChannel no cruza perfiles ni requiere servicio externo.
-  const guest=await context.newPage();
+  // Ventanas distintas para no suspender el bucle del anfitrión al introducir el código.
+  const cdp=await context.newCDPSession(host);
+  const {targetInfo}=await cdp.send('Target.getTargetInfo');
+  const [guest]=await Promise.all([
+    context.waitForEvent('page'),
+    cdp.send('Target.createTarget',{url:'about:blank',newWindow:true,browserContextId:targetInfo.browserContextId}),
+  ]);
+  await cdp.detach();
   const errors=[];
   for(const p of [host,guest]) {
     p.on('pageerror',e=>errors.push(e.message));
@@ -17,8 +24,16 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
   await host.getByRole('button',{name:'Crear sala con este mapa'}).click();
   const room=await host.locator('#net .code').textContent();
   expect(room?.trim()).toMatch(/^[A-Z2-9]{5}$/);
-  await guest.locator('#code').fill(room.trim());
+  // En Chromium headless, escribir en una ventana sin foco puede no alcanzar el campo.
+  // Carga el código y ejecuta el evento de input real (incluida la normalización de la app).
+  const code=guest.locator('#code');
+  await code.evaluate((input, value) => {
+    input.value=value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  },room.trim());
+  await expect(code).toHaveValue(room.trim());
   await guest.getByRole('button',{name:'Unirse',exact:true}).click();
+  await expect(guest.locator('#net .code')).toHaveText(room.trim(), {timeout:20_000});
   for(const p of [host,guest]) {
     await expect.poll(async()=> (await state(p))?.players,{timeout:18_000}).toBe(2);
     await expect(p.locator('#wing')).toBeVisible();

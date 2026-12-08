@@ -9,11 +9,11 @@ export default defineConfig({
   use:{
     baseURL:url,
     browserName:'chromium',
-    viewport:{width:960,height:720},
+    viewport:{width:760,height:570},
     launchOptions:{
       executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
       args:['--use-angle=swiftshader','--enable-unsafe-swiftshader',
-        '--disable-background-timer-throttling','--disable-renderer-backgrounding'],
+        '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'],
     },
   },
   webServer:{
