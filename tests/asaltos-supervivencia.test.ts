@@ -13,6 +13,21 @@ describe('previsión de asaltos', () => {
     expect(waveBrief(CONFIG, 5, 1).tip).toContain('distancia');
     expect(waveBrief(CONFIG, 6, 1).tip).toContain('pinchos');
   });
+  it('cada perfil cambia enemigos de rol sin sumar cuerpos ni duplicar el refuerzo del asedio', () => {
+    // Composiciones individuales de referencia: comunes, corredores, brutos, hinchados.
+    const expected = [[16,13,4,0],[16,10,8,3],[17,13,5,7],[24,12,6,4]];
+    for (const [i, counts] of expected.entries()) {
+      const brief = waveBrief(CONFIG, i + 3, 1);
+      expect((['comun','corredor','bruto','hinchado'] as const).map(
+        kind => brief.groups.find(g => g.tipo === kind)?.cantidad ?? 0,
+      )).toEqual(counts);
+    }
+    // El multijugador conserva el presupuesto previo al especializar los grupos, no redondea dos veces.
+    for (const [i, base] of [[18,11,4,0],[16,10,8,3],[20,13,5,4],[21,15,6,4]].entries()) {
+      const sum = base.reduce((s,n) => s + Math.round(n * CONFIG.economia.multiplicadorDosJugadores), 0);
+      expect(waveBrief(CONFIG,i+3,2).total).toBe(sum);
+    }
+  });
   it('el informe de preparación coincide con lo que envía el anfitrión, tanto solo como en pareja', () => {
     for(let n=0;n<30;n++) for(const players of [1,2]) {
       const host = new Game(CONFIG, 17);

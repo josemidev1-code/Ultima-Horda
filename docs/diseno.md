@@ -151,7 +151,21 @@ Desde la 4 se generan (`src/sim/waves.ts`): 28 zombis + 4,5 por oleada, +16 % de
 aparecen cada vez más seguidos y la mezcla va cargándose de corredores, brutos e hinchados.
 Cada 5 oleadas (5, 10, 15…) hay **horda**: más brutos y aviso en pantalla.
 
-Con dos jugadores salen 1,4 veces más zombis.
+En pareja se conserva el presupuesto cooperativo anterior (multiplicador 1,4 con redondeo por grupo). El índice interno de la oleada empieza en 0; el jugador ve la primera como 1.
+
+### Leer la siguiente amenaza
+
+Las oleadas 1–3 siguen siendo el tutorial. Desde la cuarta se alternan tres perfiles, y cada quinta hay un asedio que no consume el turno de la rotación:
+
+| Amenaza | Qué cambia | Qué preparar |
+| --- | --- | --- |
+| Incursión veloz | Más corredores, que buscan huecos | Cerrar atajos y ralentizar antes de los pinchos |
+| Sabotaje explosivo | Más hinchados, que revientan junto a las defensas | Conservar distancia y concentrar el fuego antes de que lleguen al muro |
+| Marea de comunes | Más comunes y menos corredores | Concentrar trampas en el embudo para dañar a varios a la vez |
+| Asedio de brutos | Conserva el refuerzo de brutos y el ritmo espaciado de las hordas originales | Una segunda línea detrás de la primera barricada |
+
+No se añaden enemigos al presupuesto ni se adelanta la aparición de un tipo. En los perfiles no especiales se reasigna aproximadamente el 6 % de los cuerpos. La previsión usa el mapa, nivel y número de jugadores **actuales**; si alguien se une o se va durante la preparación, puede cambiar. El anfitrión toma la misma previsión al iniciar la oleada y mezcla únicamente el orden. No se transmite una lista nueva ni se desvela la puerta del siguiente enemigo.
+
 
 ### Equilibrio comprobado
 
@@ -159,8 +173,8 @@ Resultados del bot en **Normal**, semillas 1, 2 y 3. La cifra es la oleada **alc
 
 | Mapa | Jugadores | Solo disparos | Embudo fijo | Embudo ampliado |
 | --- | ---: | ---: | ---: | ---: |
-| Patio | 1 | 2–3 | 11–16 | 27–28 |
-| Patio | 2 | 3–4 | 15–20 | 26–27 |
+| Patio | 1 | 2–3 | 14–16 | 28 |
+| Patio | 2 | 3–4 | 15–18 | 27–29 |
 | Gasolinera | 1 | 1 | 1 | 1 |
 | Gasolinera | 2 | 1–4 | 1–20 | 1–28 |
 | Muelle | 1 | 1–2 | 1–2 | 1–2 |
@@ -168,9 +182,9 @@ Resultados del bot en **Normal**, semillas 1, 2 y 3. La cifra es la oleada **alc
 | Hospital | 1 | 1 | 1 | 1 |
 | Hospital | 2 | 1–3 | 1–15 | 1–30 |
 
-En 72 partidas hubo una victoria: Hospital, dos jugadores, expansión, semilla 2, con 94 de vida en la radio. Las otras 71 terminaron en derrota (ningún tiempo agotado). En el Patio, construir sí marca la diferencia. En el Muelle, ni siquiera ampliar los embudos de puerta salva al bot: apunta con pistola, no planifica rutas para los jugadores y no reubica la defensa junto a la radio. Antes de reducir la dificultad para todos, conviene probar una defensa central y contrastarla con humanos en ese mapa.
+**Comparación con la versión anterior** (misma semilla, mapa, equipo y estrategia). En el Patio, la expansión llegaba a 27–28 en solitario y 26–27 en pareja; con los asaltos llega a 28 y 27–29. En el Muelle, las 18 ejecuciones repiten el mismo desenlace y oleada que antes (1–2): con este bot las diferencias a partir de la cuarta no se ponen a prueba allí. No es evidencia sobre el Muelle tardío ni sobre una estrategia humana de defensa central.
 
-**Qué cambió en las oleadas:** desde la cuarta, el reparto por restos mayores conserva exactamente el presupuesto individual previsto para esa oleada. Antes, redondear cada grupo por separado podía añadir o quitar enemigos: por ejemplo, la quinta en Tranquilo generaba 30 en lugar de 31. Los guiones iniciales, la velocidad de aparición, las armas y la red no cambian. Con el bot de expansión en el Patio, el rango anterior era 27–29 en solitario y 27 en pareja; tras corregirlo queda en 27–28 y 26–27. No se debe interpretar el resultado de tres semillas como una tasa de victoria humana.
+La pareja que ampliaba en el Hospital con semilla 2 llegó a la 30 tanto antes como después: antes ganó con 94 puntos de radio y ahora fue derrotada en la 30. En las otras 71 partidas el bot también fue derrotado; ninguna simulación agotó el tiempo. Se descartó un prototipo que reforzaba dos veces a los brutos en las oleadas de asedio. El bot emplea pistola, sigue al enemigo visible y no adapta su plan al aviso, de modo que estas tres semillas por escenario no estiman la tasa de victoria humana.
 
 **Reproducir:** `VITE_BALANCE_STUDY=1 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false`. Se imprimen mapa, semilla, número de jugadores, estrategia, oleada alcanzada, fase final y vida de la radio. El estudio largo es optativo; la prueba del presupuesto sí forma parte de `npm test`.
 

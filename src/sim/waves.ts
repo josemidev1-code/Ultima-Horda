@@ -73,7 +73,8 @@ export function waveBrief(cfg: GameConfig, waveIndex: number, players: number) {
   }));
   const total = groups.reduce((s, g) => s + g.cantidad, 0);
   const role = threat(cfg, waveIndex);
-  if (waveIndex >= cfg.oleadas.primeras.length) {
+  // El asedio ya tiene una cuota especial de brutos en baseWave; no duplicar ese aumento.
+  if (waveIndex >= cfg.oleadas.primeras.length && !isBossWave(cfg, waveIndex)) {
     // Mover cuerpos ya presupuestados, sin adelantar especies ni borrar ninguna.
     const dest = groups.find(g => g.tipo === role);
     const donor = groups.find(g => g.tipo === (role === 'comun' ? 'corredor' : 'comun'));
