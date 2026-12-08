@@ -39,6 +39,7 @@ export class Hud {
   private netMarkup: string | null = null;
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
+  onToggleView?: () => void;
 
   constructor(
     root: HTMLElement,
@@ -53,6 +54,7 @@ export class Hud {
         <div class="row"><span class="label">Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label">Oleada</span><b id="wave"></b></div>
         <div class="row"><span class="label">Abatidos</span><b id="kills"></b></div>
+        <button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button>
         <div class="wing hidden" id="wing"><small>COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
       <div class="field-kit panel" id="kit"><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
@@ -63,13 +65,13 @@ export class Hud {
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel hidden" id="help">
         <h4>Controles</h4>
-        <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> mirar<br/>
+        <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> apuntar / mirar en FPS<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
         <kbd>4</kbd>-<kbd>7</kbd> piezas · <kbd>Rueda</kbd> cambiar<br/>
         <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
         <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
-        <kbd>C</kbd> vista cenital para planear<br/>
+        <kbd>C</kbd> alternar táctica elevada / primera persona<br/>
         <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi<br/>
         <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
         <div class="legend">
@@ -86,8 +88,16 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitName', 'kitInfo', 'wing', 'wingInfo'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
+    this.el.viewSwitch.addEventListener('click', () => {
+      this.onToggleView?.();
+      this.el.viewSwitch.blur();
+    });
+    this.el.viewSwitch.addEventListener('keydown', (e) => {
+      // Activar el botón con Enter no debe marcar al jugador como listo.
+      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    });
     const short = (n: string) => n.replace('Trampa de ralentización', 'Ralentizador');
     this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
       const isW = (WEAPON_ORDER as string[]).includes(k);
@@ -99,6 +109,14 @@ export class Hud {
 
   /** Mira central y aviso para capturar el ratón (solo en primera persona). */
   view(fps: boolean, locked: boolean, inGame: boolean) {
+    const toggle = this.el.viewSwitch;
+    toggle.classList.toggle('hidden', !inGame);
+    const mode = fps ? 'fps' : 'top';
+    if (toggle.dataset.view !== mode) {
+      toggle.dataset.view = mode;
+      toggle.textContent = fps ? 'Vista FPS · C: táctica' : 'Vista táctica · C: primera persona';
+      toggle.setAttribute('aria-label', fps ? 'Cambiar a vista táctica (C)' : 'Cambiar a primera persona (C)');
+    }
     this.el.cross.classList.toggle('hidden', !(fps && inGame));
     this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked));
   }
@@ -112,7 +130,7 @@ export class Hud {
     this.el.help.classList.toggle('hidden');
   }
 
-  update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number) {
+  update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0) {
     const hp = Math.max(0, s.radioHp);
     const frac = hp / s.radioMax;
     const markerVisible = this.hitTimer > 0;
@@ -120,7 +138,7 @@ export class Hud {
     this.el.hitmark.classList.toggle('hidden', !markerVisible || this.el.cross.classList.contains('hidden'));
     const other = me && s.players.find(p => p.slot !== me.slot);
     this.el.wing.classList.toggle('hidden', !other);
-    if (me && other) setText(this.el.wingInfo, teammateLine(me, other));
+    if (me && other) setText(this.el.wingInfo, teammateLine(me, other, viewYaw));
     const usingWeapon = active in this.cfg.armas;
     setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
     setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);

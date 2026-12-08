@@ -24,9 +24,9 @@ npm test           # pruebas de las reglas (Vitest)
 
 1. `npm run dev` y abre http://localhost:5173.
 2. Elige mapa y nivel y pulsa **Jugar en local**.
-3. Haz clic en la pantalla para capturar el ratón (juego en primera persona).
-4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo y haz clic para colocarla.
-5. `C` cambia a la vista cenital para planear. `Enter` = listo para la oleada.
+3. Empiezas con una **cámara táctica elevada** que encuadra todas las entradas. Muévete con WASD respecto a la pantalla y apunta con el cursor.
+4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: señala una casilla cercana y haz clic para colocarla.
+5. `C` o el botón de vista alterna entre táctica y primera persona. En primera persona haz clic para capturar el ratón; el siguiente clic dispara. `Enter` = listo para la oleada.
 6. Al superar una oleada, `8` `9` `0` eligen una de las tres mejoras.
 
 ## Cooperativo online (salas por código)

@@ -3,6 +3,7 @@ import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { Input } from './input';
 import { Renderer } from './render/scene';
+import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
 import { LocalSession, type Session } from './net/session';
 import { HostSession } from './net/host';
 import { GuestSession } from './net/guest';
@@ -27,7 +28,7 @@ const sfx = new Sfx();
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
 let selected: PieceKind | null = null;
 let weapon: WeaponKind = 'pistola';
-let view: 'fps' | 'top' = 'fps';
+let view: 'fps' | 'top' = 'top';
 let yaw = -Math.PI / 2;
 let pitch = -0.12;
 const BUILD_REACH = 7; // casillas: hasta dónde se puede construir en primera persona
@@ -201,9 +202,18 @@ function showMenu(message = '') {
 
 hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
+function toggleView() {
+  if (!session || endShown) return;
+  view = view === 'fps' ? 'top' : 'fps';
+  if (view === 'top') input.unlock();
+}
+hud.onToggleView = toggleView;
+
 function start(sess: Session) {
   session?.dispose();
   session = sess;
+  input.unlock();
+  view = 'top';
   selected = null;
   weapon = 'pistola';
   yaw = -Math.PI / 2;
@@ -270,10 +280,8 @@ function frame(now: number) {
     const game = session.game;
     const me = game.state.players.find((p) => p.id === session!.myId);
     const ended = game.state.phase === 'victoria' || game.state.phase === 'derrota';
-    const fps = view === 'fps';
-    renderer.viewMode = view;
 
-    // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C para la vista cenital.
+    // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
     const pickSlot = (i: number) => {
       const k = SLOTS[(i + SLOTS.length) % SLOTS.length];
       if ((WEAPON_ORDER as string[]).includes(k)) {
@@ -291,14 +299,13 @@ function frame(now: number) {
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
-      else if (k === 'c') {
-        view = view === 'fps' ? 'top' : 'fps';
-        if (view === 'top') input.unlock();
-      } else if (k === 'r' && ended) restart();
+      else if (k === 'c') toggleView();
+      else if (k === 'r' && ended) restart();
     }
     if (input.wheel) pickSlot(SLOTS.indexOf(selected ?? weapon) + input.wheel);
     if (input.rightClicked) selected = null;
 
+    const fps = view === 'fps';
     // En primera persona el primer clic solo captura el ratón.
     let clicked = input.clicked;
     let held = input.mouseDown;
@@ -314,6 +321,9 @@ function frame(now: number) {
       pitch = Math.max(-1.25, Math.min(1.1, pitch - input.look.dy * sensitivity));
     }
 
+    const mv = input.move();
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion);
+    renderer.prepareView(view);
     // Dónde apunta el jugador: en primera persona, el centro de la pantalla.
     const pick = fps ? renderer.pick(0, 0) : renderer.pick(input.mouseNdc.x, input.mouseNdc.y);
     const tipAt = fps ? { x: window.innerWidth / 2, y: window.innerHeight / 2 } : mouseScreen;
@@ -341,10 +351,10 @@ function frame(now: number) {
     }
     if (!held) lastBuildCell = -1;
 
-    // Movimiento: en primera persona, relativo a hacia dónde miras.
-    const mv = input.move();
-    let mx = mv.x;
-    let my = mv.y;
+    // Las teclas conservan los ejes de pantalla en táctica y los del jugador en FPS.
+    const ground = tacticalMove(mv.x, mv.y);
+    let mx = ground.x;
+    let my = ground.y;
     let aim = me?.aim ?? 0;
     if (fps) {
       const f = { x: Math.cos(yaw), y: Math.sin(yaw) };
@@ -378,7 +388,9 @@ function frame(now: number) {
       endShown = true;
       showEnd(st.phase === 'victoria');
     } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
-      // Reinicio confirmado.
+      // Reinicio confirmado: misma perspectiva inicial que al entrar en sala.
+      view = 'top';
+      input.unlock();
       endShown = false;
       hud.screen(null);
       renderer.clearTransient();
@@ -391,9 +403,10 @@ function frame(now: number) {
 
     renderer.handleEvents(events);
     sfx.setVolume(preferences.volume);
-    sfx.handle(events, st, session.mySlot, me, dt, fps ? yaw : -Math.PI / 2);
+    const presentationYaw = fps ? yaw : TACTICAL_FORWARD;
+    sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
     renderer.sync(st, dt, session.smooth);
-    hud.update(st, selected ?? weapon, me, dt);
+    hud.update(st, selected ?? weapon, me, dt, presentationYaw);
     hud.net(session.status());
     hud.view(fps, input.looking, !endShown);
   } else {

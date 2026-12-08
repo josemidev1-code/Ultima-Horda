@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { teammateLine } from '../src/ui/feedback';
+import { spatialPan } from '../src/audio';
 import { MAPAS } from '../src/maps';
 import { frameYard, tacticalMove, TACTICAL_FOV, TACTICAL_FORWARD } from '../src/render/tacticalCamera';
 
@@ -41,6 +43,15 @@ describe('cámara táctica', () => {
         expect(hit.z).toBeCloseTo(z, 5);
       }
     }
+  });
+
+  it('HUD y audio usan la misma derecha de pantalla aunque el jugador apunte hacia otro lado', () => {
+    const me = { x: 16, y: 12, aim: Math.PI / 2 };
+    const right = tacticalMove(6, 0), up = tacticalMove(0, -6);
+    const teammate = { x: me.x + right.x, y: me.y + right.y };
+    expect(teammateLine(me, teammate, TACTICAL_FORWARD)).toBe('Derecha · 6 casillas');
+    expect(spatialPan(teammate, me, TACTICAL_FORWARD)).toBeCloseTo(0.8);
+    expect(teammateLine(me, { x: me.x + up.x, y: me.y + up.y }, TACTICAL_FORWARD)).toBe('Delante · 6 casillas');
   });
 
   it('W/S y A/D se mueven arriba/abajo e izquierda/derecha respecto a pantalla', () => {

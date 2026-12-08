@@ -6,6 +6,7 @@ import { Cell, YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
 import { FirstPersonFeel } from './firstPersonFeel';
+import { frameYard, TACTICAL_FOV } from './tacticalCamera';
 import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE, type ZombieRig } from './models';
 
 import { beginZombieFall, createZombieMotion, poseZombie, type ZombieMotion } from './zombieMotion';
@@ -47,10 +48,9 @@ export class Renderer {
   private routeKey = '';
   private ringTimer = 0;
   private shake = 0;
-  private camBase = new THREE.Vector3();
-  private lookShift = 0.8;
+  private tactical!: ReturnType<typeof frameYard>;
   // Primera persona
-  viewMode: 'fps' | 'top' = 'fps';
+  viewMode: 'fps' | 'top' = 'top';
   localId: string | null = null;
   private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0 };
   private viewmodel = new THREE.Group();
@@ -263,15 +263,17 @@ export class Renderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.tactical = frameYard(this.map.w, this.map.h, this.camera.aspect);
+    this.camera.far = this.tactical.far;
     this.camera.updateProjectionMatrix();
-    // Encuadre fijo que muestra todo el patio, más lejos en pantallas estrechas.
-    const sc = Math.max(1, this.map.w / 30, this.map.h / 22);
-    const fit = Math.max(1, 1.45 / this.camera.aspect) * sc * (sc > 1 ? 1.06 : 1);
-    const cx = this.map.w / 2;
-    const cz = this.map.h / 2;
-    this.camBase.set(cx, 25 * fit, cz + 17 * fit);
-    this.lookShift = 0.8 + (sc - 1) * 5;
+    this.prepareView(this.viewMode);
+  }
+
+  /** Actualiza orientación y matrices antes del raycast, incluso el fotograma en que cambia C. */
+  prepareView(mode: 'fps' | 'top') {
+    this.viewMode = mode;
     this.placeCamera();
+    this.camera.updateMatrixWorld();
   }
 
   /** Vista en primera persona desde los ojos del jugador local. */
@@ -286,7 +288,11 @@ export class Renderer {
   }
 
   private placeCamera() {
+    const fog = this.scene.fog as THREE.Fog;
+    const fogBase = this.cfg.mapa.tema.nieblaCerca;
     if (this.viewMode === 'fps') {
+      fog.near = fogBase;
+      fog.far = fogBase + 32;
       const pose = this.feel.pose;
       this.setFov(pose.fov);
       const eye = pose.eyeY;
@@ -298,9 +304,12 @@ export class Renderer {
         this.fp.z + Math.sin(this.fp.yaw) * cp,
       );
     } else {
-      this.setFov(40);
-      this.camera.position.copy(this.camBase);
-      this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + this.lookShift);
+      this.setFov(TACTICAL_FOV);
+      this.camera.position.copy(this.tactical.eye);
+      this.camera.lookAt(this.tactical.target);
+      // Al alejar la cámara en retrato, la niebla no puede tragarse el propio tablero.
+      fog.near = this.tactical.distance - 8 + fogBase * 0.18;
+      fog.far = fog.near + 40;
     }
     this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
   }
@@ -572,8 +581,10 @@ export class Renderer {
     this.updateFx(dt);
     this.placeCamera();
     // Se traslada la cámara, no su orientación ni el ángulo de disparo.
-    this.camera.position.x += pose.shakeX;
-    this.camera.position.y += pose.shakeY;
+    if (this.viewMode === 'fps') {
+      this.camera.position.x += pose.shakeX;
+      this.camera.position.y += pose.shakeY;
+    } // En vista táctica, el cursor y la casilla de construcción no se mueven al explotar algo.
   }
 
   private spawnSignalRing(hpFrac: number) {

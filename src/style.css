@@ -747,3 +747,11 @@ body {
   .settings-panel summary { min-height: 30px; }
   .banner, .banner.boss, .banner.good { font-size: clamp(14px, 4vw, 30px); white-space: normal; width: 90%; text-align: center; }
 }
+
+/* Selector compacto: siempre visible en partida, sin ocupar el centro del tablero. */
+.view-switch {
+  width: 100%; margin-top: 6px; padding: 4px 5px;
+  color: var(--signal); background: rgba(15,35,39,.84); border: 1px solid var(--line);
+  border-radius: 3px; cursor: pointer; font: 11px var(--mono); text-align: left;
+}
+.view-switch:hover, .view-switch:focus-visible { border-color: var(--signal); }

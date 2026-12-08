@@ -9,7 +9,7 @@ export function mountSettings(card: HTMLElement) {
     <div class="setting-row"><label for="mix">Volumen de efectos</label><output for="mix"></output>
       <input id="mix" type="range" min="0" max="1" step="0.05"></div>
     <label class="motion-option"><input id="lessMotion" type="checkbox"> Reducir movimiento de cámara y animaciones de interfaz</label>
-    <p>WASD: moverse · Ratón: mirar · Clic: usar equipo · 1–7: equipar · H: ver controles durante la partida.</p>`;
+    <p>WASD: moverse · Ratón: apuntar · C: táctica / primera persona · Clic: usar equipo · 1–7: equipar · H: ver controles durante la partida.</p>`;
   card.append(panel);
   const prefs = readPreferences();
   const sliders = [['sense', 'sensitivity'], ['mix', 'volume']] as const;
