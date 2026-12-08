@@ -1,5 +1,6 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
+import { crearAmbiente } from './ambiente';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
 import { Cell, YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
@@ -36,6 +37,7 @@ export class Renderer {
   private gridLines: THREE.LineSegments;
   /** Todo lo que depende del mapa (suelo, muros, luces, decorado). */
   private world = new THREE.Group();
+  private ambiente?: ReturnType<typeof crearAmbiente>;
   private ghost = new THREE.Group();
   private ghostKind: PieceKind | null = null;
   private ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x48ff7a, transparent: true, opacity: 0.5, depthWrite: false });
@@ -106,6 +108,7 @@ export class Renderer {
     if (cfg.mapa.id === this.cfg.mapa.id) return;
     this.cfg = cfg;
     this.map = new YardMap(cfg);
+    this.ambiente?.dispose();
     this.scene.remove(this.world);
     this.world.remove(this.radio.group);
     this.world.traverse((o) => {
@@ -131,11 +134,9 @@ export class Renderer {
     fog.color.setHex(t.niebla);
     fog.near = t.nieblaCerca;
     fog.far = t.nieblaCerca + 32;
-    this.fires = [];
-    this.ash = null;
     this.buildLights();
     this.buildYard();
-    this.buildDecor();
+    this.ambiente = crearAmbiente(this.world, this.cfg.mapa);
     const r = this.cfg.mapa.radio;
     this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
     this.world.add(this.radio.group);
@@ -144,7 +145,9 @@ export class Renderer {
   }
 
   private buildLights() {
-    this.world.add(new THREE.HemisphereLight(0x8fa6d8, 0x2a1e1a, 1.1));
+    // Relleno suave: respeta la paleta local sin teñir las señales del combate.
+    const cielo = new THREE.Color(0xcddef3).lerp(new THREE.Color(this.cfg.mapa.tema.luna), 0.32);
+    this.world.add(new THREE.HemisphereLight(cielo, this.cfg.mapa.tema.muro, 1.12));
     const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.5);
     moon.position.set(8, 22, 4);
     moon.target.position.set(this.map.w / 2, 0, this.map.h / 2);
@@ -170,7 +173,7 @@ export class Renderer {
       this.world.add(l);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), mat(0x2a2e36));
       pole.position.set(x, 1.6, z);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc27a }));
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: this.cfg.mapa.tema.farola }));
       bulb.position.set(x, 3.2, z);
       this.world.add(pole, bulb);
     }
@@ -235,122 +238,6 @@ export class Renderer {
         lamp.position.set(gx + 0.5, 1.5, gy + 0.5);
         this.world.add(lamp);
       }
-    }
-  }
-
-  /** Detalles fuera del patio: coches calcinados, bidones ardiendo, árboles secos y ceniza en el aire. */
-  private buildDecor() {
-    const W = this.map.w;
-    const H = this.map.h;
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const add = (o: THREE.Object3D) => (this.world.add(o), o);
-    const around = (min: number, max: number) => {
-      // Punto aleatorio en el anillo exterior (fuera de los muros y lejos de las puertas).
-      for (;;) {
-        const x = -max + rnd() * (W + max * 2);
-        const z = -max + rnd() * (H + max * 2);
-        const dx = Math.max(-x, 0, x - W);
-        const dz = Math.max(-z, 0, z - H);
-        const d = Math.hypot(dx, dz);
-        const nearGate = this.map.gates.some((g) => Math.hypot(g.x + 0.5 - x, g.y + 0.5 - z) < 6);
-        if (d >= min && d <= max && !nearGate) return { x, z };
-      }
-    };
-    // Coches calcinados.
-    for (let i = 0; i < 5; i++) {
-      const p = around(2.5, 9);
-      const car = new THREE.Group();
-      const body = mat([0x3a2a22, 0x2a3036, 0x4a3a2a][i % 3], { rough: 0.95 });
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 1.1), body);
-      b1.position.y = 0.45;
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.0), body);
-      b2.position.set(-0.15, 0.95, 0);
-      b1.castShadow = b2.castShadow = true;
-      car.add(b1, b2);
-      for (const [wx, wz] of [[0.7, 0.55], [-0.7, 0.55], [0.7, -0.55], [-0.7, -0.55]]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 8), mat(0x111214));
-        w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.2, wz);
-        car.add(w);
-      }
-      car.position.set(p.x, 0, p.z);
-      car.rotation.y = rnd() * Math.PI;
-      car.rotation.z = (rnd() - 0.5) * 0.12;
-      add(car);
-    }
-    // Árboles secos.
-    for (let i = 0; i < 14; i++) {
-      const p = around(4, 16);
-      const tree = new THREE.Group();
-      const bark = mat(0x2a221c);
-      const h = 2.5 + rnd() * 2.5;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, h, 5), bark);
-      trunk.position.y = h / 2;
-      tree.add(trunk);
-      for (let j = 0; j < 4; j++) {
-        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.07, 1.2 + rnd(), 4), bark);
-        br.position.y = h * (0.55 + j * 0.1);
-        br.rotation.z = (j % 2 ? 1 : -1) * (0.6 + rnd() * 0.5);
-        br.rotation.y = rnd() * Math.PI * 2;
-        br.position.x = Math.sin(br.rotation.z) * -0.4;
-        tree.add(br);
-      }
-      tree.position.set(p.x, 0, p.z);
-      tree.rotation.y = rnd() * 6;
-      add(tree);
-    }
-    // Bidones con fuego: luz cálida que parpadea.
-    for (let i = 0; i < 4; i++) {
-      const p = around(1.2, 4);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 10), mat(0x5a3a28, { metal: 0.3 }));
-      barrel.position.set(p.x, 0.4, p.z);
-      barrel.castShadow = true;
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
-      fire.position.set(p.x, 1.0, p.z);
-      const light = new THREE.PointLight(0xff7a2a, 8, 7, 1.6);
-      light.position.set(p.x, 1.4, p.z);
-      add(barrel);
-      add(fire);
-      add(light);
-      this.fires.push({ fire, light, seed: rnd() * 10 });
-    }
-    // Ceniza flotando.
-    const N = this.cfg.mapa.tema.nieve ? 900 : 260;
-    const pos = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      pos[i * 3] = -6 + rnd() * (W + 12);
-      pos[i * 3 + 1] = rnd() * 6;
-      pos[i * 3 + 2] = -6 + rnd() * (H + 12);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const snow = this.cfg.mapa.tema.nieve;
-    this.ash = new THREE.Points(geo, new THREE.PointsMaterial({ color: this.cfg.mapa.tema.particulas, size: snow ? 0.07 : 0.04, transparent: true, opacity: snow ? 0.8 : 0.4, depthWrite: false }));
-    add(this.ash);
-  }
-
-  private fires: { fire: THREE.Mesh; light: THREE.PointLight; seed: number }[] = [];
-  private ash: THREE.Points | null = null;
-
-  private updateDecor(dt: number) {
-    for (const f of this.fires) {
-      const n = Math.sin(this.time * 13 + f.seed) * 0.5 + Math.sin(this.time * 7.3 + f.seed * 2) * 0.5;
-      f.light.intensity = 7 + n * 2.5;
-      f.fire.scale.set(1 + n * 0.1, 1 + n * 0.25, 1 + n * 0.1);
-      f.fire.rotation.y += dt * 2;
-    }
-    if (this.ash) {
-      const p = this.ash.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - dt * (this.cfg.mapa.tema.nieve ? 0.9 : 0.25);
-        if (y < 0) y = 6;
-        p.setY(i, y);
-        let x = p.getX(i) + Math.sin(this.time * 0.6 + i) * dt * 0.15 + dt * 0.12;
-        if (x > this.map.w + 6) x = -6;
-        p.setX(i, x);
-      }
-      p.needsUpdate = true;
     }
   }
 
@@ -500,7 +387,7 @@ export class Renderer {
 
   sync(state: GameState, dt: number, smooth: number) {
     this.time += dt;
-    this.updateDecor(dt);
+    this.ambiente?.update(dt);
     const k = 1 - Math.pow(1 - smooth, dt * 60);
 
     // Jugadores
