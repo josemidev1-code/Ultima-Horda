@@ -1,12 +1,13 @@
 // Escultura procedural original. Un lote estático por pivote: compartir geometría
 // entre copias no comparte materiales de daño ni transformaciones de animación.
 import * as T from 'three';
+import { inkMaterial } from './cartoon';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type V = [number, number, number];
 const zero: V = [0,0,0], up = new T.Vector3(0,1,0);
 const cache = new Map<string,T.BufferGeometry>();
-const diffuse = new T.MeshStandardMaterial({vertexColors:true, roughness:.74, metalness:.1, flatShading:true});
+const diffuse = inkMaterial({vertexColors:true});
 const luminous = new T.MeshBasicMaterial({vertexColors:true});
 
 /** Unidades en coordenadas locales del pivote; todos los segmentos permanecen inertes. */

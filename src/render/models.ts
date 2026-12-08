@@ -1,6 +1,7 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
 import * as THREE from 'three';
 import { batch } from './modelBatch';
+import { inkMaterial, zombieColors } from './cartoon';
 import type { PieceKind, ZombieKind } from '../config';
 
 export const PALETTE = {
@@ -12,11 +13,8 @@ export const PALETTE = {
   sodio: 0xffa040,
   senal: 0x4ff0d0,
   peligro: 0xf2c230,
-  jugador: [0xff7a1a, 0x2ad4ff],
-  comun: 0x7d9a48,
-  corredor: 0xd9cf6a,
-  bruto: 0x8a3358,
-  hinchado: 0xb98a4e,
+  jugador: [0xff8736, 0x21c8ee],
+  ...zombieColors,
   pustula: 0xb6ff3a,
   ojos: 0xff3b2f,
   madera: 0x8a5a33,
@@ -138,7 +136,7 @@ export interface ZombieRig {
   /** Ángulo de reposo de los brazos (hacia delante o colgando). */
   armRest: number;
   /** Materiales propios de este zombi, para el destello al recibir daño. */
-  mats: THREE.MeshStandardMaterial[];
+  mats: THREE.MeshToonMaterial[];
   belly?: THREE.Object3D;
 }
 
@@ -157,17 +155,17 @@ interface Build {
 }
 
 const BUILDS: Record<ZombieKind, Build> = {
-  comun: { skin: PALETTE.comun, cloth: 0x4a4f3a, pants: 0x2f3440, leg: [0.4, 0.12], hipZ: 0.09, torso: [0.28, 0.5, 0.42], lean: 0.2, head: 0.26, arm: [0.46, 0.09], shoulderZ: 0.26, armRest: -0.25 },
-  corredor: { skin: PALETTE.corredor, cloth: 0x6a3a2a, pants: 0x3a3a2a, leg: [0.52, 0.1], hipZ: 0.08, torso: [0.2, 0.52, 0.26], lean: 0.6, head: 0.2, arm: [0.5, 0.06], shoulderZ: 0.17, armRest: -0.9 },
-  bruto: { skin: PALETTE.bruto, cloth: 0x3c1a2a, pants: 0x2a1a22, leg: [0.5, 0.3], hipZ: 0.24, torso: [0.8, 0.8, 1.0], lean: 0.25, head: 0.26, arm: [0.85, 0.3], shoulderZ: 0.64, armRest: -1.25 },
-  hinchado: { skin: PALETTE.hinchado, cloth: 0x5a4a3a, pants: 0x4a3a2a, leg: [0.38, 0.16], hipZ: 0.15, torso: [0.3, 0.42, 0.36], lean: -0.1, head: 0.22, arm: [0.32, 0.08], shoulderZ: 0.3, armRest: -0.6 },
+  comun: { skin: PALETTE.comun, cloth: 0x3e806d, pants: 0x2f3440, leg: [0.4, 0.12], hipZ: 0.09, torso: [0.28, 0.5, 0.42], lean: 0.2, head: 0.26, arm: [0.46, 0.09], shoulderZ: 0.26, armRest: -0.25 },
+  corredor: { skin: PALETTE.corredor, cloth: 0xa94435, pants: 0x3a3a2a, leg: [0.52, 0.1], hipZ: 0.08, torso: [0.2, 0.52, 0.26], lean: 0.6, head: 0.2, arm: [0.5, 0.06], shoulderZ: 0.17, armRest: -0.9 },
+  bruto: { skin: PALETTE.bruto, cloth: 0x633459, pants: 0x2a1a22, leg: [0.5, 0.3], hipZ: 0.24, torso: [0.8, 0.8, 1.0], lean: 0.25, head: 0.26, arm: [0.85, 0.3], shoulderZ: 0.64, armRest: -1.25 },
+  hinchado: { skin: PALETTE.hinchado, cloth: 0x987048, pants: 0x4a3a2a, leg: [0.38, 0.16], hipZ: 0.15, torso: [0.3, 0.42, 0.36], lean: -0.1, head: 0.22, arm: [0.32, 0.08], shoulderZ: 0.3, armRest: -0.6 },
 };
 
 /** Material propio (no compartido) con un pequeño cambio de tono para que no haya dos zombis iguales. */
 function ownMat(color: number, vary: number, opts: { emissive?: number } = {}) {
   const c = new THREE.Color(color);
   c.offsetHSL(vary * 0.03, vary * 0.08, vary * 0.05);
-  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
+  return inkMaterial({ color: c, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
 }
 
 // Volúmenes facetados reutilizados; la armadura articulada conserva el mando de la pose.
@@ -223,6 +221,8 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
   // Camisa rota: se ve la piel por un lado.
   torso.add(box(tx * 1.02, ty * 0.35, tz * 0.4, skin, 0, ty * 0.3, tz * 0.25));
   const head = new THREE.Group();
+  // Ojos y frente grandes al estilo de animación: las zonas de impacto no cambian.
+  head.scale.set(1.13, 1.18, kind === 'bruto' ? 1.24 : 1.16);
   head.position.set(tx * 0.15, ty + b.head * 0.55, 0);
   head.add(batch('rostro-' + kind, (m) => {
     const h=b.head, width=kind === 'bruto' ? 1.24 : kind === 'corredor' ? .86 : 1.04;
@@ -231,8 +231,9 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
     m.oval(cheek,[h*.20,-h*.126,0],[h*.92,h*.65,h*width*.90]);
     m.oval(0x39282a,[h*.56,-h*.232,0],[h*.17,h*.235,h*.58]);
     for (const z of [-.24,.24]) {
-      m.oval(0x533738,[h*.472,h*.112,h*z],[h*.26,h*.27,h*.29]);
-      m.oval(0xff9f58,[h*.586,h*.131,h*z],[h*.13,h*.094,h*.103]);
+      m.oval(0x362b4c,[h*.489,h*.126,h*z],[h*.254,h*.285,h*.297]);
+      m.oval(0xffefb5,[h*.603,h*.141,h*z],[h*.15,h*.174,h*.137]);
+      m.oval(0x3a2440,[h*.671,h*.124,h*(z+.028)],[h*.043,h*.083,h*.064]);
       m.beam(b.skin,[h*.37,h*.26,h*(z*.45)],[h*.43,h*.201,h*(z*1.65)],h*.071);
     }
     for (const z of [-.18,0,.18])
@@ -320,7 +321,7 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
 export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
   const g = new THREE.Group();
   const bo = (name:string, fn:Parameters<typeof batch>[1], glow=false) => batch(name,fn,materialOverride,glow);
-  const wood=0xb38251, dark=0x423e37, iron=0x929fa6, straw=0xceae72;
+  const wood=0xdd9650, dark=0x584255, iron=0xaac6de, straw=0xf5c777;
   if (kind==='barricada') {
     // Solo la parte clavada se inclina con el daño; los sacos permanecen asentados.
     g.add(bo('tablones-y-estacas',s=>{
@@ -400,12 +401,12 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
 
 // ---------- Estación de radio ----------
 export function makeRadio() {
-  const g=new THREE.Group(), steel=0xabb9c2, deep=0x45535d, copper=0xd59d65;
+  const g=new THREE.Group(), steel=0xc2d7ee, deep=0x324b72, copper=0xf5aa56;
   g.add(batch('consola-y-caseta',s=>{
     const charcoal=0x293941, ivory=0xb3b6a3, orange=0xc47837;
     s.box(charcoal,[0,.16,0],[1.83,.32,1.76]);
     for(const z of [-.66,.66]) s.beam(0x697778,[-.95,.11,z],[.95,.11,z],.12,.12,6);
-    s.box(0x607a77,[0,.662,0],[1.67,.824,1.56]);
+    s.box(0x489c9e,[0,.662,0],[1.67,.824,1.56]);
     for(const x of [-.735,.735]) for(const z of [-.685,.685]) {
       s.beam(0x95a3a0,[x,.16,z],[x,1.21,z],.101,.073,5);
       s.cylinder(0x525643,[x,1.212,z],.105,.12,.064,6);
@@ -419,7 +420,7 @@ export function makeRadio() {
     s.box(ivory,[-.31,1.243,.17],[.48,.025,.42],[0,-.10,0]);
     s.box(0x54756f,[-.31,1.260,.17],[.30,.022,.28],[0,-.10,0]);
     for(const x of [-.393,-.238]) s.box(0xc8d7bb,[x,1.273,.17],[.034,.022,.215]);
-    s.box(0x424e5b,[0,1.15,0],[1.92,.1,1.85]);
+    s.box(0x5479ad,[0,1.15,0],[1.92,.1,1.85]);
     s.box(0x202c34,[.882,.39,.23],[.035,.74,.43]);
     // Ventilación en cubierta y consola inclinada, orientada al patio.
     s.cylinder(steel,[.42,1.25,-.4],.26,.27,.12,10);

@@ -1,5 +1,6 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
+import { inkMaterial } from './cartoon';
 import { crearAmbiente } from './ambiente';
 import { obstaculoVisual } from './obstaculos';
 import { crearPerimetro } from './perimetro';
@@ -150,9 +151,9 @@ export class Renderer {
 
   private buildLights() {
     // Relleno suave: respeta la paleta local sin teñir las señales del combate.
-    const cielo = new THREE.Color(0xcddef3).lerp(new THREE.Color(this.cfg.mapa.tema.luna), 0.32);
-    this.world.add(new THREE.HemisphereLight(cielo, this.cfg.mapa.tema.muro, 1.12));
-    const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.5);
+    const cielo = new THREE.Color(0xf1e3ff).lerp(new THREE.Color(this.cfg.mapa.tema.luna), 0.30);
+    this.world.add(new THREE.HemisphereLight(cielo, this.cfg.mapa.tema.muro, 1.45));
+    const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.75);
     moon.position.set(8, 22, 4);
     moon.target.position.set(this.map.w / 2, 0, this.map.h / 2);
     moon.castShadow = true;
@@ -193,13 +194,13 @@ export class Renderer {
     const tex = new THREE.CanvasTexture(concreteCanvas(W, H, this.map, this.cfg));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), inkMaterial({ map: tex }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
     ground.receiveShadow = true;
     this.world.add(ground);
     // Tierra exterior.
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x161a20));
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x32304e));
     outside.rotation.x = -Math.PI / 2;
     outside.position.set(W / 2, -0.02, H / 2);
     outside.receiveShadow = true;

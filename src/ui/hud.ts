@@ -7,6 +7,7 @@ import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
 import { mountSettings } from './settings-panel';
 import { icon, upgradeIcons } from './icons';
+import { colorSwatch } from '../render/cartoon';
 
 const setText = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
@@ -80,10 +81,10 @@ export class Hud {
         <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi<br/>
         <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
         <div class="legend">
-          <span><i class="swatch" style="background:#7d9a48"></i>Común</span>
-          <span><i class="swatch" style="background:#d9cf6a"></i>Corredor</span>
-          <span><i class="swatch" style="background:#8a3358"></i>Bruto</span>
-          <span><i class="swatch" style="background:#b98a4e"></i>Hinchado</span>
+          <span><i class="swatch" style="background:${colorSwatch('comun')}"></i>Común</span>
+          <span><i class="swatch" style="background:${colorSwatch('corredor')}"></i>Corredor</span>
+          <span><i class="swatch" style="background:${colorSwatch('bruto')}"></i>Bruto</span>
+          <span><i class="swatch" style="background:${colorSwatch('hinchado')}"></i>Hinchado</span>
         </div>
       </div>
       <div class="crosshair hidden" id="cross"><i></i><i></i><i></i><i></i></div>

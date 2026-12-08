@@ -837,3 +837,13 @@ body {
   clip-path: inset(50%); white-space: nowrap;
 }
 .slot.locked :is(.cost-icon, .cost-unit) { display: none; }
+
+/* Rótulos de cómic en momentos de partida; texto visible y sin parpadeos nuevos. */
+.banner {
+  color: #ffe189; font-weight: 900; font-style: italic; letter-spacing: .11em;
+  text-shadow: -2px -2px #221737, 2px -2px #221737, -2px 2px #221737, 2px 2px #221737, 4px 5px #442e60;
+}
+.banner.good { color: #a4ffda; text-shadow: 2px 3px #25365a, 4px 5px #11213d; }
+.banner.boss { color: #ff978f; }
+.slot-figure .game-icon { filter: drop-shadow(1px 2px #17142a); }
+.slot.active { box-shadow: 0 3px #283360, 0 0 0 1px #8dfce3; }
