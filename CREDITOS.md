@@ -5,6 +5,8 @@
 | Three.js | Proyecto Three.js, dependencia declarada y fijada en el lockfile. | MIT, conserva el aviso incluido con el paquete. |
 | Supabase JS y Realtime | SDK de Supabase para el transporte y servicio opcional del mismo proveedor. | SDK MIT; el servicio se rige por los términos de Supabase. |
 | Vite y Vitest | Herramientas de desarrollo y pruebas. | MIT. |
+| Rapier 3D | @dimforge/rapier3d-compat, física de cápsula y escena para la autoridad de partida. | Apache-2.0. |
+| Avatares GLB y clips | Modelos originales de `public/models/`, generados en Blender con `scripts/characters/extract.mjs` y `scripts/characters/rig.py`. Ver `docs/personajes-glb.md`. | Activos propios, sin modelos o texturas externas. Blender se usa como herramienta y no se distribuye con el juego. |
 | Playwright | Pruebas y captura Chromium en herramientas de desarrollo. | Apache-2.0. |
 | TypeScript | Microsoft y colaboradores. | Apache-2.0. |
 | Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |
