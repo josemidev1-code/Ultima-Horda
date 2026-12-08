@@ -22,6 +22,16 @@ export function newPeerId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** Identidad de reconexión por pestaña y sala; no identifica ni autentica una cuenta de usuario. */
+export function roomPeerId(room: string): string {
+  const key = 'ultima-senal:peer:' + normalizeCode(room);
+  try {
+    const saved=sessionStorage.getItem(key);
+    if (saved && /^[a-z0-9]{1,32}$/.test(saved)) return saved;
+    const fresh=newPeerId(); sessionStorage.setItem(key,fresh); return fresh;
+  } catch { return newPeerId(); }
+}
+
 // ---------- Mensajes ----------
 export interface MsgHello {
   from: string;

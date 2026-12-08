@@ -4,7 +4,7 @@ import type { PhysicsFactory, PlayerPhysics } from '../fisica';
 // construir en la misma casilla solo se acepta la primera y solo se cobra una vez.
 import { Game } from '../sim/game';
 import { CONFIG, type GameConfig } from '../config';
-import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
+import type { BuildBlock, Command, GameEvent, PlayerInput, PlayerState } from '../sim/types';
 import { FIXED_DT, type Session } from './session';
 import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady } from './protocol';
 import type { Transport } from './transport';
@@ -22,6 +22,7 @@ export class HostSession implements Session {
   private snapSeq = 0;
   private pending: GameEvent[] = [];
   private unsent: GameEvent[] = [];
+  private reservado: PlayerState | null = null;
   private guestId: string | null = null;
   private guestInput: PlayerInput = { mx: 0, my: 0, aim: 0, shoot: false };
   private guestSeen = 0;
@@ -52,7 +53,10 @@ export class HostSession implements Session {
       const isNew = this.guestId !== m.from;
       this.guestId = m.from;
       this.guestSeen = this.clock;
-      this.game.addPlayer(m.from, 1);
+      if (isNew && this.reservado?.id === m.from) {
+        this.game.state.players.push({...this.reservado,slot:1});
+      } else this.game.addPlayer(m.from, 1);
+      if (isNew) this.reservado = null;
       transport.send('bienvenida', { to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, lobby: this.waiting });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
@@ -109,6 +113,7 @@ export class HostSession implements Session {
   private applyCmd(cmd: Command) {
     const before = this.game.state.events.length;
     const r = this.game.apply(cmd);
+    if (r.ok && cmd.t === 'reiniciar') this.reservado = null;
     const evs = this.game.state.events.slice(before);
     this.pending.push(...evs);
     this.unsent.push(...evs);
@@ -117,7 +122,10 @@ export class HostSession implements Session {
 
   private dropGuest() {
     if (!this.guestId) return;
+    const saliente=this.game.state.players.find(p=>p.id===this.guestId);
+    this.reservado=saliente ? structuredClone(saliente) : null;
     this.game.removePlayer(this.guestId);
+    this.game.state.ready = this.game.state.ready.filter(slot => slot !== 1);
     this.guestId = null;
     this.readySlots.delete(1);
     this.guestInput = { mx:0,my:0,aim:0,shoot:false };

@@ -11,7 +11,7 @@ import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
 import { LocalSession, type Session } from './net/session';
 import { HostSession } from './net/host';
 import { GuestSession } from './net/guest';
-import { newPeerId, newRoomCode, normalizeCode } from './net/protocol';
+import { roomPeerId, newRoomCode, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
 import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
@@ -193,7 +193,7 @@ function showMenu(message = '') {
       msg.textContent = `No se pudo crear la sala: ${(e as Error).message}`;
       return;
     }
-    const host = new HostSession(t, room, newPeerId(), currentConfig(), { lobby:true, physics });
+    const host = new HostSession(t, room, roomPeerId(room), currentConfig(), { lobby:true, physics });
     host.onPeerChange = (c) => hud.toast(c ? 'Tu compañero se ha unido' : 'Tu compañero se ha ido');
     start(host);
   });
@@ -206,7 +206,7 @@ function showMenu(message = '') {
     msg.style.color = 'var(--muted)';
     msg.textContent = 'Buscando la sala…';
     try {
-      const guest = await GuestSession.join(makeTransport(room), room, newPeerId());
+      const guest = await GuestSession.join(makeTransport(room), room, roomPeerId(room));
       guest.onLost = () => {
         session?.dispose();
         session = null;
