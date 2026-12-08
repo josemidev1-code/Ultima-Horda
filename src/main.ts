@@ -1,3 +1,4 @@
+import { readPreferences } from './ui/preferences';
 import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { Input } from './input';
@@ -306,9 +307,11 @@ function frame(now: number) {
       clicked = false;
       held = false;
     }
+    const preferences = readPreferences();
     if (fps) {
-      yaw += input.look.dx * SENS;
-      pitch = Math.max(-1.25, Math.min(1.1, pitch - input.look.dy * SENS));
+      const sensitivity = SENS * preferences.sensitivity;
+      yaw += input.look.dx * sensitivity;
+      pitch = Math.max(-1.25, Math.min(1.1, pitch - input.look.dy * sensitivity));
     }
 
     // Dónde apunta el jugador: en primera persona, el centro de la pantalla.
@@ -354,10 +357,11 @@ function frame(now: number) {
       yaw = aim; // al volver a primera persona, miras hacia donde apuntabas
     }
     const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon });
-    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0);
+    if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, mv.x !== 0 || mv.y !== 0, preferences.reducedMotion);
 
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
+      if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
       if (ev.t === 'oleada') hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
       if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
       if (ev.t === 'construido' && ev.slot !== session.mySlot) hud.toast('Tu compañero ha construido');
@@ -386,7 +390,8 @@ function frame(now: number) {
     renderer.updateRoutes(routes, showRoutes && (st.phase === 'preparacion' || !!selected), `${st.gridVersion}-${Object.keys(st.pieces).length}`);
 
     renderer.handleEvents(events);
-    sfx.handle(events, st, session.mySlot, me, dt);
+    sfx.setVolume(preferences.volume);
+    sfx.handle(events, st, session.mySlot, me, dt, fps ? yaw : -Math.PI / 2);
     renderer.sync(st, dt, session.smooth);
     hud.update(st, selected ?? weapon, me, dt);
     hud.net(session.status());
