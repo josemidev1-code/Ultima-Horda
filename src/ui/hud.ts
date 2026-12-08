@@ -66,7 +66,7 @@ export class Hud {
         <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
         <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
-        <div class="mission-actions"><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P Escape">Ⅱ Pausa · P</button></div>
+        <div class="mission-actions"><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P">Ⅱ Pausa · P</button></div>
         <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
       <div class="field-kit panel" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
@@ -77,17 +77,19 @@ export class Hud {
       </div>
       <div class="offer hidden" id="offer"></div>
       <div class="toolbar" id="toolbar"></div>
-      <div class="help panel hidden" id="help">
-        <h4>Controles</h4>
+      <div class="help panel interactive hidden" id="help" role="region" aria-labelledby="helpTitle" tabindex="0">
+        <h4 id="helpTitle">Controles</h4>
         <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> apuntar / mirar en FPS<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
-        <kbd>4</kbd>-<kbd>7</kbd> piezas · <kbd>Rueda</kbd> cambiar<br/>
+        <kbd>4</kbd>–<kbd>7</kbd> elegir pieza · apunta al suelo cercano y haz clic para colocar<br/>
         <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
-        <kbd>Q</kbd>/<kbd>Clic der.</kbd> volver al arma<br/>
+        <kbd>Q</kbd> / <kbd>Clic der.</kbd> volver al arma · <kbd>Rueda</kbd> cambiar equipo<br/>
         <kbd>C</kbd> alternar táctica elevada / primera persona<br/>
         <kbd>Enter</kbd> listo para la oleada · <kbd>V</kbd> ruta zombi<br/>
-        <kbd>P</kbd> / <kbd>Esc</kbd> pausa · <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar
+        <kbd>P</kbd> abrir pausa · <kbd>M</kbd> sonido · <kbd>H</kbd> ocultar<br/>
+        <kbd>Esc</kbd> libera el ratón capturado en FPS; no pausa.
+        <p class="repair-help"><b>¿Radio dañada?</b> Si se ofrece «${cfg.mejoras.reparacion.nombre}», elige esa carta. «${cfg.mejoras.barricadas.nombre}» repara barricadas y torretas.</p>
         <div class="legend">
           <span><i class="swatch" style="background:${colorSwatch('comun')}"></i>Común</span>
           <span><i class="swatch" style="background:${colorSwatch('corredor')}"></i>Corredor</span>
@@ -104,6 +106,10 @@ export class Hud {
     `;
     for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
+    this.el.help.addEventListener('keydown', (e) => {
+      // Si la ayuda tiene el foco, las flechas y espacio deben poder desplazarla.
+      if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) e.stopPropagation();
+    });
     this.el.pauseSwitch.addEventListener('click', () => this.onPause?.());
     this.el.pauseSwitch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
@@ -204,7 +210,7 @@ export class Hud {
         this.brief = { wave: s.wave, players: n, value: waveBrief(this.cfg, s.wave, n) };
       }
       const forecast = this.brief.value;
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${forecast.tip}</small><small>4–7: construye${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${forecast.tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;

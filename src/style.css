@@ -885,3 +885,9 @@ body {
 .ranking-rows strong, .ranking-rows span { font: 12px var(--mono); overflow-wrap: anywhere; }
 .ranking-rows small { grid-column: 1 / -1; color: #bdc9d4; }
 @media (max-width:480px) { .ranking-rows li { grid-template-columns: 1fr; } }
+
+/* Ayuda opcional: las instrucciones largas siguen accesibles en pantallas bajas. */
+.help .repair-help { margin: 6px 0; line-height: 1.4; }
+.help .repair-help b { color: var(--signal); }
+.help .legend { flex-wrap: wrap; row-gap: 2px; }
+.help:focus-visible { outline: 2px solid #ffdc80; outline-offset: 2px; }
