@@ -11,7 +11,7 @@ const colors = (mesh: Mesh) => {
 
 const kinds: ZombieKind[] = ['comun', 'corredor', 'bruto', 'hinchado'];
 describe('modelos legibles a distancia', () => {
-  it('operadores con equipamiento y colores propios en dos lotes visuales, arma aparte', () => {
+  it('operadores con equipamiento y colores propios agrupado por estación del cuerpo, arma aparte', () => {
     const a = makePlayer(0), b = makePlayer(1);
     expect(a.getObjectByName('arma')).toBeDefined();
     for (const actor of [a, b]) {
@@ -20,7 +20,8 @@ describe('modelos legibles a distancia', () => {
       expect(colors(equipment).size).toBeGreaterThanOrEqual(10);
       expect(colors(signal).size).toBeGreaterThanOrEqual(2);
       expect(new Box3().setFromObject(actor).getSize(new Vector3()).y).toBeLessThan(1.7);
-      expect(actor.children.filter((o) => o instanceof Mesh)).toHaveLength(3);
+      let meshes=0; actor.traverse(o=>{if(o instanceof Mesh) meshes++});
+      expect(meshes).toBe(8);
     }
     expect(colors(a.getObjectByName('operador-equipado') as Mesh)).not.toEqual(colors(b.getObjectByName('operador-equipado') as Mesh));
   });

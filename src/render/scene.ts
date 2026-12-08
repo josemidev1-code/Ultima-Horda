@@ -1,5 +1,6 @@
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
+import type { OperatorRig } from './operators';
 import { inkMaterial } from './cartoon';
 import { crearAmbiente } from './ambiente';
 import { obstaculoVisual } from './obstaculos';
@@ -30,7 +31,7 @@ export class Renderer {
   private buildSight!: FpsBuildSight;
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  private players = new Map<string, THREE.Group>();
+  private players = new Map<string, OperatorRig>();
   private zombies = new Map<
     number,
     { rig: ZombieRig; bar: THREE.Mesh; slow: THREE.Mesh; maxHp: number; kind: ZombieKind; motion: ZombieMotion }
@@ -404,7 +405,8 @@ export class Renderer {
       const mine = p.id === this.localId;
       obj.visible = !(mine && this.viewMode === 'fps');
       // Arma en la mano del modelo (lo que ve el compañero).
-      const holder = obj.getObjectByName('arma')!;
+      obj.animate(dt, this.fp.reducedMotion);
+      const holder = obj.weapon;
       if (holder.userData.kind !== p.weapon) {
         holder.clear();
         const w = makeWeapon(p.weapon);

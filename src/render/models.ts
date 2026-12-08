@@ -1,6 +1,7 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
 import * as THREE from 'three';
 import { batch } from './modelBatch';
+import { OperatorRig } from './operators';
 import { inkMaterial, zombieColors } from './cartoon';
 import { sculptArm, sculptBody, sculptFace, sculptLeg, zombieProfiles } from './zombieSculpt';
 import type { PieceKind, ZombieKind } from '../config';
@@ -43,76 +44,7 @@ export function mat(color: number, opts: { emissive?: number; rough?: number; me
 
 // ---------- Superviviente (operador de radio) ----------
 export function makePlayer(slot: number) {
-  const g = new THREE.Group();
-  const c = PALETTE.jugador[slot % 2];
-  const visor = slot % 2 === 0 ? 0xfabe66 : 0x7ccbdc;
-  const equipment = batch('operador-equipado-' + c, (m) => {
-    const boot = 0x292c33, suit = 0x475159, vest = 0x323d46;
-    for (const z of [-.135, .135]) {
-      m.oval(boot, [.075,.095,z], [.265,.19,.205]);
-      m.beam(suit, [-.045,.16,z], [0,.48,z], .085,.105,7);
-      m.oval(0x687680, [.035,.285,z], [.16,.14,.17]);
-      m.box(0x9ea5a8, [.152,.105,z], [.068,.04,.143]);
-      m.beam(c, [-.04,.81,z*1.52], [.15,.73,z*1.78], .119,.08,7);
-      m.beam(suit, [.15,.73,z*1.78], [.33,.68,z*.9], .071,.062,7);
-      m.oval(boot, [.35,.681,z*.82], [.125,.106,.12]);
-    }
-    m.oval(suit, [-.015,.64,0], [.35,.5,.49]);
-    m.oval(c, [-.021,.76,0], [.37,.32,.49]);
-    m.oval(vest, [.104,.64,0], [.19,.33,.41]);
-    for (const z of [-.125,0,.125]) m.box(0x667065,[.187,.60,z],[.067,.14,.099]);
-    for (const z of [-.131,.131]) m.beam(0x9d8b63,[-.17,.54,z],[-.12,.91,z],.05);
-    m.box(0xb9a382,[.172,.477,0],[.15,.058,.31]);
-    m.oval(0xbd8b72,[.06,1.012,0],[.284,.30,.275]);
-    m.oval(vest,[.018,1.112,0],[.346,.253,.34]);
-    m.oval(0x4b6269,[.145,1.058,0],[.137,.129,.284]);
-    m.oval(visor,[.199,1.076,0],[.047,.082,.222]);
-    m.oval(0x363821,[-.23,.69,0],[.262,.443,.36]);
-    m.box(0x5c6950,[-.333,.713,0],[.05,.29,.269]);
-    m.box(0x797f64,[-.362,.748,0],[.03,.095,.193]);
-    m.beam(0x9d9c80,[-.29,.87,-.105],[-.29,1.275,-.115],.022,.011,5);
-    m.beam(0xa6a090,[-.276,.75,.11],[-.16,1.03,.161],.024);
-    if (slot % 2 === 0) {
-      // Operador de campo: casco ancho, auriculares y mochila corta de baterías.
-      for (const z of [-.173,.173]) {
-        m.oval(0x5f6556,[.023,1.073,z],[.151,.166,.094]);
-        m.oval(0x2d3d45,[.035,1.073,z*1.16],[.09,.109,.04]);
-      }
-      m.beam(0x5b5e56,[.046,1.023,.196],[.204,1.001,.094],.013);
-      m.box(0xd0a361,[-.352,.644,-.113],[.047,.17,.04]);
-      m.box(0xd0a361,[-.352,.644,.113],[.047,.17,.04]);
-    } else {
-      // Técnico de señal: dos antenas, transmisor lateral y pantalla alta.
-      m.beam(0xcfd2ae,[-.267,.89,.142],[-.291,1.46,.191],.026,.009,5);
-      m.oval(visor,[-.292,1.463,.193],[.045,.049,.043]);
-      m.oval(vest,[-.22,.943,.1],[.24,.19,.177]);
-      m.box(0x90d1d1,[-.316,.967,.129],[.054,.081,.099],[0,0,-.17]);
-      m.oval(0x526d7a,[-.043,1.193,0],[.231,.117,.26]);
-    }
-  }); // Geometría cacheada; cada operador conserva su arma por separado.
-  equipment.name = 'operador-equipado';
-  g.add(equipment);
-  const id = batch('identificacion-del-operador-' + c, (m) => {
-    for (const z of [-.257,.257]) m.box(c,[.01,.883,z],[.161,.031,.114],[.12,0,0]);
-    m.box(0xe4fce4,[-.361,.795,-.048],[.018,.027,.039]);
-    m.oval(c,[-.291,1.281,-.115],[.054,.058,.054]);
-  },undefined,true);
-  id.name = 'identificacion-del-operador';
-  g.add(id);
-  // Arma apuntando a +X local.
-  const gun = new THREE.Group();
-  gun.name = 'arma';
-  gun.position.set(0.22, 0.72, 0.14);
-  g.add(gun);
-  // Aro de color en el suelo para distinguir a cada jugador.
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.36, 0.46, 24),
-    new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.03;
-  g.add(ring);
-  return g;
+  return new OperatorRig(slot, PALETTE.jugador[slot & 1]);
 }
 
 // ---------- Zombis: tamaño, silueta y color distintos ----------
