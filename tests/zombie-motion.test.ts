@@ -65,3 +65,39 @@ describe('movimiento procedural de la horda', () => {
     expect(rig.inner.position.y).toBeLessThan(-0.3);
   });
 });
+
+describe('actuación cartoon sin cambiar colisiones', () => {
+  it('recoge la zancada y descansa aunque el modo siga siendo andar', () => {
+    const { z, rig, m }=walker('corredor',60);
+    for(let i=0;i<80;i++) poseZombie(rig,m,z,1,1/60);
+    expect(rig.legL.rotation.z).toBeCloseTo(0,2);
+    expect(rig.legR.rotation.z).toBeCloseTo(0,2);
+    expect(rig.inner.position.y).toBeCloseTo(0,2);
+    expect(rig.head.rotation.z).toBeCloseTo(0,2);
+  });
+  it('el bruto carga hombros y brazos antes de que el reloj de ataque se reinicie', () => {
+    const z=zombie('bruto'), rig=makeZombie('bruto',1), m=createZombieMotion(z);
+    z.mode='barricada';
+    z.attackCd=.08;
+    for(let i=0;i<30;i++) poseZombie(rig,m,z,1.4,1/60);
+    const poised=rig.armL.rotation.z;
+    expect(rig.inner.position.x).toBeLessThan(-.10);
+    expect(rig.torso.scale.y).toBeLessThan(.95);
+    z.attackCd=1.4;
+    poseZombie(rig,m,z,1.4,1/60);
+    expect(rig.inner.position.x).toBeGreaterThan(.13);
+    expect(rig.armL.rotation.z).toBeLessThan(poised);
+    expect(rig.inner.scale.x).toBe(1);
+  });
+  it('movimiento reducido contiene destello y deformación sin borrar el aviso de ataque', () => {
+    const normal=walker('bruto'), reduced=walker('bruto');
+    for(const a of [normal,reduced]) {
+      a.z.mode='radio'; a.z.attackCd=.09; a.z.hp-=60;
+      poseZombie(a.rig,a.m,a.z,1.4,1/60,a===reduced);
+    }
+    expect(reduced.rig.mats[0].emissiveIntensity).toBeLessThan(normal.rig.mats[0].emissiveIntensity);
+    expect(reduced.rig.mats[0].emissiveIntensity).toBeGreaterThan(0);
+    expect(reduced.rig.inner.position.x).toBeLessThan(0);
+    expect(Math.abs(reduced.rig.torso.scale.y-1)).toBeLessThan(Math.abs(normal.rig.torso.scale.y-1));
+  });
+});

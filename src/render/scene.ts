@@ -452,7 +452,7 @@ export class Renderer {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       rig.group.rotation.y += dh * Math.min(1, dt * 10);
 
-      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt);
+      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion);
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
       e.bar.visible = frac < 0.999;
