@@ -1,6 +1,7 @@
 import { readPreferences } from './ui/preferences';
 import './style.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
+import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
 import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
 import { icon, mapIcons } from './ui/icons';
@@ -486,3 +487,14 @@ requestAnimationFrame(frame);
     return { x: ((v.x + 1) / 2) * canvas.clientWidth, y: ((1 - v.y) / 2) * canvas.clientHeight };
   },
 };
+
+// API evaluable en la build servida desde cualquier subcarpeta. No expone el juego ni órdenes de red.
+const ultimaSenal = {
+  adelantar(segundos: number) {
+    if (!(session instanceof LocalSession)) throw new Error('Adelantar solo está disponible en una partida local. No cambia una sala cooperativa.');
+    const limite = performance.now() + 60;
+    return adelantarSimulacion(session.game, segundos, () => performance.now() >= limite);
+  },
+};
+declare global { interface Window { ultimaSenal: typeof ultimaSenal } }
+window.ultimaSenal = ultimaSenal;

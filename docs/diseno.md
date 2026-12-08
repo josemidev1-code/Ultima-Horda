@@ -62,6 +62,18 @@ en la mano. Haz clic en la pantalla para que el juego capture el ratón (`Esc` l
 | Mostrar u ocultar los controles | `H` |
 | Reiniciar al terminar | `R` o botón *Reiniciar partida* |
 
+### Banco de pruebas: adelantar segundos (R7)
+
+Abre una **partida local** en el juego y ejecuta en la consola del navegador:
+
+```js
+window.ultimaSenal.adelantar(10)
+```
+
+El resultado incluye `pasos`, `segundosAvanzados`, `fase` y `motivo`. Por ejemplo, diez segundos completos son 600 pasos. Se acelera la preparación, la llegada de enemigos y el daño con las mismas reglas que en tiempo real; no se generan disparos del jugador, no se salta de oleada ni se protege la radio. Para probar rondas avanzadas, monta tus defensas, adelanta por tramos y vuelve a construir o a elegir mejoras entre tramos. La derrota es un resultado válido.
+
+No simula fracciones menores de un paso. Para no bloquear la pestaña, cada llamada tiene un presupuesto de unos 60 ms de CPU y un máximo de 600 s simulados. Si devuelve `presupuesto`, la simulación queda en el último paso real: para continuar resta `segundosAvanzados` a la duración solicitada. Un paso ya iniciado termina antes de ceder. Con `fin` no hay más pasos por ejecutar. Las peticiones negativas o no finitas se rechazan. La herramienta funciona también en la build publicada, pero rechaza el menú y las salas, tanto para anfitrión como para invitado.
+
 ## Armas
 
 | Arma | Daño | Cadencia | Alcance | Munición |
