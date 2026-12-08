@@ -476,45 +476,46 @@ export function makeRadio() {
 // ---------- Armas (apuntan hacia -Z, como la cámara) ----------
 export function makeWeapon(kind: import('../config').WeaponKind) {
   const g = new THREE.Group();
-  const dark = mat(0x1d2026, { metal: 0.6, rough: 0.45 });
-  const steel = mat(0x6c7480, { metal: 0.8, rough: 0.3 });
-  const zBox = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
-    const b = box(w, h, d, m, x, y, z);
-    b.castShadow = false;
-    return b;
-  };
-  const tube = (r: number, len: number, m: THREE.Material, x: number, y: number, z: number, seg = 10) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m);
-    c.rotation.x = Math.PI / 2;
-    c.position.set(x, y, z);
-    return c;
-  };
-  if (kind === 'pistola') {
-    g.add(zBox(0.07, 0.08, 0.3, dark, 0, 0.02, -0.1)); // corredera
-    g.add(zBox(0.06, 0.16, 0.08, mat(0x2b2f36), 0, -0.08, 0.0)); // empuñadura
-    g.add(zBox(0.072, 0.012, 0.22, mat(PALETTE.sodio, { emissive: PALETTE.sodio }), 0, 0.066, -0.1)); // franja
-    g.add(tube(0.018, 0.06, steel, 0, 0.02, -0.28));
-  } else if (kind === 'escopeta') {
-    g.add(tube(0.028, 0.7, steel, -0.03, 0.03, -0.38));
-    g.add(tube(0.028, 0.7, steel, 0.03, 0.03, -0.38));
-    g.add(zBox(0.11, 0.07, 0.22, mat(0x6b4426), 0, -0.03, -0.3)); // corredera de bombeo
-    g.add(zBox(0.1, 0.12, 0.22, dark, 0, 0.0, -0.02)); // cajón
-    const stock = zBox(0.08, 0.13, 0.3, mat(0x7a4a28), 0, -0.07, 0.2);
-    stock.rotation.x = -0.2;
-    g.add(stock);
-  } else {
-    // Bazuca: tubo verde oliva con banda de peligro y cohete asomando.
-    const olive = mat(0x4d5a2e, { rough: 0.7 });
-    g.add(tube(0.085, 1.0, olive, 0, 0.04, -0.2, 12));
-    g.add(tube(0.1, 0.12, mat(PALETTE.peligro), 0, 0.04, -0.55, 12));
-    g.add(tube(0.11, 0.08, dark, 0, 0.04, 0.32, 12));
-    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), mat(0xc0392b, { rough: 0.5 }));
-    warhead.rotation.x = -Math.PI / 2;
-    warhead.position.set(0, 0.04, -0.78);
-    warhead.name = 'cohete';
-    g.add(warhead);
-    g.add(zBox(0.04, 0.08, 0.1, dark, 0.09, 0.12, -0.15)); // mira
-    g.add(zBox(0.05, 0.16, 0.06, dark, 0, -0.09, -0.05)); // empuñadura
+  // Tres accesorios ficticios de la emisora: carcasas de instrumentos recuperados.
+  // Los perfiles y las marcas se distinguen sin color; nada de esto interviene en la simulación.
+  const metal=0x9ca6a2, goma=0x39464d;
+  const main=batch('carcasa-'+kind,s=>{
+    if(kind==='pistola') {
+      // Corto, esmaltado y con una chapita de calibración.
+      s.oval(0x466465,[0,.02,-.14],[.116,.123,.36]);
+      s.box(0x466465,[0,.021,-.11],[.094,.083,.22]);
+      s.box(0xd0a361,[0,.005,-.014],[.092,.085,.064],[.16,0,0]);
+      s.oval(goma,[0,-.077,.007],[.069,.186,.08],[-.19,0,0]);
+      s.box(metal,[0,.071,-.142],[.068,.011,.106]);
+    } else if(kind==='escopeta') {
+      // Cuña larga de cobre con aletas decorativas; nada se mueve en su interior.
+      s.oval(0xb27951,[0,.003,-.33],[.138,.108,.69]);
+      s.oval(0x637681,[0,.032,-.51],[.115,.085,.39]);
+      s.oval(0x805642,[0,-.052,.107],[.105,.132,.38],[-.16,0,0]);
+      s.box(goma,[0,.003,-.014],[.112,.105,.18]);
+      for(const z of [-.26,-.33,-.40]) s.box(metal,[0,.038,z],[.132,.064,.023],[-.15,0,0]);
+    } else {
+      // Tambor grande y bandas de taller: lectura de masas, no de componentes.
+      s.oval(0x738a65,[0,.033,-.18],[.237,.235,.96]);
+      s.oval(0x9c9b73,[0,.045,-.53],[.214,.22,.33]);
+      for(const z of [-.46,-.08,.17])
+        s.cylinder(z===-.46?0xcbb273:goma,[0,.036,z],.117,.117,.045,10,[Math.PI/2,0,0]);
+      s.oval(goma,[0,-.09,.025],[.078,.17,.13],[-.17,0,0]);
+      s.box(0x545e68,[0,.145,-.12],[.095,.025,.155]);
+    }
+  });
+  const marks=batch('distintivo-'+kind,s=>{
+    // Una, dos o tres bandas también comunican el hueco de inventario sin depender del tono.
+    const count=kind==='pistola'?1:kind==='escopeta'?2:3;
+    const c=count===1?0xffc886:count===2?0xa4ddd4:0xd9c38b;
+    const y=count===1?.079:count===2?.069:.16;
+    for(let i=0;i<count;i++)s.box(c,[0,y,-.09-i*.041],[.053,.009,.017],[0,-.27,0]);
+  },undefined,true);
+  main.castShadow=marks.castShadow=false; g.add(main,marks);
+  if(kind==='bazuca') {
+    // Etiqueta del accesorio ficticio conservada para las presentaciones existentes.
+    const cap=batch('cohete',s=>s.oval(0xd68d72,[0,.042,-.686],[.124,.126,.165]));
+    cap.castShadow=false; g.add(cap);
   }
   return g;
 }

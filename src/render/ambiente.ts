@@ -100,6 +100,39 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
     }
   }
 
+  // Horizonte lateral: a ras de suelo también se reconoce el lugar detrás de las puertas.
+  // Los bordes oscuros enmarcan la entrada, dejando el centro libre para las siluetas enemigas.
+  for(const lado of [-1,1]){
+    const xx=lado<0?-7:w+7;
+    for(const [j,zz] of [h*.27,h*.75].entries()){
+      const alto=2.4+j*.65;
+      pieza(xx,alto/2,zz,2.4,alto,4.4,0x414d5c);
+      pieza(xx,alto+.11,zz,2.56,.22,4.56,0x798384);
+      for(const desplaz of [-1.40,-.66,.08,.82,1.56]){
+        pieza(xx-lado*1.22,alto*.66,zz+desplaz,.055,.34,.43,
+          desplaz<.1?0xb7af89:0x758d9c,true);
+      }
+      const y=alto+.22;
+      if(mapa.id==='emisora'){
+        viga(xx-.2,y,zz-.60,xx,y+2.35,zz,.07,claro);
+        viga(xx+.2,y,zz+.60,xx,y+2.35,zz,.07,claro);
+        pieza(xx,y+2.2,zz,.09,.08,1.15,0xc4a788);
+        for(const d of [-.38,0,.38])pieza(xx,y+2.22,zz+d,.66,.05,.06,claro);
+      }else if(mapa.id==='gasolinera'){
+        pieza(xx,y+.46,zz,.13,.92,.19,metal);
+        pieza(xx,y+.98,zz,.34,.42,2.85,0xb98968);
+        pieza(xx-lado*.19,y+.99,zz,.035,.075,2.29,acento,true);
+      }else if(mapa.id==='muelle'){
+        pieza(xx,y+.52,zz,.22,1.05,.23,metal);
+        viga(xx,y+1.02,zz,xx,y+2.10,zz+2.30,.20,0xa38d78);
+        pieza(xx,y+1.65,zz+2.30,.04,.84,.04,metal);
+      }else{
+        pieza(xx,y+.43,zz,1.20,.85,1.8,0x687a79);
+        for(const d of [-.56,-.19,.18,.55])pieza(xx-lado*.61,y+.43,zz+d,.04,.5,.12,claro);
+      }
+    }
+  }
+
   const geo = new THREE.BoxGeometry(1,1,1);
   const base = new THREE.MeshStandardMaterial({ roughness:.92 });
   const tinta = new THREE.MeshBasicMaterial();

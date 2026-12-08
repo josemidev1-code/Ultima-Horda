@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { crearAmbiente } from './ambiente';
 import { obstaculoVisual } from './obstaculos';
+import { crearPerimetro } from './perimetro';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
-import { Cell, YardMap } from '../sim/grid';
+import { YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
 import { FirstPersonFeel } from './firstPersonFeel';
@@ -202,33 +203,9 @@ export class Renderer {
     outside.receiveShadow = true;
     this.world.add(outside);
 
-    const wallMat = mat(this.cfg.mapa.tema.muro);
-    const capMat = mat(this.cfg.mapa.tema.muroTapa);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const c = this.map.cells[this.map.idx(x, y)];
-        if (c === Cell.Muro) {
-          const hgt = 1.1 + ((x * 7 + y * 13) % 5) * 0.06;
-          const m = new THREE.Mesh(new THREE.BoxGeometry(1, hgt, 1), wallMat);
-          m.position.set(x + 0.5, hgt / 2, y + 0.5);
-          m.castShadow = m.receiveShadow = true;
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 1.04), capMat);
-          cap.position.set(x + 0.5, hgt + 0.04, y + 0.5);
-          this.world.add(m, cap);
-        }
-      }
-    }
+    this.world.add(crearPerimetro(this.map, this.cfg.mapa));
     this.cfg.mapa.obstaculos.forEach((_, i) => this.world.add(obstaculoVisual(this.cfg.mapa, i)));
-    // Luces de aviso a los lados de cada puerta.
-    for (const e of this.cfg.mapa.entradas) {
-      for (const i of [e.desde - 1, e.hasta + 1]) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4a2a }));
-        const gx = e.lado === 'oeste' ? 0 : e.lado === 'este' ? W - 1 : i;
-        const gy = e.lado === 'norte' ? 0 : e.lado === 'sur' ? H - 1 : i;
-        lamp.position.set(gx + 0.5, 1.5, gy + 0.5);
-        this.world.add(lamp);
-      }
-    }
+
   }
 
   private buildGridLines() {
