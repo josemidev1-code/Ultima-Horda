@@ -13,6 +13,7 @@ describe('reparto GLB creado con Blender',()=>{
     const gltf=await asset(name), skins=[];gltf.scene.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);});
     expect(gltf.parser.json.asset.generator).toContain('Blender');
     expect(skins.length).toBe(1);
+    if(name==='bruto'||name==='hinchado')expect(skins[0].geometry.index.count/3).toBeLessThanOrEqual(4200);
     expect(skins[0].skeleton.bones.length).toBe(11);
     const weights=skins[0].geometry.getAttribute('skinWeight');
     expect(Array.from({length:weights.count},(_,i)=>weights.getY(i)).some(w=>w>.01)).toBe(true);

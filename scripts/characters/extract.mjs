@@ -12,7 +12,10 @@ const server=await createServer({server:{middlewareMode:true,hmr:false},appType:
 try {
   const {makeZombie,makePlayer}=await server.ssrLoadModule('/src/render/models.ts');
   const {zombieProfiles}=await server.ssrLoadModule('/src/render/zombieSculpt.ts');
-  for(const name of ['comun','corredor','bruto','hinchado','operador-0','operador-1']){
+  const cast=['comun','corredor','bruto','hinchado','operador-0','operador-1'];
+  const subset=process.argv.slice(2);
+  if(subset.some(n=>!cast.includes(n))) throw new Error('Arquetipo desconocido: '+subset.join(', '));
+  for(const name of (subset.length?subset:cast)){
     const player=name.startsWith('operador'), slot=name.endsWith('1')?1:0;
     const r=player?makePlayer(slot):makeZombie(name,0);
     const root=player?r:r.group, chest=player?r.upper:r.torso;

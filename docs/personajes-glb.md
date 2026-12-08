@@ -6,15 +6,16 @@ Los dos operadores y las cuatro especies conservan las esculturas y los colores 
 
 1. Desde la raíz, ejecuta `npm ci`. Instala **Blender 4.3** (probado con 4.3.2).
 2. Ejecuta `node scripts/characters/extract.mjs`. Si Blender no está en el PATH, define `BLENDER=/ruta/al/binario`. Vite lee las esculturas sin abrir una ventana. El guion de Blender `scripts/characters/rig.py` construye armaduras, asigna pesos interpolados y exporta `public/models/*.glb`; no necesita complementos ni acceso a una galería externa.
+   Para regenerar solo los tres rediseños: `node scripts/characters/extract.mjs comun bruto hinchado`.
 3. Ejecuta `npm test -- tests/skeletal-actors.test.mjs` y `npm run build`.
 4. Con `npm run dev`, abre `/scripts/characters/preview.html` para alternar clips y ver el reparto completo. Es un banco de prueba del repositorio, no una pantalla del juego.
 
 | GLB | Triángulos | Tamaño (bytes) |
 | --- | ---: | ---: |
-| comun.glb | 2 856 | 156 628 |
+| comun.glb | 2 536 | 148 492 |
 | corredor.glb | 2 660 | 149 576 |
-| bruto.glb | 3 224 | 164 944 |
-| hinchado.glb | 3 868 | 190 456 |
+| bruto.glb | 3 206 | 165 796 |
+| hinchado.glb | 2 764 | 156 324 |
 | operador-0.glb | 5 448 | 258 036 |
 | operador-1.glb | 5 680 | 266 196 |
 
