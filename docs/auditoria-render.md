@@ -26,3 +26,8 @@ Chromium headless, SwiftShader WebGL, ventana 1280 × 800, DPR 1, con sombras. S
 | Hospital San Telmo | 150 | 260.776 |
 
 La carga indicada queda por debajo de ambos límites. Los contadores pueden variar ligeramente por la onda de la radio y el instante de captura; no se trata de un tope sobre cualquier número de enemigos, defensas o efectos. Para reproducir la medición completa, añadir `REQUIRE_GLBS=1 CHECK_BURST=1 CHECK_F3=1` al comando anterior. Se comprueba también que F3 abre y cierra el panel con eventos de teclado reales. Las ocho capturas estables del punto de partida (sin estas optimizaciones ni los actores R14) llegaban a **573 llamadas**; no se atribuye toda la rebaja al instanciado de defensas.
+
+Última verificación con el común, el bruto y el hinchado retocados: los 16 perfiles y
+34 modelos cargados pasaron. Máximos medidos: **154 llamadas** y **237.808
+triángulos**, sin errores GL ni de consola; F3 mostró también una lectura de FPS
+en SwiftShader. Esta cifra de FPS no describe una GPU de portátil.
