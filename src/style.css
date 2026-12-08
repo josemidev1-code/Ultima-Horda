@@ -767,3 +767,18 @@ body {
 @media (max-width:760px) {
   .phase .assault-tip { font-size: 10px; line-height: 1.2; }
 }
+
+/* El aviso ocupa su propia fila aunque el consejo de preparación esté partido en dos. */
+.mission-status {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.mission-status .phase, .mission-status .toast { position: static; transform: none; }
+.mission-status .toast { max-width: 100%; text-align: center; }
+.mission-status .net {
+  position: static; align-self: center; text-align: center; padding: 3px 8px;
+}
+@media (max-width:760px), (max-height:430px) {
+  .mission-status { top: 8px; right: 7px; left: auto; transform: none; max-width: 48vw; align-items: flex-end; }
+  .mission-status .phase, .mission-status .toast, .mission-status .net { max-width: 100%; white-space: normal; }
+}

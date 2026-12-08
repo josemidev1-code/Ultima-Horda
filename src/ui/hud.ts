@@ -60,9 +60,11 @@ export class Hud {
         <div class="wing hidden" id="wing"><small>COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
       <div class="field-kit panel" id="kit"><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
-      <div class="phase panel" id="phase"></div>
-      <div class="net panel hidden" id="net"></div>
-      <div class="toast panel hidden" id="toast" role="status"></div>
+      <div class="mission-status">
+        <div class="phase panel" id="phase"></div>
+        <div class="toast panel hidden" id="toast" role="status"></div>
+        <div class="net panel hidden" id="net"></div>
+      </div>
       <div class="offer hidden" id="offer"></div>
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel hidden" id="help">
