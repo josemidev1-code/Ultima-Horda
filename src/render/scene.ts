@@ -1,6 +1,9 @@
 import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
+import { PanelRendimiento } from './metricas';
+import { LotesDefensas } from './lotesDefensas';
+import { marcasRuta, liberarMarcas } from './marcasRuta';
 import type { OperatorRig } from './operators';
 import { inkMaterial } from './cartoon';
 import { crearAmbiente } from './ambiente';
@@ -40,6 +43,9 @@ export class Renderer {
   /** Zombis que han muerto este fotograma (para animar su caída en vez de borrarlos sin más). */
   private dying = new Set<number>();
   private pieces = new Map<number, { obj: THREE.Group; kind: PieceKind; bar?: THREE.Mesh }>();
+  private readonly lotesDefensas = new LotesDefensas();
+  private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
+  private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
   private gridLines: THREE.LineSegments;
@@ -67,6 +73,7 @@ export class Renderer {
   private muzzle: THREE.PointLight;
   private rockets = new Map<number, THREE.Group>();
   private time = 0;
+  private readonly metricas = new PanelRendimiento();
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -95,7 +102,7 @@ export class Renderer {
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
     this.scene.add(this.ghost);
-    this.scene.add(this.routeDots);
+    this.scene.add(this.routeDots, this.lotesDefensas.grupo);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -124,7 +131,7 @@ export class Renderer {
     });
     this.world = new THREE.Group();
     this.scene.add(this.world);
-    for (const e of this.pieces.values()) this.scene.remove(e.obj);
+    this.lotesDefensas.limpiar();
     this.pieces.clear();
     for (const o of this.players.values()) this.scene.remove(o);
     this.players.clear();
@@ -361,26 +368,11 @@ export class Renderer {
     this.routeDots.visible = visible;
     if (key === this.routeKey) return;
     this.routeKey = key;
-    this.routeDots.clear();
-    const dot = new THREE.CircleGeometry(0.08, 8);
-    const okM = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.55 });
-    const brM = new THREE.MeshBasicMaterial({ color: 0xffd02a, transparent: true, opacity: 0.95 });
-    for (const route of routes) {
-      for (let i = 0; i < route.length; i++) {
-        const p = route[i];
-        if (p.breaks) {
-          const x = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 4), brM);
-          x.rotation.x = -Math.PI / 2;
-          x.position.set(p.x + 0.5, 1.15, p.y + 0.5);
-          this.routeDots.add(x);
-          continue;
-        }
-        const d = new THREE.Mesh(dot, okM);
-        d.rotation.x = -Math.PI / 2;
-        d.position.set(p.x + 0.5, 0.04, p.y + 0.5);
-        this.routeDots.add(d);
-      }
-    }
+    liberarMarcas(this.routeDots);
+    const nueva = marcasRuta(routes);
+    // Mueve los lotes al grupo persistente; la visibilidad depende de la acción del usuario.
+    this.routeDots.add(...nueva.children.slice());
+
   }
 
   // ---------- Sincronización con el estado ----------
@@ -490,14 +482,14 @@ export class Renderer {
       seenC.add(cell);
       let e = this.pieces.get(cell);
       if (!e || e.kind !== pc.kind) {
-        if (e) this.scene.remove(e.obj);
+        if (e) this.lotesDefensas.olvidar(e.obj);
         const obj = makePiece(pc.kind);
         const x = cell % this.map.w;
         const y = Math.floor(cell / this.map.w);
         obj.position.set(x + 0.5, 0, y + 0.5);
         let bar: THREE.Mesh | undefined;
         if (this.cfg.piezas[pc.kind].bloquea) {
-          bar = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.07), new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false }));
+          bar = new THREE.Mesh(this.barraDefensa, this.matBarraDefensa);
           bar.renderOrder = 10;
           bar.position.y = 1.3;
           obj.add(bar);
@@ -505,7 +497,7 @@ export class Renderer {
         obj.scale.setScalar(0.01);
         e = { obj, kind: pc.kind, bar };
         this.pieces.set(cell, e);
-        this.scene.add(obj);
+        this.lotesDefensas.registrar(obj);
       }
       if (e.obj.scale.x < 1) e.obj.scale.setScalar(Math.min(1, e.obj.scale.x + dt * 6));
       if (pc.kind === 'torreta' && pc.aim !== undefined) {
@@ -534,7 +526,9 @@ export class Renderer {
         if (pc.kind === 'barricada') e.obj.children[0].rotation.z = (1 - frac) * 0.25;
       }
     }
-    for (const [cell, e] of this.pieces) if (!seenC.has(cell)) (this.scene.remove(e.obj), this.pieces.delete(cell));
+    for (const [cell, e] of this.pieces) if (!seenC.has(cell)) (this.lotesDefensas.olvidar(e.obj), this.pieces.delete(cell));
+
+    this.lotesDefensas.refrescar();
 
     // Radio: baliza parpadeante y ondas de señal cuyo color depende de la vida.
     const hpFrac = state.radioHp / state.radioMax;
@@ -736,6 +730,7 @@ export class Renderer {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+    this.metricas.frame(performance.now(), this.renderer.info.render);
   }
 
   /** Limpia restos visuales al reiniciar. */
