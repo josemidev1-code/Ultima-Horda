@@ -8,12 +8,12 @@ Diseño, controles y reglas: [docs/diseno.md](docs/diseno.md).
 
 ## Requisitos
 
-- Node.js 20 o superior
+- Node.js 22.12 o superior (recomendado Node.js 24 LTS).
 
 ## Comandos
 
 ```bash
-npm install        # instalar dependencias (solo la primera vez)
+npm ci             # instalar las versiones fijadas
 npm run dev        # arrancar en modo desarrollo → http://localhost:5173
 npm run build      # comprobar tipos y compilar a dist/
 npm run preview    # servir la versión compilada
@@ -61,3 +61,13 @@ partida se pausa.
 
 Si en *Realtime → Settings* está desactivado el acceso público a canales, actívalo o la conexión
 fallará con `CHANNEL_ERROR`. `.env.local` no se sube a git.
+
+
+## Despliegue en una subcarpeta
+
+Ejecuta `npm ci` y `npm run build`, y copia el contenido de `dist/` al directorio
+del servidor, por ejemplo `/juegos/ultima-senal/`. Entra con la barra final. La
+configuración `base: './'` hace relativas las rutas de archivos del juego. Comprueba
+el arranque del menú, una partida local y, si se configura Supabase, el cooperativo
+entre dos perfiles o dispositivos. Publica el artefacto con el mecanismo del centro
+y no subas `.env.local` ni claves privadas.
