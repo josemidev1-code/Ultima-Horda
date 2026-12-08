@@ -874,3 +874,14 @@ body {
 .lobby-roster [data-status="Listo"] { border-color: #8af0ca; }
 .lobby-roster [data-status="Listo"] [data-presence] { color: #a4ffda; }
 .lobby-roster [data-status="Sin conectar"] [data-presence] { color: #bdc8d2; }
+
+.ranking-panel { margin-top: 16px; padding: 12px 0 2px; border-top: 1px solid var(--line); text-align: left; }
+.ranking-panel h2 { color: #b6fbe8; font: 700 16px var(--sans); margin: 0 0 4px; }
+.ranking-panel p { margin: 4px 0 9px; font-size: 13px; line-height: 1.45; color: #bfced9; }
+.ranking-panel .ranking-status { font-size: 12px; }
+.ranking-panel[data-ranking-state="error"] .ranking-status { color: #ffb6a4; }
+.ranking-rows { max-height: 16rem; overflow-y: auto; margin: 9px 0; padding: 0; list-style: none; }
+.ranking-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.ranking-rows strong, .ranking-rows span { font: 12px var(--mono); overflow-wrap: anywhere; }
+.ranking-rows small { grid-column: 1 / -1; color: #bdc9d4; }
+@media (max-width:480px) { .ranking-rows li { grid-template-columns: 1fr; } }

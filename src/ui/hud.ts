@@ -5,6 +5,8 @@ import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 import { teammateLine, equipmentLine } from './feedback';
 import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
+import { mountRankingMenu, mountRankingResult } from './ranking-panel';
+import type { RankingResult } from '../net/ranking';
 import { LobbyPanel, lobbyMarkup, type LobbyView } from './lobby-panel';
 import { fieldState, pausePanel, type MissionScreen } from './session-panels';
 import { mountSettings } from './settings-panel';
@@ -297,6 +299,12 @@ export class Hud {
     if (root && root.dataset.state !== state) root.dataset.state = state;
   }
 
+  /** Solo para la pantalla de fin; el resultado pertenece a la partida recién terminada. */
+  attachRankingResult(result: RankingResult) {
+    const card = this.el.screen.querySelector<HTMLElement>('.mission-result');
+    if (card) mountRankingResult(card, result);
+  }
+
   /** Solo dibuja el estado recibido; el inicio y las confirmaciones dependen de la sesión. */
   showLobby(state: LobbyView, onToggleReady: (ready: boolean) => void, onLeave: () => void) {
     if (!this.lobbyPanel) this.lobbyPanel = new LobbyPanel(this.screen(lobbyMarkup, 'vestibulo'));
@@ -337,6 +345,7 @@ export class Hud {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
         if ((map && choice.dataset.map === map) || (level && choice.dataset.lvl === level)) choice.focus({ preventScroll: true });
       }
+      mountRankingMenu(card);
       mountSettings(card);
     } else if (card.querySelector('#again')) {
       card.classList.add('mission-result');
