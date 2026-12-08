@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { batch } from './modelBatch';
 import { inkMaterial, zombieColors } from './cartoon';
+import { sculptArm, sculptBody, sculptFace, sculptLeg, zombieProfiles } from './zombieSculpt';
 import type { PieceKind, ZombieKind } from '../config';
 
 export const PALETTE = {
@@ -38,14 +39,6 @@ export function mat(color: number, opts: { emissive?: number; rough?: number; me
     matCache.set(key, m);
   }
   return m;
-}
-
-function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 // ---------- Superviviente (operador de radio) ----------
@@ -140,181 +133,48 @@ export interface ZombieRig {
   belly?: THREE.Object3D;
 }
 
-interface Build {
-  skin: number;
-  cloth: number;
-  pants: number;
-  leg: [number, number]; // largo, grosor
-  hipZ: number;
-  torso: [number, number, number]; // x (fondo), y (alto), z (ancho)
-  lean: number;
-  head: number;
-  arm: [number, number]; // largo, grosor
-  shoulderZ: number;
-  armRest: number;
-}
-
-const BUILDS: Record<ZombieKind, Build> = {
-  comun: { skin: PALETTE.comun, cloth: 0x3e806d, pants: 0x2f3440, leg: [0.4, 0.12], hipZ: 0.09, torso: [0.28, 0.5, 0.42], lean: 0.2, head: 0.26, arm: [0.46, 0.09], shoulderZ: 0.26, armRest: -0.25 },
-  corredor: { skin: PALETTE.corredor, cloth: 0xa94435, pants: 0x3a3a2a, leg: [0.52, 0.1], hipZ: 0.08, torso: [0.2, 0.52, 0.26], lean: 0.6, head: 0.2, arm: [0.5, 0.06], shoulderZ: 0.17, armRest: -0.9 },
-  bruto: { skin: PALETTE.bruto, cloth: 0x633459, pants: 0x2a1a22, leg: [0.5, 0.3], hipZ: 0.24, torso: [0.8, 0.8, 1.0], lean: 0.25, head: 0.26, arm: [0.85, 0.3], shoulderZ: 0.64, armRest: -1.25 },
-  hinchado: { skin: PALETTE.hinchado, cloth: 0x987048, pants: 0x4a3a2a, leg: [0.38, 0.16], hipZ: 0.15, torso: [0.3, 0.42, 0.36], lean: -0.1, head: 0.22, arm: [0.32, 0.08], shoulderZ: 0.3, armRest: -0.6 },
-};
-
-/** Material propio (no compartido) con un pequeño cambio de tono para que no haya dos zombis iguales. */
-function ownMat(color: number, vary: number, opts: { emissive?: number } = {}) {
-  const c = new THREE.Color(color);
-  c.offsetHSL(vary * 0.03, vary * 0.08, vary * 0.05);
-  return inkMaterial({ color: c, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
-}
-
-// Volúmenes facetados reutilizados; la armadura articulada conserva el mando de la pose.
-const cuerpoFacetas = new THREE.IcosahedronGeometry(.5, 1);
-function volumen(geo: THREE.BufferGeometry, m: THREE.Material, x:number,y:number,z:number,
-                 sx:number,sy:number,sz:number) {
-  const mesh = new THREE.Mesh(geo,m);
-  mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
+/**
+ * Seis lotes por enemigo: torso, cara, dos brazos y dos piernas.
+ * Los pivotes, el destello de daño y la pulsación conservan el contrato de animación.
+ */
 export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
-  const b = BUILDS[kind];
-  const vary = Math.sin(seed * 12.9898) * 0.5; // -0.5..0.5, fijo por zombi
-  const skin = ownMat(b.skin, vary);
-  const cloth = ownMat(b.cloth, -vary);
-  const finish = ownMat(0xffffff, vary);
-  finish.vertexColors = true;
-  const mats = [skin, cloth, finish];
-  const bone = kind === 'bruto' ? 0xc7927a : 0xc9bb8d;
+  const b=zombieProfiles[kind];
+  const tint=new THREE.Color(0xffffff);
+  const vary=(Math.sin(seed*12.9898)+1)*.5;
+  tint.lerp(new THREE.Color(0xf1dfef),vary*.38);
+  const paint=inkMaterial({color:tint, vertexColors:true, emissiveIntensity:0});
 
-  const g = new THREE.Group();
-  const inner = new THREE.Group();
-  g.add(inner);
+  const group=new THREE.Group(), inner=new THREE.Group(), torso=new THREE.Group();
+  group.add(inner); inner.add(torso);
+  torso.position.y=b.leg[0];
+  torso.rotation.z=-b.tilt;
+  const body=batch('silueta-'+kind,m=>sculptBody(m,kind),paint);
+  const belly=kind==='hinchado'?new THREE.Group():undefined;
+  if(belly) { belly.add(body); torso.add(belly); }
+  else torso.add(body);
 
-  // Piernas: pivotan en la cadera.
-  const hipY = b.leg[0];
-  const mkLeg = (z: number) => {
-    const p = new THREE.Group();
-    p.position.set(0, hipY, z);
-    const [length, width] = b.leg;
-    p.add(batch('pierna-' + kind, (m) => {
-      m.beam(b.pants,[0,-.015,0],[.037,-length*.53,0],width*.57,width*.43,6);
-      m.beam(b.pants,[.037,-length*.48,0],[-.016,-length*.9,0],width*.44,width*.31,6);
-      m.oval(b.skin,[width*.35,-length*.47,0],[width*.52,width*.66,width*.83]);
-      m.oval(0x23252a,[width*.36,-length+.04,0],[width*1.79,.084,width*1.1]);
-      m.box(0x6a685a,[width*.57,-length+.078,.007],[width*.62,.018,width*.72]);
-    }, finish));
-    inner.add(p);
-    return p;
+  const head=new THREE.Group();
+  head.position.set(b.headOffset[0],b.headOffset[1],0);
+  head.scale.set(1.13,1.14,1.08);
+  head.add(batch('rostro-'+kind,m=>sculptFace(m,kind),paint)); torso.add(head);
+
+  const leg = (side:number) => {
+    const pivot=new THREE.Group();
+    pivot.position.set(0,b.leg[0],b.hip*side);
+    pivot.add(batch('pierna-'+kind+'-'+side,m=>sculptLeg(m,kind,side),paint));
+    inner.add(pivot); return pivot;
   };
-  const legL = mkLeg(b.hipZ);
-  const legR = mkLeg(-b.hipZ);
-
-  // Torso inclinado hacia delante (+X), con cabeza y brazos colgando de él.
-  const torso = new THREE.Group();
-  torso.position.y = hipY;
-  torso.rotation.z = -b.lean;
-  inner.add(torso);
-  const [tx, ty, tz] = b.torso;
-  torso.add(volumen(cuerpoFacetas, cloth, 0, ty*.51, 0, tx*1.25, ty*1.08, tz*1.13));
-  // Camisa rota: se ve la piel por un lado.
-  torso.add(box(tx * 1.02, ty * 0.35, tz * 0.4, skin, 0, ty * 0.3, tz * 0.25));
-  const head = new THREE.Group();
-  // Ojos y frente grandes al estilo de animación: las zonas de impacto no cambian.
-  head.scale.set(1.13, 1.18, kind === 'bruto' ? 1.24 : 1.16);
-  head.position.set(tx * 0.15, ty + b.head * 0.55, 0);
-  head.add(batch('rostro-' + kind, (m) => {
-    const h=b.head, width=kind === 'bruto' ? 1.24 : kind === 'corredor' ? .86 : 1.04;
-    const cheek = kind === 'hinchado' ? 0x828750 : kind === 'bruto' ? 0x68444e : 0x66754a;
-    m.oval(b.skin,[-h*.054,h*.046,0],[h*1.19,h*1.12,h*width]);
-    m.oval(cheek,[h*.20,-h*.126,0],[h*.92,h*.65,h*width*.90]);
-    m.oval(0x39282a,[h*.56,-h*.232,0],[h*.17,h*.235,h*.58]);
-    for (const z of [-.24,.24]) {
-      m.oval(0x362b4c,[h*.489,h*.126,h*z],[h*.254,h*.285,h*.297]);
-      m.oval(0xffefb5,[h*.603,h*.141,h*z],[h*.15,h*.174,h*.137]);
-      m.oval(0x3a2440,[h*.671,h*.124,h*(z+.028)],[h*.043,h*.083,h*.064]);
-      m.beam(b.skin,[h*.37,h*.26,h*(z*.45)],[h*.43,h*.201,h*(z*1.65)],h*.071);
-    }
-    for (const z of [-.18,0,.18])
-      m.oval(bone,[h*.589,-h*.174,h*z],[h*.099,h*.089,h*.076]);
-    m.beam(cheek,[-h*.43,h*.35,h*.19],[h*.31,h*.46,h*.36],h*.085);
-  }, finish));
-  torso.add(head);
-
-  const mkArm = (z: number) => {
-    const p = new THREE.Group();
-    p.position.set(0, ty * 0.88, z);
-    const [length, width] = b.arm;
-    const side = z > 0 ? 1 : -1;
-    p.add(batch('brazo-' + kind + '-' + side, (m) => {
-      m.beam(b.cloth,[0,0,0],[length*.42,-width*.30,0],width*.83,width*.53,7);
-      m.beam(b.skin,[length*.39,-width*.30,0],[length*.835,-width*.03,side*width*.12],width*.48,width*.33,7);
-      m.oval(b.skin,[length*.865,-width*.04,side*width*.12],[width*1.09,width*.73,width*.82]);
-      for (const d of [-.24,.02,.28])
-        m.beam(bone,[length*.89,-width*.017,side*width*.12+width*d],[length, -width*.38,side*width*.12+width*d],width*.12,width*.047,5);
-      if (kind === 'bruto' || side > 0)
-        m.oval(kind === 'bruto' ? 0x7f6d69 : 0x9a8d62,[length*.27,width*.31,0],[length*.37,width*.53,width*1.67]);
-    }, finish));
-    p.rotation.z = b.armRest;
-    torso.add(p);
-    return p;
+  const arm = (side:number) => {
+    const pivot=new THREE.Group();
+    pivot.position.set(.007,b.torso[1]*.83,b.shoulder*side);
+    pivot.rotation.z=b.armRest;
+    pivot.add(batch('brazo-'+kind+'-'+side,m=>sculptArm(m,kind,side),paint));
+    torso.add(pivot); return pivot;
   };
-  const armL = mkArm(b.shoulderZ);
-  const armR = mkArm(-b.shoulderZ);
-
-  let belly: THREE.Object3D | undefined;
-  if (kind === 'bruto') {
-    // Dos hombros desiguales forman una silueta de yunque desde arriba.
-    torso.add(batch('silueta-bruto',s=>{
-      s.oval(0xb9a68d,[-.10,.77,.45],[.63,.32,.49],[.09,0,-.17]);
-      s.oval(0x776b77,[-.02,.76,-.43],[.48,.29,.43]);
-      for(const z of [.29,.50]) s.beam(0xe4c89e,[-.19,.87,z],[-.34,1.04,z+.05],.065,0);
-      s.beam(0x9e8d77,[-.24,.67,-.29],[.16,.83,.31],.072);
-      for(const z of [-.29,.29]) {
-        s.beam(0x76544e,[-.28,.27,z],[-.29,.76,z*.65],.073,.092,6);
-        s.oval(0xbb8874,[-.32,.56,z*.92],[.13,.22,.21]);
-      }
-      for(const y of [.42,.59,.78]) s.oval(0xc29e86,[-.445,y,0],[.126,.18,.235]);
-      s.beam(0x76544e,[.2,.35,-.3],[.35,.72,.3],.063);
-    }));
-    head.position.y=ty+.06; head.position.x=tx*.42;
-  } else if (kind === 'hinchado') {
-    const bg=new THREE.Group();
-    bg.position.set(.10,ty*.45,0);
-    bg.add(volumen(cuerpoFacetas,skin,0,0,0,.91,.85,.96));
-    bg.add(batch('silueta-hinchado',s=>{
-      // Pudrición en racimo, asimétrica y visible desde el techo.
-      for(const [x,y,z,r] of [[-.19,.28,-.20,.19],[.04,.36,-.18,.16],[-.20,.36,.10,.14],[.26,.19,.25,.13],[.34,.04,-.24,.095]])
-        s.oval(0xbee478,[x,y,z],[r*1.22,r,r*.93]);
-      for (const [x,y,z,r] of [[-.36,.16,.05,.22],[-.18,.27,.25,.19],[.03,.26,-.32,.17]]) {
-        s.oval(0x6a8240,[x,y,z],[r*1.17,r,r*1.07]);
-        s.oval(0xd1df7c,[x-.02,y+r*.3,z],[r*.64,r*.44,r*.65]);
-      }
-    },undefined,true));
-    torso.add(bg); belly=bg; head.position.y=ty+.20;
-  } else if (kind === 'corredor') {
-    // Cresta estrecha, con la punta barrida hacia atrás; contrasta con su torso.
-    torso.add(batch('chaqueta-del-corredor',s=>{
-      for(const z of [-.14,.14]) {
-        s.beam(0xd2884c,[-.107,.11,z],[-.154,.44,z*.89],.04,.034);
-        s.oval(0x927c58,[-.076,.468,z],[.194,.14,.139]);
-      }
-      s.beam(0xebe0ab,[-.12,.36,-.132],[-.13,.39,.132],.019);
-    }));
-    head.add(batch('silueta-corredor',s=>{
-      s.oval(0x654534,[-.028,.084,0],[.24,.11,.115]);
-      for(let i=0;i<3;i++) s.beam(0xe7be72,[-.026-i*.032,.111,-.003],
-        [-.11-i*.069,.17-i*.014,-.006],.034-i*.003,0);
-    }));
-  } else {
-    // Capucha desgastada y solapa en diagonal: figura redonda con un hombro caído.
-    torso.add(batch('silueta-comun',s=>{
-      s.oval(0x596c67,[-.064,.43,.105],[.26,.17,.23],[-.21,0,0]);
-      s.beam(0x9ca58b,[-.128,.445,-.165],[.086,.40,.150],.033,.048);
-    }));
-  }
-  return { group: g, inner, torso, head, legL, legR, armL, armR, armRest: b.armRest, mats, belly };
+  return {
+    group, inner, torso, head, legL:leg(1), legR:leg(-1),
+    armL:arm(1), armR:arm(-1), armRest:b.armRest, mats:[paint], belly,
+  };
 }
 
 // ---------- Piezas ----------
