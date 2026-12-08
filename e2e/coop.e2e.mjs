@@ -51,3 +51,17 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
   }
   expect(errors).toEqual([]);
 });
+
+test('pausa real para una partida local y reanuda el mismo reloj', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Jugar en local'}).click();
+  const clock=()=>page.evaluate(()=>window.__us?.session?.game?.state.time);
+  await expect.poll(clock).toBeGreaterThan(0);
+  await page.locator('#pauseSwitch').click();
+  await expect(page.locator('#resume')).toBeVisible();
+  const start=await clock();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  expect(await clock()).toBe(start);
+  await page.locator('#resume').click();
+  await expect.poll(clock).toBeGreaterThan(start);
+});

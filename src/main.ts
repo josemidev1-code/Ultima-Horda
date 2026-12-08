@@ -99,6 +99,7 @@ function currentConfig(): GameConfig {
 }
 
 function showMenu(message = '') {
+  paused = false;
   input.unlock();
   if (!progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
   setMenuBackground();
@@ -206,8 +207,36 @@ function showMenu(message = '') {
 
 hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
-function toggleView() {
+let paused=false;
+const neutralInput = () => ({ mx:0,my:0,aim:yaw,shoot:false,weapon });
+
+function leaveToMenu() {
+  const prior=session;
+  session=null;
+  prior?.dispose();
+  showMenu();
+}
+
+function resume() {
+  paused=false;
+  hud.screen(null);
+}
+
+function togglePause() {
   if (!session || endShown) return;
+  if (paused) {
+    resume();
+  } else {
+    paused=true;
+    input.unlock();
+    input.setPlaying(false);
+    hud.showPause(!(session instanceof LocalSession), resume, leaveToMenu);
+  }
+}
+hud.onPause=togglePause;
+
+function toggleView() {
+  if (!session || endShown || paused) return;
   view = view === 'fps' ? 'top' : 'fps';
   if (view === 'top') input.unlock();
 }
@@ -216,6 +245,7 @@ hud.onToggleView = toggleView;
 function start(sess: Session) {
   session?.dispose();
   session = sess;
+  paused=false;
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -242,6 +272,7 @@ function showEnd(victory: boolean) {
   if (!session) return;
   input.unlock();
   const st = session.game.state;
+  paused=false;
   const s = hud.screen(`
     <div class="card panel">
       <h1>${victory ? 'SEÑAL <span>A SALVO</span>' : 'SEÑAL <span style="color:var(--danger)">PERDIDA</span>'}</h1>
@@ -251,7 +282,7 @@ function showEnd(victory: boolean) {
       <div class="note">Récord en este nivel: oleada ${progress.get(session.game.cfg.mapa.id, session.game.cfg.nivel).best}</div>
       <button class="btn" id="again">Reiniciar partida</button>
       <button class="btn alt" id="menu">Menú principal</button>
-    </div>`);
+    </div>`, victory ? 'victoria' : 'derrota');
   s.querySelector('#again')!.addEventListener('click', restart);
   s.querySelector('#menu')!.addEventListener('click', () => {
     session?.dispose();
@@ -285,6 +316,28 @@ function frame(now: number) {
   last = now;
 
   if (session) {
+    const activeSession=session;
+    if (input.pressed.includes('p') || (paused && input.pressed.includes('escape'))) {
+      togglePause();input.endFrame(); // no propagar teclas de pausa a controles de partida
+    }
+    if (paused) {
+      input.setPlaying(false);
+      // En sala, no congelar latidos, fotos ni órdenes de quien sigue jugando.
+      if (!(activeSession instanceof LocalSession)) {
+        const events=activeSession.tick(dt,neutralInput());
+        if (session===activeSession) {
+          renderer.handleEvents(events);
+          renderer.sync(activeSession.visualState?.() ?? activeSession.game.state,dt,activeSession.smooth);
+          const phase=activeSession.game.state.phase;
+          if ((phase==='victoria' || phase==='derrota') && !endShown) {
+            endShown=true;
+            showEnd(phase==='victoria');
+          }
+        }
+      }
+      renderer.render();
+      input.endFrame();requestAnimationFrame(frame);return;
+    }
     const game = session.game;
     const me = game.state.players.find((p) => p.id === session!.myId);
     if (me && orientOnSpawn) {
