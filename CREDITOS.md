@@ -1,0 +1,13 @@
+# Créditos y licencias
+
+| Recurso | Procedencia | Licencia o distribución |
+|---|---|---|
+| Three.js | Proyecto Three.js, dependencia declarada y fijada en el lockfile. | MIT, conserva el aviso incluido con el paquete. |
+| Supabase JS y Realtime | SDK de Supabase para el transporte y servicio opcional del mismo proveedor. | SDK MIT; el servicio se rige por los términos de Supabase. |
+| Vite y Vitest | Herramientas de desarrollo y pruebas. | MIT. |
+| TypeScript | Microsoft y colaboradores. | Apache-2.0. |
+| Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |
+| Sonidos | Síntesis procedural con Web Audio en `src/audio.ts`. | No se incluyen grabaciones, música ni muestras de terceros. |
+| Tipografía | Familias del sistema del dispositivo definidas en `src/style.css`, con alternativas genéricas. | No se empaquetan ni redistribuyen archivos de fuente. |
+
+El uso de una referencia de diseño no concede ni requiere por sí solo incorporar sus assets. Si se añade un GLB u otro recurso externo, registrar ruta, autor, origen y licencia antes de integrarlo.
