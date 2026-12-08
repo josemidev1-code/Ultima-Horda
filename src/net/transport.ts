@@ -10,6 +10,8 @@ export interface Transport {
   connect(): Promise<void>;
   send(event: string, payload: unknown): void;
   on(event: string, cb: Handler): void;
+  /** Opcional: no cerrar el canal de red antes de iniciar el último envío. */
+  despedir?(event:string,payload:unknown): void;
   close(): void;
 }
 

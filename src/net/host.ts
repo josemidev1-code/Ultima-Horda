@@ -3,10 +3,12 @@ import type { PhysicsFactory, PlayerPhysics } from '../fisica';
 // Todas las órdenes de construir pasan por aquí, en orden, así que si los dos jugadores intentan
 // construir en la misma casilla solo se acepta la primera y solo se cobra una vez.
 import { Game } from '../sim/game';
+import { crearCheckpoint } from '../sim/checkpoint';
+import { EleccionRelevo, type Mandato } from './relevo';
 import { CONFIG, type GameConfig } from '../config';
 import type { BuildBlock, Command, GameEvent, PlayerInput, PlayerState } from '../sim/types';
 import { FIXED_DT, type Session } from './session';
-import { packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady } from './protocol';
+import { newPeerId, packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady, type MsgAdios } from './protocol';
 import type { Transport } from './transport';
 
 export class HostSession implements Session {
@@ -17,6 +19,8 @@ export class HostSession implements Session {
   onPeerChange?: (connected: boolean) => void;
 
   private physics?: PlayerPhysics;
+  private closed=false;
+  private mandato:Mandato;
   private acc = 0;
   private snapAcc = 0;
   private snapSeq = 0;
@@ -35,17 +39,19 @@ export class HostSession implements Session {
     readonly room: string,
     readonly myId: string,
     cfg: GameConfig = CONFIG,
-    settings?: PhysicsFactory | { lobby?: boolean; physics?: PhysicsFactory },
+    settings?: PhysicsFactory | { lobby?: boolean; physics?: PhysicsFactory; heredada?:{game:Game; mandato:Mandato; anterior:PlayerState} },
   ) {
     const options = typeof settings === 'function' ? { physics:settings } : settings;
     this.waiting = options?.lobby === true;
-    this.game = new Game(cfg);
+    this.game = options?.heredada?.game ?? new Game(cfg);
+    this.mandato=options?.heredada?.mandato ?? {sala:this.room,partida:newPeerId(),epoca:0,anfitrion:this.myId,suplente:null};
+    if(options?.heredada) this.reservado={...options.heredada.anterior,slot:1};
     this.physics = options?.physics?.(this.game);
     this.game.resolvePlayerMove = this.physics?.move;
-    this.game.reset();
-    this.game.addPlayer(myId, 0);
+    if (!options?.heredada) { this.game.reset(); this.game.addPlayer(myId, 0); }
 
     transport.on('hola', (m: MsgHello) => {
+      if (this.closed || !m || typeof m.from!=='string' || !m.from || m.from.length>128 || m.from===this.myId) return;
       if (this.guestId && this.guestId !== m.from) {
         transport.send('llena', { to: m.from });
         return;
@@ -57,23 +63,24 @@ export class HostSession implements Session {
         this.game.state.players.push({...this.reservado,slot:1});
       } else this.game.addPlayer(m.from, 1);
       if (isNew) this.reservado = null;
-      transport.send('bienvenida', { to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, lobby: this.waiting });
+      this.mandato={...this.mandato,suplente:m.from};
+      transport.send('bienvenida', { mandato: this.mandato, to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, lobby: this.waiting });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
     });
     transport.on('lobby-ready', (m: MsgLobbyReady) => {
-      if (!this.waiting || m.from !== this.guestId || typeof m.ready !== 'boolean') return;
+      if (this.closed || !this.waiting || m.from !== this.guestId || typeof m.ready !== 'boolean') return;
       this.guestSeen = this.clock;
       this.changeLobby(1, m.ready);
     });
     transport.on('entrada', (m: MsgInput) => {
-      if (m.from !== this.guestId) return;
+      if (this.closed || m.from !== this.guestId) return;
       this.guestSeen = this.clock;
       if (this.waiting) return;
       this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot, weapon: m.weapon };
     });
     transport.on('orden', (m: MsgCmd) => {
-      if (m.from !== this.guestId) return;
+      if (this.closed || m.from !== this.guestId) return;
       this.guestSeen = this.clock;
       if (this.waiting) return;
       // El anfitrión no se fía del slot que manda el invitado.
@@ -112,8 +119,9 @@ export class HostSession implements Session {
 
   private applyCmd(cmd: Command) {
     const before = this.game.state.events.length;
+    const resetting = cmd.t === 'reiniciar' && (this.game.state.phase === 'victoria' || this.game.state.phase === 'derrota');
     const r = this.game.apply(cmd);
-    if (r.ok && cmd.t === 'reiniciar') this.reservado = null;
+    if (r.ok && resetting) this.reservado = null;
     const evs = this.game.state.events.slice(before);
     this.pending.push(...evs);
     this.unsent.push(...evs);
@@ -127,6 +135,7 @@ export class HostSession implements Session {
     this.game.removePlayer(this.guestId);
     this.game.state.ready = this.game.state.ready.filter(slot => slot !== 1);
     this.guestId = null;
+    this.mandato={...this.mandato,suplente:null};
     this.readySlots.delete(1);
     this.guestInput = { mx:0,my:0,aim:0,shoot:false };
     this.sendSnapshot();
@@ -134,6 +143,7 @@ export class HostSession implements Session {
   }
 
   tick(dt: number, input: PlayerInput) {
+    if (this.closed) return [];
     this.clock += dt;
     if (this.guestId && this.clock - this.guestSeen > TIMEOUT_S) this.dropGuest();
 
@@ -166,13 +176,14 @@ export class HostSession implements Session {
   }
 
   private sendSnapshot() {
-    const msg: MsgSnap = { seq: ++this.snapSeq, s: packState(this.game.state), e: this.unsent, ...(this.waiting ? { lobby: [...this.readySlots] } : {}) };
+    const {partida,epoca,anfitrion}=this.mandato;
+    const msg: MsgSnap = { sello:{partida,epoca,anfitrion}, seq: ++this.snapSeq, s: packState(this.game.state), e: this.unsent, ...(this.waiting ? { lobby: [...this.readySlots] } : {}) };
     this.unsent = [];
     this.transport.send('foto', msg);
   }
 
   send(cmd: Command) {
-    if (this.waiting) return;
+    if (this.closed || this.waiting) return;
     const r = this.applyCmd(cmd);
     if (cmd.t === 'construir') this.onBuildResult?.(r.ok, r.reason);
   }
@@ -184,8 +195,18 @@ export class HostSession implements Session {
   }
 
   dispose() {
+    if(this.closed) return;
+    this.closed=true;
+    const msg:MsgAdios={from:this.myId};
+    if(this.guestId) {
+      const eleccion=new EleccionRelevo(this.mandato);
+      const marca={...this.mandato,secuencia:++this.snapSeq};
+      if(eleccion.registrar(marca)) Object.assign(msg,{
+        to:this.guestId,marca,checkpoint:crearCheckpoint(this.game),lobby:this.waiting,
+      });
+    }
     this.physics?.dispose();
-    this.transport.send('adios', { from: this.myId });
-    this.transport.close();
+    if(this.transport.despedir) this.transport.despedir('adios',msg);
+    else {this.transport.send('adios',msg);this.transport.close();}
   }
 }

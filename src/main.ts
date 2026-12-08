@@ -207,6 +207,16 @@ function showMenu(message = '') {
     msg.textContent = 'Buscando la sala…';
     try {
       const guest = await GuestSession.join(makeTransport(room), room, roomPeerId(room));
+      guest.onHandoff=async take=>{
+        try {
+          const physics=await loadPhysics();
+          if(session!==guest) return;
+          const successor=take(physics);
+          successor.onPeerChange=c=>hud.toast(c?'Tu compañero se ha unido':'Tu compañero se ha ido');
+          start(successor,true);
+          hud.toast('Has heredado la sala. Conservas la radio, la partida y el código.');
+        } catch { if(session===guest) guest.onLost?.(); }
+      };
       guest.onLost = () => {
         session?.dispose();
         session = null;
@@ -271,12 +281,12 @@ function toggleView() {
 }
 hud.onToggleView = toggleView;
 
-function start(sess: Session) {
+function start(sess: Session, heredada=false) {
   session?.dispose();
   session = sess;
   paused=false;
   waitingLobby=!!sess.lobby;
-  rankingRunId=newRankingRun();
+  if (!heredada) rankingRunId=newRankingRun();
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -614,3 +624,6 @@ const ultimaSenal = {
 };
 declare global { interface Window { ultimaSenal: typeof ultimaSenal } }
 window.ultimaSenal = ultimaSenal;
+
+// En salida voluntaria se cede la autoridad. El navegador no garantiza entrega si se mata su proceso.
+window.addEventListener('pagehide', e => { if (!e.persisted) session?.dispose(); });

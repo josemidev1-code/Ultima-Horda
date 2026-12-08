@@ -50,6 +50,16 @@ export class SupabaseTransport implements Transport {
     this.handlers.set(event, list);
   }
 
+  despedir(event:string,payload:unknown) {
+    const ch=this.channel;
+    if (!ch) return;
+    let closed=false;
+    const finish=()=>{ if(closed)return; closed=true; clearTimeout(timer); this.close(); };
+    const timer=setTimeout(finish,1500);
+    // Confirmación de envío del transporte, no de recepción por el otro navegador.
+    void ch.send({type:'broadcast',event,payload}).then(finish,finish);
+  }
+
   close() {
     if (this.channel && client) void client.removeChannel(this.channel);
     this.channel = null;

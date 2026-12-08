@@ -3,7 +3,6 @@ import {CONFIG} from '../src/config';
 import {HostSession} from '../src/net/host';
 import {GuestSession} from '../src/net/guest';
 import {MemoryBus,MemoryTransport} from '../src/net/transport';
-const idle={mx:0,my:0,aim:0,shoot:false};
 async function join(bus:MemoryBus,id:string) {
   const connecting=GuestSession.join(new MemoryTransport(bus),'ABCDE',id);
   for(let i=0;i<8;i++){await Promise.resolve();bus.flush();}
@@ -22,4 +21,20 @@ it('si sale el invitado y vuelve a la misma sala, conserva identidad, munición,
   const reconnected=await join(bus,'b');
   expect(host.game.state.players.find(p=>p.id==='b')).toMatchObject({slot:1,x:8.75,y:9.25,ammo:{escopeta:3}});
   expect(reconnected.game.state.wave).toBe(8);reconnected.dispose();bus.flush();host.dispose();
+});
+
+it('una desconexión sin despedida libera el hueco por tiempo de espera, sin reiniciar la misión',async()=>{
+  const {bus,host,guest}=await room();
+  host.game.state.wave=2;
+  const previous=structuredClone(host.game.state.players[1]);
+  bus.members[1].close(); // corte de transporte, no dispose() de la sesión
+  const idle={mx:0,my:0,aim:0,shoot:false};
+  for(let i=0;i<75;i++){host.tick(.1,idle);bus.flush();}
+  expect(host.hasGuest).toBe(false);
+  host.send({t:'reiniciar'}); // no se puede reiniciar en preparación
+  const b=await join(bus,'b');
+  expect(b.game.state.wave).toBe(2); expect(host.game.state.players[1].ammo).toEqual(previous.ammo);
+  // El transporte anterior ya no forma parte del bus: no emitir una despedida tardía.
+  expect(guest.myId).toBe(b.myId);
+  b.dispose();bus.flush();host.dispose();
 });

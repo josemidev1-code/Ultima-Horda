@@ -1,5 +1,7 @@
 // Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
 import type { PieceKind, WeaponKind, ZombieKind } from '../config';
+import type { Checkpoint } from '../sim/checkpoint';
+import type { Mandato, MarcaCheckpoint } from './relevo';
 import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
 
 export const SNAPSHOT_HZ = 15;
@@ -36,7 +38,10 @@ export function roomPeerId(room: string): string {
 export interface MsgHello {
   from: string;
 }
+export type Sello = Pick<Mandato, 'partida' | 'epoca' | 'anfitrion'>;
+export interface MsgAdios { from: string; to?:string; marca?:MarcaCheckpoint; checkpoint?:Checkpoint; lobby?:boolean }
 export interface MsgWelcome {
+  mandato?: Mandato;
   lobby?: boolean;
   to: string;
   slot: number;
@@ -64,6 +69,7 @@ export interface MsgCmdResult {
 export interface MsgLobbyReady { from: string; ready: boolean }
 
 export interface MsgSnap {
+  sello?: Sello;
   /** Presente solo antes de que el anfitrión arranque la partida. */
   lobby?: number[];
   /** Crece durante toda la sesión, incluso al reiniciar una partida. */

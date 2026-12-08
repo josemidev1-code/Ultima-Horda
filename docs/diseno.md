@@ -236,7 +236,13 @@ Los zombis y los jugadores no se atraviesan: se empujan entre sí.
 
 El anfitrión manda fotos con su tiempo de simulación. El invitado conserva como máximo 12 muestras de **poses** y dibuja al compañero y a los zombis entre las dos que rodean el instante visual, unos 100 ms por detrás. Si faltan fotos, mantiene la última posición: no predice ataques ni extrapola. Un reinicio o una interrupción de más de medio segundo descarta el historial. No mezcla teletransportes, no vuelve a dibujar muertos y los nuevos aparecen cuando se alcanza su muestra. El movimiento propio usa la predicción local; el HUD, la chatarra, las órdenes y la vida de la radio usan el estado más reciente del anfitrión.
 
-La prueba `tests/interpolation.test.ts` compara la pose presentada con las fotos originales, simula llegada irregular y verifica la integración con una sesión invitada. Esta parte de R8 no implementa por sí sola reconexión, relevo ni ranking.
+La prueba `tests/interpolation.test.ts` compara la pose presentada con las fotos originales, simula llegada irregular y verifica la integración con una sesión invitada. La foto de dibujo no se usa para reconstruir reglas: le faltan la cola detallada y el RNG.
+
+**Volver a la sala.** El invitado puede entrar con el mismo código tras salir o perder la conexión. La misma pestaña conserva una identidad por sala en `sessionStorage`; si sigue libre su plaza, el anfitrión recupera su última posición, arma y munición. El mundo sigue corriendo. Otro navegador o pestaña sin esa identidad entra como compañero nuevo y comparte el estado del equipo, no la mochila anterior. Reiniciar después de ganar o perder sí borra la reserva.
+
+**Ceder el mando.** Si el anfitrión pulsa *Abandonar sala* con el compañero conectado, envía al suplente designado un checkpoint completo de reglas, no una foto visual. El sucesor conserva radio, defensas, cola, RNG, tiempos, proyectiles y equipo; reconstruye la física local y sigue en el mismo código. El anfitrión anterior puede volver como invitado. Si estaban en el vestíbulo, se vuelve a esperar a dos listos. La elección comprueba sala, partida, época y secuencia para no duplicar el relevo. El mismo mecanismo se intenta al cerrar la pestaña, pero la entrega de esa última despedida no está garantizada si se mata el proceso, se va la luz o se corta la red. Sin confirmación no se elige un segundo anfitrión automáticamente durante una partición. No es un sistema antitrampas ni un servidor de consenso.
+
+Para reproducir el recorrido en dos ventanas: `npm run test:e2e -- relevo.e2e.mjs`. Las pruebas `tests/relevo-sesion.test.ts` y `tests/reconexion-sesion.test.ts` comprueban además inventario, tiempo, cola, RNG, reinicio y reingreso sin depender de Supabase.
 
 ## Configuración
 
