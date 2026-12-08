@@ -40,3 +40,36 @@ describe('reparto GLB creado con Blender',()=>{
     expect(actorAssetUrl('operador-1','./')).toBe('./models/operador-1.glb');
   });
 });
+
+describe('las entidades del juego gobiernan el mezclador real',()=>{
+  it('un corredor cambia Run → Hit → Attack acompasado → Die sin mutar el estado',async()=>{
+    const {makeZombie}=await import('../src/render/models');
+    const {createZombieMotion,poseZombie,beginZombieFall}=await import('../src/render/zombieMotion');
+    const z={id:4,kind:'corredor',x:0,y:0,hp:100,maxHp:100,attackCd:0,mode:'andar',slowed:false,slowTimer:0,heading:0};
+    const r=makeZombie(z.kind,z.id), m=createZombieMotion(z);
+    r.skin.bind(await asset(z.kind));
+    for(let i=0;i<36;i++){r.group.position.x=z.x+=.035;poseZombie(r,m,z,1,1/60);}
+    expect(r.skin.actions.Run.getEffectiveWeight()).toBeCloseTo(1);
+    z.hp=78;poseZombie(r,m,z,1,1/60);
+    expect(r.skin.actions.Hit.getEffectiveWeight()).toBeGreaterThan(0);
+    z.mode='barricada';z.attackCd=.25;const snapshot=JSON.stringify(z);
+    for(let i=0;i<36;i++)poseZombie(r,m,z,1,1/60);
+    expect(r.skin.actions.Attack.time/r.skin.actions.Attack.getClip().duration).toBeCloseTo(.75);
+    expect(JSON.stringify(z)).toBe(snapshot);
+    const fall=beginZombieFall(r,z.kind,z.id);
+    for(let i=0;i<115;i++)fall(1-i/115);
+    expect(r.skin.actions.Die.paused).toBe(true);
+    expect(r.skin.mesh.visible).toBe(true);
+  });
+  it('acopla el arma del compañero al esqueleto y anima únicamente su disparo confirmado',async()=>{
+    const {makePlayer}=await import('../src/render/models');
+    const a=makePlayer(1);a.skin.bind(await asset('operador-1'));
+    expect(a.weapon.parent.name).toBe('ForearmL');
+    expect(a.groundMark.visible).toBe(true);expect(a.face.visible).toBe(false);
+    for(let i=0;i<30;i++)a.animate(1/60);
+    expect(a.skin.actions.Attack.isRunning()).toBe(false);
+    a.fire();a.animate(1/60);expect(a.skin.actions.Attack.getEffectiveWeight()).toBeGreaterThan(0);
+    for(let i=0;i<55;i++)a.animate(1/60);
+    expect(a.skin.actions.Idle.getEffectiveWeight()).toBeCloseTo(1);
+  });
+});

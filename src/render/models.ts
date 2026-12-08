@@ -1,4 +1,5 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
+import { SkeletalActor } from './skeletalActor';
 import * as THREE from 'three';
 import { batch } from './modelBatch';
 import { OperatorRig } from './operators';
@@ -50,6 +51,7 @@ export function makePlayer(slot: number) {
 // ---------- Zombis: tamaño, silueta y color distintos ----------
 export interface ZombieRig {
   group: THREE.Group;
+  skin: SkeletalActor;
   /** Todo el cuerpo: se balancea, embiste y se cae. */
   inner: THREE.Group;
   torso: THREE.Group;
@@ -103,10 +105,12 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
     pivot.add(batch('brazo-'+kind+'-'+side,m=>sculptArm(m,kind,side),paint));
     torso.add(pivot); return pivot;
   };
-  return {
-    group, inner, torso, head, legL:leg(1), legR:leg(-1),
-    armL:arm(1), armR:arm(-1), armRest:b.armRest, mats:[paint], belly,
-  };
+  const legL=leg(1), legR=leg(-1), armL=arm(1), armR=arm(-1);
+  const originals:THREE.Object3D[]=[];
+  inner.traverse(o=>{if((o as THREE.Mesh).isMesh)originals.push(o);});
+  const skin=new SkeletalActor(kind,inner,paint,originals);
+  group.addEventListener('removed',()=>{skin.dispose();paint.dispose();}); skin.load();
+  return { group, inner, torso, head, legL, legR, armL, armR, skin, armRest:b.armRest, mats:[paint], belly };
 }
 
 // ---------- Piezas ----------

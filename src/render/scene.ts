@@ -601,6 +601,7 @@ export class Renderer {
   handleEvents(events: GameEvent[]) {
     for (const ev of events) {
       if (ev.t === 'disparo') {
+        for (const p of this.players.values()) if (p.slot === ev.slot) p.fire();
         const mine = this.isMine(ev.slot);
         if (mine) {
           this.feel.shot(ev.weapon);

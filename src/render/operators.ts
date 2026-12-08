@@ -1,3 +1,5 @@
+import { SkeletalActor } from './skeletalActor';
+import { inkMaterial } from './cartoon';
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { batch, type Sculpture } from './modelBatch';
 
@@ -123,6 +125,11 @@ function paintArm(m:Sculpture,v:Look,side:number){
 
 /** Aro separado del cuerpo, seis pivotes visuales y un soporte estable de equipo. */
 export class OperatorRig extends Group {
+  readonly skin:SkeletalActor;
+  readonly slot:number;
+  private firing=0;
+  private skinSpeed=0;
+  private running=false;
   readonly upper=new Group();
   readonly head=new Group();
   readonly face:Mesh;
@@ -139,7 +146,7 @@ export class OperatorRig extends Group {
   private field:boolean;
   private upperY:number;
   constructor(slot:number, color:number){
-    super();
+    super();this.slot=slot;
     const profile=slot&1, field=profile===0, v=looks[profile];
     this.field=field; this.upperY=v.leg-.023;
     this.upper.position.y=this.upperY; this.add(this.upper);
@@ -170,7 +177,15 @@ export class OperatorRig extends Group {
     this.groundMark.name='aro-companero';
     this.groundMark.rotation.x=-Math.PI/2; this.groundMark.position.y=.03;
     this.add(this.groundMark);
+    const original:Mesh[]=[];
+    this.traverse(o=>{if(o instanceof Mesh && o!==this.groundMark)original.push(o);});
+    const paint=inkMaterial({vertexColors:true});
+    this.skin=new SkeletalActor(profile?'operador-1':'operador-0',this,paint,original,this.weapon);
+    this.addEventListener('removed',()=>{this.skin.dispose();paint.dispose();});
+    this.skin.load();
   }
+  /** El compañero sólo muestra el fogonazo corporal tras un disparo confirmado. */
+  fire(){this.firing=.28;}
   animate(dt:number,reducedMotion=false) {
     const d=Math.min(Math.max(0,dt),.1), x=this.position.x, z=this.position.z;
     const distance=this.lastX===undefined?0:Math.hypot(x-this.lastX,z-this.lastZ);
@@ -179,6 +194,18 @@ export class OperatorRig extends Group {
     if(regular) this.phase+=distance*(this.field?6.6:7.6);
     const speed=d>0 && regular?Math.min(1,distance/(d*(this.field?1.7:1.55))):0;
     this.moving+=(speed-this.moving)*(1-Math.exp(-11*d));
+    this.firing=Math.max(0,this.firing-d);
+    if(this.skin.ready){
+      const speed=d>0 && regular?distance/d:0;
+      this.skinSpeed+=(speed-this.skinSpeed)*(1-Math.exp(-9*d));
+      this.running=this.skinSpeed>(this.running?2.65:3.15);
+      const clip=this.firing>0?'Attack':this.moving<.12?'Idle':this.running?'Run':'Walk';
+      // El disparo del operador es una ráfaga corta, sin repetir la acción ni mover la mira.
+      this.skin.play(clip,clip==='Idle'?1:Math.max(.7,Math.min(2.1,this.skinSpeed/2.5)),
+        clip==='Attack'?1-this.firing/.28:undefined,reducedMotion);
+      this.skin.step(d);
+      return;
+    }
     const wave=Math.sin(this.phase)*this.moving, slow=reducedMotion?.38:1;
     this.legL.rotation.z=wave*(this.field?.63:.74);
     this.legR.rotation.z=-wave*(this.field?.63:.74);

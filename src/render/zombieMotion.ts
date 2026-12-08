@@ -90,6 +90,13 @@ export function poseZombie(
       mat.emissiveIntensity = m.hit * (reducedMotion ? .29 : .78);
     }
   }
+  if(r.skin.ready){
+    const clip=m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
+    const rate=clip==='Walk'||clip==='Run'?Math.max(.45,Math.min(1.7,(d?traveled/d:0)/style.reach)):1;
+    // Hit progresa con el reloj de su propio clip, ataque con la fase de la simulación.
+    r.skin.play(clip,rate,clip==='Attack'?phase:undefined,reducedMotion);
+    r.skin.step(d);
+  }
   if (r.belly) {
     const swell = acting * (.058 * Math.sin(m.age * 4.8 + z.id) + .05 * moving * counter);
     r.belly.scale.set(1 + swell, 1 - swell * .45, 1 + swell * .92);
@@ -104,6 +111,20 @@ export function beginZombieFall(r: ZombieRig, kind: ZombieKind, id: number) {
   const side = id % 2 ? 1 : -1;
   const sx=r.torso.scale.x, sy=r.torso.scale.y, sz=r.torso.scale.z;
   for (const mat of r.mats) mat.emissiveIntensity = 0;
+  if(r.skin.ready){
+    r.skin.play('Die');
+    let elapsed=0;
+    return (lifeFraction:number)=>{
+      const t=2.2*(1-clamp(lifeFraction));
+      r.skin.step(Math.max(0,t-elapsed)); elapsed=t;
+      // Blender anima la caída completa; no duplicarla con la inclinación del fallback.
+      const level=smooth(t/.2);
+      r.inner.rotation.set(roll*(1-level),0,pitch*(1-level));
+      r.inner.position.y=y*(1-level)-.72*smooth((t-1.4)/.8);
+    };
+  }
+  // Si muere durante la descarga, no sustituir el cadáver por una piel en reposo.
+  r.skin.dispose();
   return (lifeFraction: number) => {
     const t = 2.2 * (1 - clamp(lifeFraction));
     const u = clamp(t / gait[kind].fall);
