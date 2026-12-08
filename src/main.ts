@@ -435,7 +435,7 @@ function frame(now: number) {
     sfx.setVolume(preferences.volume);
     const presentationYaw = fps ? yaw : TACTICAL_FORWARD;
     sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
-    renderer.sync(st, dt, session.smooth);
+    renderer.sync(session.visualState?.() ?? st, dt, session.smooth);
     hud.update(st, selected ?? weapon, me, dt, presentationYaw);
     hud.net(session.status());
     hud.view(fps, input.looking, !endShown);

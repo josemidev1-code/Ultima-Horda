@@ -232,6 +232,12 @@ Las balas y los cohetes pasan por encima de las barricadas pero no atraviesan mu
 Apuntar arriba o abajo no cambia a quién das: cuenta la dirección horizontal de la mira.
 Los zombis y los jugadores no se atraviesan: se empujan entre sí.
 
+### Cómo se ve una sala en el invitado (R8)
+
+El anfitrión manda fotos con su tiempo de simulación. El invitado conserva como máximo 12 muestras de **poses** y dibuja al compañero y a los zombis entre las dos que rodean el instante visual, unos 100 ms por detrás. Si faltan fotos, mantiene la última posición: no predice ataques ni extrapola. Un reinicio o una interrupción de más de medio segundo descarta el historial. No mezcla teletransportes, no vuelve a dibujar muertos y los nuevos aparecen cuando se alcanza su muestra. El movimiento propio usa la predicción local; el HUD, la chatarra, las órdenes y la vida de la radio usan el estado más reciente del anfitrión.
+
+La prueba `tests/interpolation.test.ts` compara la pose presentada con las fotos originales, simula llegada irregular y verifica la integración con una sesión invitada. Esta parte de R8 no implementa por sí sola reconexión, relevo ni ranking.
+
 ## Configuración
 
 Todos los números (velocidades, vidas, daños, costes, oleadas, tiempos y el mapa) están en

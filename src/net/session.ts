@@ -2,7 +2,7 @@
 // navegador; como invitado solo se muestra lo que manda el anfitrión.
 import { CONFIG, type GameConfig, type PieceKind } from '../config';
 import { Game } from '../sim/game';
-import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
+import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
 
 export const FIXED_DT = 1 / 60;
 
@@ -12,6 +12,8 @@ export interface Session {
   readonly mySlot: number;
   /** Suavizado del render (1 = sin interpolar). */
   readonly smooth: number;
+  /** Solo para dibujar: jamás usar como fuente de reglas, HUD u órdenes. */
+  visualState?(): GameState;
   tick(dt: number, input: PlayerInput): GameEvent[];
   send(cmd: Command): void;
   /** Mensaje de estado de red para la interfaz (null en local). */

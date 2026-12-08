@@ -1,5 +1,6 @@
 // Invitado: no decide nada. Envía sus controles y órdenes y dibuja la foto del anfitrión.
 // Solo predice su propio movimiento para que el control no se sienta con retraso.
+import { SnapshotBuffer } from './interpolation';
 import { Game, resolveCircle } from '../sim/game';
 import { buildConfig } from '../maps';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
@@ -13,7 +14,8 @@ export class GuestSession implements Session {
   game = new Game();
   private welcomed = false;
   readonly mySlot = 1;
-  readonly smooth = 0.35;
+  readonly smooth = 1; // las poses remotas ya están interpoladas entre dos fotos
+  private readonly poses = new SnapshotBuffer();
   onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
   onLost?: () => void;
 
@@ -49,6 +51,7 @@ export class GuestSession implements Session {
           this.pred.y += (srv.y - this.pred.y) * 0.15;
         }
       }
+      this.poses.push(next, this.clock);
       this.game.setState(next);
       this.events.push(...m.e);
     });
@@ -133,6 +136,8 @@ export class GuestSession implements Session {
     this.events = [];
     return out;
   }
+
+  visualState() { return this.poses.sample(this.game.state,this.myId,this.clock); }
 
   send(cmd: Command) {
     this.transport.send('orden', { from: this.myId, req: this.req++, cmd });
