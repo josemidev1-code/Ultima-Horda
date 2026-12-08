@@ -1,3 +1,4 @@
+import type { PhysicsFactory, PlayerPhysics } from '../fisica';
 // Una "sesión" decide quién ejecuta las reglas. En local y como anfitrión las ejecuta este
 // navegador; como invitado solo se muestra lo que manda el anfitrión.
 import { CONFIG, type GameConfig, type PieceKind } from '../config';
@@ -30,11 +31,14 @@ export class LocalSession implements Session {
   readonly mySlot = 0;
   readonly smooth = 1;
   onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
+  private physics?: PlayerPhysics;
   private acc = 0;
   private pending: GameEvent[] = [];
 
-  constructor(cfg: GameConfig = CONFIG) {
+  constructor(cfg: GameConfig = CONFIG, physics?: PhysicsFactory) {
     this.game = new Game(cfg);
+    this.physics = physics?.(this.game);
+    this.game.resolvePlayerMove = this.physics?.move;
     this.game.reset();
     this.game.addPlayer(this.myId, 0);
   }
@@ -62,7 +66,7 @@ export class LocalSession implements Session {
     return null;
   }
 
-  dispose() {}
+  dispose() { this.physics?.dispose(); }
 }
 
 export function buildCmd(slot: number, kind: PieceKind, cx: number, cy: number): Command {

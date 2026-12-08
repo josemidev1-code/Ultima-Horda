@@ -1,3 +1,4 @@
+import type { PhysicsFactory, PlayerPhysics } from '../fisica';
 // Anfitrión: ejecuta las reglas (oleadas, zombis, daño, colocaciones) y envía la foto al invitado.
 // Todas las órdenes de construir pasan por aquí, en orden, así que si los dos jugadores intentan
 // construir en la misma casilla solo se acepta la primera y solo se cobra una vez.
@@ -15,6 +16,7 @@ export class HostSession implements Session {
   onBuildResult?: (ok: boolean, reason?: BuildBlock) => void;
   onPeerChange?: (connected: boolean) => void;
 
+  private physics?: PlayerPhysics;
   private acc = 0;
   private snapAcc = 0;
   private snapSeq = 0;
@@ -32,10 +34,13 @@ export class HostSession implements Session {
     readonly room: string,
     readonly myId: string,
     cfg: GameConfig = CONFIG,
-    options: { lobby?: boolean } = {},
+    settings?: PhysicsFactory | { lobby?: boolean; physics?: PhysicsFactory },
   ) {
-    this.waiting = options.lobby === true;
+    const options = typeof settings === 'function' ? { physics:settings } : settings;
+    this.waiting = options?.lobby === true;
     this.game = new Game(cfg);
+    this.physics = options?.physics?.(this.game);
+    this.game.resolvePlayerMove = this.physics?.move;
     this.game.reset();
     this.game.addPlayer(myId, 0);
 
@@ -171,6 +176,7 @@ export class HostSession implements Session {
   }
 
   dispose() {
+    this.physics?.dispose();
     this.transport.send('adios', { from: this.myId });
     this.transport.close();
   }

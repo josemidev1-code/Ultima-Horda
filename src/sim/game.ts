@@ -13,7 +13,11 @@ function rand(state: GameState) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/** Punto resuelto por la autoridad; sin dependencias de navegador ni física externa. */
+export type PlayerResolver = (x: number, y: number, dx: number, dy: number) => { x: number; y: number };
+
 export class Game {
+  resolvePlayerMove?: PlayerResolver;
   readonly cfg: GameConfig;
   readonly map: YardMap;
   state!: GameState;
@@ -372,12 +376,10 @@ export class Game {
       p.cooldown = Math.max(0, p.cooldown - dt);
       if (!inp) continue;
       const len = Math.hypot(inp.mx, inp.my);
-      if (len > 0.01) {
-        const k = Math.min(1, len);
-        p.x += (inp.mx / len) * k * this.moveSpeed() * dt;
-        p.y += (inp.my / len) * k * this.moveSpeed() * dt;
-      }
-      const r = resolveCircle(p.x, p.y, P.radio, this.blockedForMovers);
+      const d = len > 0.01 ? Math.min(1, len) / len * this.moveSpeed() * dt : 0;
+      const dx = inp.mx * d, dy = inp.my * d;
+      const r = this.resolvePlayerMove?.(p.x, p.y, dx, dy) ??
+        resolveCircle(p.x + dx, p.y + dy, P.radio, this.blockedForMovers);
       p.x = r.x;
       p.y = r.y;
       p.aim = inp.aim;
@@ -631,6 +633,7 @@ export class Game {
     // Zombis y jugadores no se atraviesan: se empujan entre sí (el zombi grande empuja más).
     const pr = this.cfg.jugador.radio;
     for (const p of s.players) {
+      const startX = p.x, startY = p.y;
       for (const z of zs) {
         const zr = this.cfg.zombis[z.kind].radio;
         const dx = z.x - p.x;
@@ -646,7 +649,8 @@ export class Game {
           p.y -= (dy / d) * push * (1 - wz);
         }
       }
-      const rp = resolveCircle(p.x, p.y, pr, this.blockedForMovers);
+      const rp = this.resolvePlayerMove?.(startX, startY, p.x - startX, p.y - startY) ??
+        resolveCircle(p.x, p.y, pr, this.blockedForMovers);
       p.x = rp.x;
       p.y = rp.y;
     }
