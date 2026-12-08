@@ -338,7 +338,12 @@ function frame(now: number) {
       const target = buildAim(pick, me);
       // No imprimir una orden de colocar encima del aviso de captura.
       const showTip = !fps || input.looking;
-      if (pick && target.state === 'target') {
+      const occluded = fps && pick && target.state === 'target' && !game.map.staticBlocked(pick.cx, pick.cy)
+        && renderer.buildOccluded(pick.x, pick.y);
+      if (occluded) {
+        renderer.setGhost(null, 0, 0, null);
+        hud.tip(tipAt.x, tipAt.y, showTip ? 'Hay un obstáculo · busca línea de visión' : null, true, fps);
+      } else if (pick && target.state === 'target') {
         const block = game.canBuild(selected, pick.cx, pick.cy);
         renderer.setGhost(selected, pick.cx, pick.cy, block);
         const piece = game.cfg.piezas[selected];

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { crearAmbiente } from './ambiente';
 import { obstaculoVisual } from './obstaculos';
 import { crearPerimetro } from './perimetro';
+import { FpsBuildSight } from './fpsBuildSight';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
 import { YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
@@ -25,6 +26,7 @@ export class Renderer {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private raycaster = new THREE.Raycaster();
+  private buildSight!: FpsBuildSight;
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   private players = new Map<string, THREE.Group>();
@@ -203,8 +205,20 @@ export class Renderer {
     outside.receiveShadow = true;
     this.world.add(outside);
 
-    this.world.add(crearPerimetro(this.map, this.cfg.mapa));
-    this.cfg.mapa.obstaculos.forEach((_, i) => this.world.add(obstaculoVisual(this.cfg.mapa, i)));
+    this.buildSight = new FpsBuildSight(W, H);
+    const perimeter = crearPerimetro(this.map, this.cfg.mapa);
+    this.world.add(perimeter);
+    // El perímetro es un único lote por mapa; sólo se prueba cerca de sus cuatro bordes.
+    this.buildSight.add(perimeter, 0, 0, W, 1);
+    this.buildSight.add(perimeter, 0, H - 1, W, 1);
+    this.buildSight.add(perimeter, 0, 1, 1, H - 2);
+    this.buildSight.add(perimeter, W - 1, 1, 1, H - 2);
+    this.cfg.mapa.obstaculos.forEach((r, i) => {
+      const o = obstaculoVisual(this.cfg.mapa, i);
+      this.world.add(o);
+      this.buildSight.add(o, r.x, r.y, r.ancho, r.alto);
+    });
+    this.world.updateMatrixWorld(true);
 
   }
 
@@ -308,6 +322,11 @@ export class Renderer {
     const p = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(this.groundPlane, p)) return null;
     return { x: p.x, y: p.z, cx: Math.floor(p.x), cy: Math.floor(p.z) };
+  }
+
+  /** Oclusión del puntero, no una regla de colocación del anfitrión. */
+  buildOccluded(x: number, z: number) {
+    return this.viewMode === 'fps' && this.buildSight.blocked(this.camera.position, x, z);
   }
 
   // ---------- Vista previa de construcción ----------
