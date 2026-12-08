@@ -4,6 +4,7 @@ import type { GameConfig, PieceKind, ZombieKind } from '../config';
 import { Cell, YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
+import { FirstPersonFeel } from './firstPersonFeel';
 import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE, type ZombieRig } from './models';
 
 interface Fx {
@@ -47,11 +48,11 @@ export class Renderer {
   // Primera persona
   viewMode: 'fps' | 'top' = 'fps';
   localId: string | null = null;
-  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false };
+  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0 };
   private viewmodel = new THREE.Group();
   private viewWeapon: WeaponKind | null = null;
-  private recoil = 0;
-  private bob = 0;
+  private feel = new FirstPersonFeel();
+  private systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private muzzle: THREE.PointLight;
   private rockets = new Map<number, THREE.Group>();
   private time = 0;
@@ -373,6 +374,7 @@ export class Renderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
     // Encuadre fijo que muestra todo el patio, más lejos en pantallas estrechas.
     const sc = Math.max(1, this.map.w / 30, this.map.h / 22);
     const fit = Math.max(1, 1.45 / this.camera.aspect) * sc * (sc > 1 ? 1.06 : 1);
@@ -384,14 +386,21 @@ export class Renderer {
   }
 
   /** Vista en primera persona desde los ojos del jugador local. */
-  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean) {
-    this.fp = { x, z, yaw, pitch, moving };
+  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean, reducedMotion = this.systemMotion.matches) {
+    Object.assign(this.fp, { x, z, yaw, pitch, moving, reducedMotion });
+  }
+
+  private setFov(value: number) {
+    if (Math.abs(this.camera.fov - value) < 0.001) return;
+    this.camera.fov = value;
+    this.camera.updateProjectionMatrix();
   }
 
   private placeCamera() {
     if (this.viewMode === 'fps') {
-      this.camera.fov = 72;
-      const eye = 1.55 + Math.abs(Math.sin(this.bob)) * 0.04;
+      const pose = this.feel.pose;
+      this.setFov(pose.fov);
+      const eye = pose.eyeY;
       this.camera.position.set(this.fp.x, eye, this.fp.z);
       const cp = Math.cos(this.fp.pitch);
       this.camera.lookAt(
@@ -400,12 +409,11 @@ export class Renderer {
         this.fp.z + Math.sin(this.fp.yaw) * cp,
       );
     } else {
-      this.camera.fov = 40;
+      this.setFov(40);
       this.camera.position.copy(this.camBase);
       this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + this.lookShift);
     }
     this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
-    this.camera.updateProjectionMatrix();
   }
 
   private setViewWeapon(kind: WeaponKind) {
@@ -423,7 +431,6 @@ export class Renderer {
     w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
     if (kind === 'bazuca') w.position.set(0.06, -0.02, 0.05);
     this.viewmodel.add(w);
-    this.recoil = -0.6; // animación de sacar el arma
   }
 
   project(x: number, z: number) {
@@ -521,7 +528,10 @@ export class Renderer {
         holder.add(w);
         holder.userData.kind = p.weapon;
       }
-      if (mine) this.setViewWeapon(p.weapon);
+      if (mine) {
+        this.setViewWeapon(p.weapon);
+        this.feel.observeWeapon(p.weapon, p.ammo[p.weapon]);
+      }
     }
     for (const [id, obj] of this.players) if (!seenP.has(id)) (this.scene.remove(obj), this.players.delete(id));
 
@@ -742,22 +752,18 @@ export class Renderer {
     }
     for (const [id, m] of this.rockets) if (!seenR.has(id)) (this.scene.remove(m), this.rockets.delete(id));
 
-    // Arma en primera persona: balanceo al andar y retroceso al disparar.
-    if (this.fp.moving) this.bob += dt * 9;
-    this.recoil += (0 - this.recoil) * Math.min(1, dt * 12);
-    this.viewmodel.position.set(0.2 + Math.sin(this.bob) * 0.01, -0.2 + Math.abs(Math.cos(this.bob)) * 0.01 - Math.abs(this.recoil) * 0.03, -0.34 + Math.max(0, this.recoil) * 0.06);
-    this.viewmodel.rotation.x = Math.max(0, this.recoil) * 0.15;
+    // La simulación ya confirmó movimiento, arma y disparos; aquí sólo se presentan.
+    this.shake = Math.max(0, this.shake - dt * 2);
+    this.fp.shake = this.shake;
+    const pose = this.feel.update(dt, this.fp);
+    this.viewmodel.position.set(pose.weaponX, pose.weaponY, pose.weaponZ);
+    this.viewmodel.rotation.set(pose.tiltX, pose.tiltY, pose.tiltZ);
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 120);
-
     this.updateFx(dt);
-    if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 2);
-    }
     this.placeCamera();
-    if (this.shake > 0) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.3;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake * (this.viewMode === 'fps' ? 0.1 : 0.3);
-    }
+    // Se traslada la cámara, no su orientación ni el ángulo de disparo.
+    this.camera.position.x += pose.shakeX;
+    this.camera.position.y += pose.shakeY;
   }
 
   private spawnSignalRing(hpFrac: number) {
@@ -787,8 +793,8 @@ export class Renderer {
       if (ev.t === 'disparo') {
         const mine = this.isMine(ev.slot);
         if (mine) {
-          this.recoil = ev.weapon === 'bazuca' ? 1.6 : ev.weapon === 'escopeta' ? 1.1 : 0.6;
-          this.muzzle.intensity = 30;
+          this.feel.shot(ev.weapon);
+          this.muzzle.intensity = this.fp.reducedMotion ? 8 : 30;
           if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
         }
         if (ev.weapon === 'bazuca') continue; // el cohete se dibuja aparte
@@ -919,6 +925,9 @@ export class Renderer {
 
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
+    this.feel = new FirstPersonFeel();
+    this.shake = 0;
+    this.muzzle.intensity = 0;
     for (const f of this.fx) this.scene.remove(f.obj);
     this.fx = [];
     for (const e of this.zombies.values()) this.scene.remove(e.rig.group);
