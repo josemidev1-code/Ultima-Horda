@@ -1,0 +1,30 @@
+# Comprobación de Última Señal
+
+Guía de trabajo, no certificación del profesor. El enunciado facilitado enumera R1–R14;
+la [página de Chispa](https://www.aulaenlanube.com/programacion-ia/juego-3d/) es una
+referencia, no este juego. Repite la verificación después de integrar nuevos cambios.
+
+| Requisito | Estado | Dónde o cómo comprobar |
+|---|---|---|
+| R1 | Verificado | [Alcance](diseno.md): mínimo jugable, 1.0, fuera. |
+| R2 | Verificado | AGENTS.md en raíz y CLAUDE.md como importación. |
+| R3 | Verificado | [Registro de decisiones](decisiones.md). Incluye física como capa separada. |
+| R4 | Verificado | CREDITOS.md, dependencias, procedencia de GLB, fuentes y sonidos. |
+| R5 | Verificado | `npm run captura` guarda la partida en `capturas/captura.png` desde Chromium/SwiftShader. |
+| R6 | Pendiente | Medir en una escena de horda y defensas con F3, llamadas ≤200 y triángulos ≤300 000, también con sombras. |
+| R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
+| R8 | Parcial | Vestíbulo con dos listos y fotos interpoladas de poses remotas; ranking y SQL RLS preparados. Pendientes: reconexión, relevo real aquí integrado y prueba en dos dispositivos con Supabase autorizado. |
+| R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
+| R10 | Verificado | `vite.config.ts` usa `base: './'`; `dist/index.html` tiene rutas relativas. Ver README para publicar. |
+| R11 | Parcial | Commits pequeños y README. Etiquetas de hitos y versión 1.0.0 quedan para la versión final verificada; no etiquetar por adelantado. |
+| R12 | Verificado en local | `npm run test:e2e`: dos ventanas entran por código, pasan el vestíbulo y ven la misma oleada y cuenta. Se prueba el modo sin credenciales en el mismo perfil. |
+| R13 | Verificado | Rapier en `src/fisica/`, cápsula solo en local/anfitrión; pruebas WASM y cámara en `tests/browser/r13_capsule.py`. |
+| R14 | Verificado | [Generación y clips](personajes-glb.md): seis GLB originales de Blender, mallas con huesos, mezcladores y fundidos por estado, clonación de esqueletos. |
+
+## Guion breve para la defensa
+
+1. **Idea y alcance:** enseñar cómo una orden de construir cambia la defensa de la radio y qué se dejó fuera.
+2. **Una decisión técnica:** explicar con tus palabras por qué se separaron las reglas de lo que se dibuja y qué puede decidir el invitado. Probar dos ventanas copiando el mismo código.
+3. **Un fallo y su corrección:** enseñar un caso real, por ejemplo, que navegar en desarrollo mientras el test se ejecutaba reiniciaba el contexto. La prueba de navegador usa una compilación estable, verifica el campo de código y espera confirmación de los dos jugadores. Distinguir resultados de pruebas de las decisiones que realmente tomaste.
+4. **Prueba visual y física:** enseñar una captura real, los modelos con clips y una pared donde se detiene el personaje. Explicar qué hizo Blender y qué calcula el anfitrión.
+5. **Límites:** mostrar esta tabla sin ocultar pendientes ni confundir una ejecución local con dos equipos usando Supabase.
