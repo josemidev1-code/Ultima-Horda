@@ -13,11 +13,11 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R5 | Verificado | `npm run captura` guarda la partida en `capturas/captura.png` desde Chromium/SwiftShader. |
 | R6 | Verificado bajo carga de prueba | [Auditoría WebGL](auditoria-render.md): 16 perfiles en cuatro mapas, con GLB, sombras y ráfaga. Máximos: 154 llamadas y 260 776 triángulos. F3 abre y oculta los contadores. No mide 60 FPS en hardware físico. |
 | R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
-| R8 | Parcial | Vestíbulo con dos listos y fotos interpoladas de poses remotas; ranking y SQL RLS preparados. Pendientes: reconexión, relevo real aquí integrado y prueba en dos dispositivos con Supabase autorizado. |
+| R8 | Parcial | Vestíbulo, interpolación y [reconexión/relevo voluntario](diseno.md#cómo-se-ve-una-sala-en-el-invitado-r8) probados; ranking visible y SQL RLS comprobado en PostgreSQL embebido. Pendientes: relevo garantizado tras corte abrupto y verificación con Supabase autorizado en dos equipos. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
 | R10 | Verificado | `vite.config.ts` usa `base: './'`; `dist/index.html` tiene rutas relativas. Ver README para publicar. |
 | R11 | Parcial | Commits pequeños y README. Etiquetas de hitos y versión 1.0.0 quedan para la versión final verificada; no etiquetar por adelantado. |
-| R12 | Verificado en local | `npm run test:e2e`: dos ventanas entran por código, pasan el vestíbulo y ven la misma oleada y cuenta. Se prueba el modo sin credenciales en el mismo perfil. |
+| R12 | Verificado en local | `npm run test:e2e`: dos ventanas entran por código, pasan el vestíbulo, comprueban el mismo estado y ensayan el relevo. Se prueba el modo sin credenciales en el mismo perfil. |
 | R13 | Verificado | Rapier en `src/fisica/`, cápsula solo en local/anfitrión; pruebas WASM y cámara en `tests/browser/r13_capsule.py`. |
 | R14 | Verificado | [Generación y clips](personajes-glb.md): seis GLB originales de Blender, mallas con huesos, mezcladores y fundidos por estado, clonación de esqueletos. |
 
