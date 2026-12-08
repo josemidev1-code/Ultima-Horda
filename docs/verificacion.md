@@ -16,10 +16,22 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R8 | Parcial | Vestíbulo, interpolación y [reconexión/relevo por menú o cierre normal en Chromium](diseno.md#cómo-se-ve-una-sala-en-el-invitado-r8) probados; ranking visible y SQL RLS comprobado en PostgreSQL embebido. Pendientes: relevo garantizado tras corte abrupto y verificación con Supabase autorizado en dos equipos. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
 | R10 | Verificado | `vite.config.ts` usa `base: './'`. En Chromium se sirvió `dist/` bajo `/curso/dam/ultima-senal/`: menú y primera oleada, CSS, Rapier y GLB de operador y zombi cargaron desde la subcarpeta sin errores. Ver README para publicar. |
-| R11 | Parcial | Commits pequeños y README. Etiquetas de hitos y versión 1.0.0 quedan para la versión final verificada; no etiquetar por adelantado. |
+| R11 | Parcial | Commits pequeños y README. [Referencias de los tres hitos](#referencias-de-los-hitos) identificadas; faltan las etiquetas remotas y la versión 1.0.0. |
 | R12 | Verificado en local | `npm run test:e2e`: dos ventanas entran por código, pasan el vestíbulo, comprueban el mismo estado y ensayan el relevo por menú y cierre de ventana. Se prueba el modo sin credenciales en el mismo perfil. |
 | R13 | Verificado | Rapier en `src/fisica/`, cápsula solo en local/anfitrión; pruebas WASM y cámara en `tests/browser/r13_capsule.py`. |
 | R14 | Verificado | [Generación y clips](personajes-glb.md): seis GLB originales de Blender, mallas con huesos, mezcladores y fundidos por estado, clonación de esqueletos. |
+
+## Referencias de los hitos
+
+El historial original ya identifica estos tres hitos. Las referencias de la tabla son commits, no etiquetas publicadas:
+
+| Etiqueta prevista | Commit original | Entrega en ese punto |
+|---|---|---|
+| `hito-1` | `2d8562f` | Prototipo local: construir y desviar a los zombis con barricadas. |
+| `hito-2` | `ab3459f` | Partida local completa y primeras pruebas de equilibrio con el bot. |
+| `hito-3` | `27786eb` | Salas por código con anfitrión autoritativo; Realtime o BroadcastChannel. |
+
+`v1.0.0` no apunta a ninguno de ellos. Solo debe crearse para una revisión final que pase las comprobaciones de entrega y lleve esa versión en `package.json`.
 
 ## Guion breve para la defensa
 
