@@ -291,7 +291,7 @@ function togglePause() {
 }
 hud.onPause=togglePause;
 function toggleDismantle() {
-  if (!session || paused || waitingLobby || session.game.state.phase !== 'preparacion') return;
+  if (!session || paused || waitingLobby || session.game.state.phase !== 'preparacion' || (import.meta.env.DEV&&reboteDev)) return;
   selected = selected === 'desmontar' ? null : 'desmontar';
 }
 hud.onDismantle = toggleDismantle;
@@ -321,7 +321,7 @@ function start(sess: Session, heredada=false) {
   lastBuildCell = -1;
   lastPhase = '';
   hud.setMissionConfig(sess.game.cfg);
-  renderer.setMap(sess.game.cfg);
+  renderer.setMap(sess.game.cfg,import.meta.env.DEV&&!!reboteDev);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;
   endShown = false;
@@ -495,6 +495,7 @@ function frame(now: number) {
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
     const pickSlot = (i: number) => {
       const k = SLOTS[(i + SLOTS.length) % SLOTS.length];
+      if(ensayo&&k!=='pistola'&&k!=='barricada')return;
       if ((WEAPON_ORDER as string[]).includes(k)) {
         weapon = k as WeaponKind;
         selected = null;
@@ -517,7 +518,7 @@ function frame(now: number) {
       else if (k === 'b' && ensayo && !ended) {
         hud.toast(ensayo.comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
       }
-      else if (k === 'h') hud.toggleHelp();
+      else if (k === 'h' && !ensayo) hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
       else if (k === 'c') toggleView();
@@ -612,7 +613,7 @@ function frame(now: number) {
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
       if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
-      if (ev.t === 'oleada') hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
+      if (ev.t === 'oleada' && !ensayo) hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
       if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
       if (ev.t === 'desmontado') {
         const who = ev.slot === session.mySlot ? 'Has desmontado' : 'Tu compañero ha desmontado';

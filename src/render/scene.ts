@@ -45,6 +45,11 @@ export class Renderer {
     if(z)z.rig.group.position.y=altura;
   }
 
+  anclaLanzadorEnsayo(id:number):THREE.Group|undefined{
+    if(import.meta.env.DEV)return this.zombies.get(id)?.rig.inner;
+  }
+
+  private mapaEnsayo=false;
   private players = new Map<string, OperatorRig>();
   private zombies = new Map<
     number,
@@ -130,8 +135,11 @@ export class Renderer {
   // ---------- Escenario ----------
 
   /** Cambia de mapa: rehace el escenario y olvida todo lo dibujado del anterior. */
-  setMap(cfg: GameConfig) {
-    if (cfg.mapa.id === this.cfg.mapa.id) return;
+  setMap(cfg: GameConfig, modoEnsayo=false) {
+    // El patio dev usa el mismo id pero distinta geometría/oclusión.
+    const ensayo=import.meta.env.DEV&&modoEnsayo;
+    if (cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo) return;
+    this.mapaEnsayo=ensayo;
     this.cfg = cfg;
     this.map = new YardMap(cfg);
     this.ambiente?.dispose();
