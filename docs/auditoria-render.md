@@ -170,3 +170,12 @@ el validador obtuvo **131 llamadas / 172.990 triángulos** en primera
 persona y **192 / 153.526** en táctica. No hubo error WebGL ni respaldo.
 Coinciden las llamadas de la revisión del común y bajan los triángulos
 en ambas vistas. Es una comparación controlada, no FPS físicos.
+
+### Cuarto modelo: hinchado evacuado
+
+Con el rediseño de las cuatro especies, el mismo pico de 123 zombis en
+Muelle da **131 llamadas / 171.300 triángulos** en primera persona y
+**192 / 151.906** en táctica. Los 125 GLB cargaron sin respaldo ni error.
+La malla del hinchado añade forma al chaleco y reduce triángulos respecto
+a la ronda anterior; ni estas cifras ni la prueba aislada equivalen a FPS
+físicos ni a una campaña completa.
