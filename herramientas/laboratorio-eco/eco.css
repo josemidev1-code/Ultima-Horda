@@ -18,3 +18,4 @@ main{width:min(100%,850px)}
 .dianas button[aria-disabled=true]:not(:disabled){cursor:wait}.dianas button[aria-disabled=false]:hover{border-color:#b3f3d9}
 #ficha-modelo:not([hidden]){display:grid;grid-template-columns:clamp(124px,24vw,180px) 1fr;align-items:center;gap:.8rem;margin:.75rem 0;background:#162e38;border:1px solid #41626b;border-radius:8px;overflow:hidden}
 #receptor{width:100%;height:92px;display:block}
+.municion{display:flex;align-items:center;gap:.32rem}.municion i{display:block;width:11px;height:7px;border:1px solid #bf9151;border-radius:2px}.municion i[data-disponible=true]{background:#ffd980}.municion output{margin-inline-start:.35rem}

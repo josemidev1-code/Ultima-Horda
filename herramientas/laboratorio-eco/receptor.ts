@@ -6,7 +6,7 @@ export async function mostrarReceptor(canvas:HTMLCanvasElement){
   gl.setPixelRatio(Math.min(2,devicePixelRatio));gl.outputColorSpace=SRGBColorSpace;
   const escena=new Scene();escena.background=new Color(0x162e38);
   const cam=new PerspectiveCamera(38,1,.025,5);
-  cam.position.set(.56,.39,.61);cam.lookAt(0,.06,-.13);
+  cam.zoom=1.75;cam.position.set(.56,.39,.61);cam.lookAt(0,.06,-.13);
   escena.add(new AmbientLight(0xffedcd,.8),new HemisphereLight(0xe4faf5,0x557077,1.5));
   const sol=new DirectionalLight(0xffdb9e,3);sol.position.set(.4,1,.5);escena.add(sol);
   const model=await new GLTFLoader().loadAsync('/scripts/characters/propuestas/clavadora-eco/clavadora-eco.glb');

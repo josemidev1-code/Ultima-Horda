@@ -4,6 +4,7 @@ const el=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 const inicio=el<HTMLButtonElement>('iniciar'), repetir=el<HTMLButtonElement>('repetir'), ritmo=el<HTMLSelectElement>('ritmo');
 const disparadores=['izq','centro','der'].map(id=>el<HTMLButtonElement>(id));
 const status=el('status'), cartuchos=el('cartuchos');
+const marcasMunicion=document.querySelectorAll<HTMLElement>('.municion i');
 function montar(){
   if(!import.meta.env.DEV)throw Error('Solo se puede usar con Vite en desarrollo.');
   let ensayo=crearEco(), foto=fotoEco(ensayo), jugando=false, apuntar:number|null=null, nota='';
@@ -39,8 +40,12 @@ function montar(){
   }
   function ensenar(){
     const cuantos=foto.cartuchos;
-    const contador=('▰ '.repeat(cuantos)+'▱ '.repeat(2-cuantos)).trim()+'  '+cuantos+' / 2';
+    const contador=cuantos+' / 2';
     if(cartuchos.textContent!==contador)cartuchos.textContent=contador;
+    marcasMunicion.forEach((m,i)=>{
+      const disponible=String(i<cuantos);
+      if(m.dataset.disponible!==disponible)m.dataset.disponible=disponible;
+    });
     disparadores.forEach((b,i)=>{
       b.disabled=!jugando||foto.fase!=='enCurso';
       const espera=String(!listo());
