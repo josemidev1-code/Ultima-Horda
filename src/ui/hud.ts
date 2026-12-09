@@ -108,7 +108,7 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch', 'dismantleSwitch'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kit', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch', 'dismantleSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
     this.el.help.addEventListener('keydown', (e) => {
       // Si la ayuda tiene el foco, las flechas y espacio deben poder desplazarla.
@@ -139,14 +139,27 @@ export class Hud {
     }).join('');
   }
 
-  setMissionConfig(cfg: GameConfig) {
+  private challenge?: { lane: 'norte' | 'sur' };
+  private campaignHelp?: string;
+
+  setMissionConfig(cfg: GameConfig, challenge?: { lane: 'norte' | 'sur' }) {
+    if (import.meta.env.DEV) {
+      this.challenge = challenge;
+      this.campaignHelp ??= this.el.help.innerHTML;
+      this.el.help.innerHTML = challenge
+        ? '<h4 id="helpTitle">Intercepta el salto</h4><p>En preparación: elige la barricada (4) y colócala con clic en la marca. B monta una bobina opcional. Enter inicia el intento.</p><p>Durante el aviso, apunta al Rebotador y dispara con la pistola. La bobina, si la montaste, espera al corredor en vuelo.</p><kbd>C</kbd> cambiar vista · <kbd>P</kbd> pausa · <kbd>H</kbd> cerrar ayuda'
+        : this.campaignHelp;
+      this.el.help.classList.add('hidden');
+      for (const id of ['wave', 'hpTxt', 'kills']) this.el[id].closest('.row')?.classList.toggle('hidden', !!challenge);
+      for (const id of ['hpBar','toolbar','kit']) this.el[id].classList.toggle('hidden', !!challenge);
+    }
     this.cfg = cfg;
     this.brief = null;
   }
 
   /** Mira central y aviso para capturar el ratón (solo en primera persona). */
   view(fps: boolean, locked: boolean, inGame: boolean) {
-    this.el.dismantleSwitch.classList.toggle('hidden', !inGame || this.playingState !== 'preparacion' || !this.onDismantle);
+    this.el.dismantleSwitch.classList.toggle('hidden', !inGame || !!this.challenge || this.playingState !== 'preparacion' || !this.onDismantle);
     this.el.pauseSwitch.classList.toggle('hidden', !inGame || !this.onPause);
     const toggle = this.el.viewSwitch;
     toggle.classList.toggle('hidden', !inGame);
@@ -216,7 +229,13 @@ export class Hud {
 
     const ph = this.el.phase;
     let phaseMarkup = '';
-    if (s.phase === 'preparacion') {
+    if (import.meta.env.DEV && this.challenge) {
+      ph.className = 'phase panel';
+      const setup = s.phase === 'preparacion';
+      phaseMarkup = `<div class="big">Intercepta el salto</div><small>Reto local · un intento · carril ${this.challenge.lane}</small><small>${setup
+        ? '4 + clic: coloca la barricada en la marca. B: bobina opcional. Enter: empezar.'
+        : 'Dispara al Rebotador durante el aviso o intercepta al corredor con la bobina.'}</small>`;
+    } else if (s.phase === 'preparacion') {
       ph.className = 'phase panel';
       const n = s.players.length;
       const ready = me && s.ready.includes(me.slot);
