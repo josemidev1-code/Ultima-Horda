@@ -38,12 +38,26 @@ export function roomPeerId(room: string): string {
 }
 
 // ---------- Mensajes ----------
+// Solo tipos: campaña no importa el director ni registra una playlist.
+import type { Carril, FotoDirector, ReboteDirector } from '../dev/reboteDirector';
+import type { Game } from '../sim/game';
+export type ModoReto='rebote-dev/1';
+export interface FabricaReto {
+  modo:ModoReto;
+  config:()=>GameConfig;
+  crear:(g:Game,c:Carril)=>ReboteDirector;
+  restaurar:(g:Game,f:FotoDirector)=>ReboteDirector;
+  vistaValida:(s:GameState,f:FotoDirector)=>boolean;
+}
+export interface ExtraReto {modo:ModoReto;director:FotoDirector}
 export interface MsgHello {
+  modo?:ModoReto;
   from: string;
 }
 export type Sello = Pick<Mandato, 'partida' | 'epoca' | 'anfitrion'>;
-export interface MsgAdios { from: string; to?:string; marca?:MarcaCheckpoint; checkpoint?:Checkpoint; lobby?:boolean }
+export interface MsgAdios { modo?:ModoReto; reto?:ExtraReto; from: string; to?:string; marca?:MarcaCheckpoint; checkpoint?:Checkpoint; lobby?:boolean }
 export interface MsgWelcome {
+  modo?:ModoReto; carril?:Carril;
   mandato?: Mandato;
   lobby?: boolean;
   to: string;
@@ -55,10 +69,10 @@ export interface MsgWelcome {
 export interface MsgFull {
   to: string;
 }
-export interface MsgInput extends PlayerInput {
+export interface MsgInput extends PlayerInput { modo?:ModoReto;
   from: string;
 }
-export interface MsgCmd {
+export interface MsgCmd { modo?:ModoReto;
   from: string;
   req: number;
   cmd: Command;
@@ -69,9 +83,10 @@ export interface MsgCmdResult {
   ok: boolean;
   reason?: BuildBlock;
 }
-export interface MsgLobbyReady { from: string; ready: boolean }
+export interface MsgLobbyReady { modo?:ModoReto; from: string; ready: boolean }
 
 export interface MsgSnap {
+  reto?:ExtraReto;
   sello?: Sello;
   /** Presente solo antes de que el anfitrión arranque la partida. */
   lobby?: number[];
