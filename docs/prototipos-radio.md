@@ -1,0 +1,20 @@
+# Prototipos de la interferencia
+
+Dirección creativa: las defensas no son solo daño. La radio es lo que la horda oye, intenta sabotear y aprende a esquivar. Estos diseños **no están activados en las partidas**. El primer banco de prueba será Rebotador y Bobina de tierra.
+
+| Prototipo | Qué cambia en combate | Cómo se entiende |
+|---|---|---|
+| **Rebotador** · zombi lanzador | Intenta cargar y lanzar a un común o corredor sobre **una** barricada. La zona de caída tiene que ser suelo libre. No atraviesa paredes fijas ni lanza a la radio directamente. | Crouch claro, chirrido breve y corchetes discontinuos en la caída. Se puede cortar la carga; arco estático como opción de movimiento reducido. |
+| **Sordina** · zombi rápido | Hace una carrera corta al oír un arma pesada y queda expuesto al frenar. Si el equipo cambia de cadencia, no puede encadenar la aceleración. | Se tensa y se inclina antes de acelerar; al parar recobra el equilibrio. El comportamiento no depende de que el jugador oiga el audio. |
+| **Desintonizador** · zombi torpe | Va despacio y apaga temporalmente la primera torreta activa que alcance. No hace su trabajo desde lejos: debe llegar y quedarse un instante. | Cabeza de amplificador inclinada mientras interfiere; la torreta pierde su luz de estado. El bruto conserva el papel de romper barricadas. |
+| **Bobina de tierra** · trampa | Intercepta al primer pasajero que cruza por encima y lo devuelve al lado de salida. No elimina zombis automáticamente ni bloquea el paso en tierra. | Dos electrodos y una línea vertical anuncian la zona; el HUD solo confirma «Salto cortado» si la bobina recibió una intercepción real. |
+| **Baliza pirata** · trampa | Emite un falso SOS para sacar a comunes del camino unos segundos. Los brutos la ignoran; no reemplaza la contramedida aérea. | Antena plegada, pulso en el suelo y pequeño icono de llamada falsa. |
+| **Clavadora de eco** · arma | Un impacto marca y el siguiente, propio o del compañero, consume la marca en una sola descarga. No acumula ni refresca marcas: cambiar de blanco cuesta el bono. | Aro abierto al marcar, aro cerrado al confirmar; dos notas opcionales. |
+| **Campana de guardia** · arma de apoyo | Prepara una trampa para frenar al primero que la active. Solo se puede preparar una por equipo; no multiplica un freno existente ni crea otra explosión. | Campana sobre la defensa preparada y una onda corta al activarse. |
+
+## Regla de entrada a las oleadas
+
+1. **Simulación pura:** toma de decisiones fija por pasos; validar destino, cancelación y aterrizaje. Un pasajero en vuelo no ataca ni cuenta dos veces. Una intercepción no teletransporta a nadie a una pared, pieza o casilla de radio.
+2. **Cooperativo:** el anfitrión decide lanzamiento, alcance y consumo. Solo aparecen en el cliente los avisos confirmados. Probar pérdida de conexión y un relevo durante carga y vuelo, además de entradas simultáneas.
+3. **Prueba jugable:** primero un encuentro dirigido con el lanzador solo y luego con la bobina. Medir saltos evitables, tiempos de aviso/derribo, gasto y daño a la radio en solo/dúo. Ajustar números tras medir, no declararlos definitivos.
+4. **Arte y rendimiento:** animación y silueta originales cerca; comprobar que flechas, efectos y zombis caben en el mismo presupuesto de una horda. Las señales deben entenderse sin depender del color, del audio ni del movimiento.
