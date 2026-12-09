@@ -92,9 +92,12 @@ export function poseZombie(
   }
   if(r.skin.ready){
     const clip=m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
-    const rate=clip==='Walk'||clip==='Run'?Math.max(.45,Math.min(1.7,(d?traveled/d:0)/style.reach)):1;
-    // Hit progresa con el reloj de su propio clip, ataque con la fase de la simulación.
-    r.skin.play(clip,rate,clip==='Attack'?phase:undefined,reducedMotion);
+    // El reloj de pisadas existe incluso antes de cargar el GLB. Caminar, recibir
+    // un golpe y volver a caminar no reinicia el pie de apoyo. Contra un muro,
+    // sin desplazamiento, la fase se congela mientras la mezcla vuelve a Idle.
+    const locomocion=clip==='Walk'||clip==='Run';
+    const faseClip=locomocion ? (m.phase % TAU)/TAU : clip==='Attack' ? phase : undefined;
+    r.skin.play(clip,1,faseClip,reducedMotion);
     r.skin.step(d);
   }
   if (r.belly) {
