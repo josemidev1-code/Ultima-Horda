@@ -4,6 +4,9 @@ import type { Checkpoint } from '../sim/checkpoint';
 import type { Mandato, MarcaCheckpoint } from './relevo';
 import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
 
+import { ensayoValido } from '../sim/validar-rebote';
+import type { YardMap } from '../sim/grid';
+
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 20;
 export const TIMEOUT_S = 6;
@@ -86,6 +89,7 @@ const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
 const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
 
 export interface PackedState {
+  rebote?: NonNullable<GameState['ensayoRebote']>;
   t: number;
   ph: GameState['phase'];
   pt: number;
@@ -110,6 +114,7 @@ export function packState(s: GameState): PackedState {
   const autores=[...new Set(Object.values(s.pieces).flatMap(pc=>pc.builderId?[pc.builderId]:[]))];
   const indices=new Map(autores.map((id,i)=>[id,i]));
   return {
+    ...(s.ensayoRebote ? {rebote:structuredClone(s.ensayoRebote)} : {}),
     ...(autores.length ? {autores} : {}),
     t: r2(s.time),
     ph: s.phase,
@@ -132,10 +137,10 @@ export function packState(s: GameState): PackedState {
 }
 
 /** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
-export function unpackState(p: PackedState): GameState {
+export function unpackState(p: PackedState,map?:YardMap): GameState {
   const pieces: GameState['pieces'] = {};
   for (const [cell,k,hp,owner,aim,author] of p.c) pieces[cell]={kind:PK[k],hp,owner,aim, builderId:typeof author==='number'?p.autores?.[author]:undefined};
-  return {
+  const state:GameState={
     time: p.t,
     phase: p.ph,
     phaseTimer: p.pt,
@@ -179,4 +184,6 @@ export function unpackState(p: PackedState): GameState {
     gridVersion: p.gv,
     events: [],
   };
+  if(map && p.rebote && ensayoValido(p.rebote,map,state.zombies)) state.ensayoRebote=structuredClone(p.rebote);
+  return state;
 }

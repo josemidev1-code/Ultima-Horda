@@ -1,6 +1,7 @@
 // Un relevo necesita estado de *reglas*, no la foto compacta y redondeada para el dibujo.
 import type { GameConfig } from '../config';
 import type { GameState } from './types';
+import { ensayoValido } from './validar-rebote';
 import { Game } from './game';
 
 export interface Checkpoint {
@@ -53,7 +54,7 @@ function known(v: unknown, choices: object): v is string {
 }
 function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint['state'] {
   const s=obj(raw);
-  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion');
+  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion','ensayoRebote');
   requireValue(num(s.time,0) && ['preparacion','oleada','victoria','derrota'].includes(String(s.phase)) &&
     num(s.phaseTimer) && int(s.wave,0,cfg.oleadas.total-1) && num(s.scrap,0) && num(s.radioMax,1) && num(s.radioHp,0,s.radioMax) &&
     num(s.spawnTimer) && int(s.nextZombieId,1) && int(s.rng,-2147483648,2147483647) && int(s.kills) && int(s.gridVersion));
@@ -106,6 +107,8 @@ export function restaurarCheckpoint(raw: unknown, cfg: GameConfig): Game {
   requireValue(c.version===1 && c.mapa===cfg.mapa.id && c.nivel===cfg.nivel && c.reglas===huella(cfg));
   validateState(c.state,cfg);
   const game=new Game(cfg,1); // Mundo y cachés de rutas nuevos, nunca los del anfitrión anterior.
+  if(Object.hasOwn(c.state,'ensayoRebote')) requireValue(ensayoValido(
+    c.state.ensayoRebote,game.map,c.state.zombies,c.state.nextZombieId-1));
   game.setState({...structuredClone(c.state),events:[]});
   return game;
 }
