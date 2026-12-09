@@ -86,3 +86,10 @@ requieren oleada y extremos con espacio para la huella del pasajero.
 
 No activa el encuentro desde la interfaz, no es una prueba de dos redes ni de
 Supabase, y no reemplaza los recorridos de cooperativo normal.
+
+El [visor 3D del Rebotador](../herramientas/laboratorio-rebote/visor/README.md)
+usa ese encuentro como una maqueta de pruebas y enseña el modelo original. Con
+Vite en desarrollo, abre `/herramientas/laboratorio-rebote/visor/`; además de
+reproducir la escena, puedes avanzar de uno en uno y comparar las dos mallas.
+La pose se deriva del paso confirmado por el simulador, no de un temporizador
+de animación. No aparece en producción ni conecta con salas.
