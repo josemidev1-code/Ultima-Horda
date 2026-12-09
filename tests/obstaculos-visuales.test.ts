@@ -15,3 +15,14 @@ for (const map of MAPAS) it(map.id + ': variedad dentro de las casillas bloquead
   });
   expect(keys.size).toBeGreaterThanOrEqual(2);
 });
+it('muelle: solo la carga alta gira hacia su eje largo sin alterar su Box3',()=>{
+  const base=MAPAS.find(m=>m.id==='muelle')!;
+  const rect={x:4,y:3,ancho:2,alto:9},map={...base,obstaculos:[rect]};
+  const mesh=obstaculoVisual(map,0),antes=mesh.clone();
+  antes.rotation.set(0,0,0);antes.scale.set(rect.ancho,1,rect.alto);antes.position.set(5,0,7.5);
+  const a=new Box3().setFromObject(antes,true),b=new Box3().setFromObject(mesh,true);
+  expect(mesh.rotation.y).toBeCloseTo(Math.PI/2);
+  expect(a.min.distanceTo(b.min)).toBeLessThan(1e-8);expect(a.max.distanceTo(b.max)).toBeLessThan(1e-8);
+  expect(obstaculoVisual({...map,obstaculos:[{...rect,ancho:9,alto:2}]},0).rotation.y).toBe(0);
+  expect(obstaculoVisual({...map,id:'hospital'},0).rotation.y).toBe(0);
+});

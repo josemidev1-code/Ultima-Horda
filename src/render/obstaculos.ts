@@ -91,5 +91,17 @@ export function obstaculoVisual(map:MapDef,i:number) {
     }
   });
   mesh.position.set(rect.x+rect.ancho/2,0,rect.y+rect.alto/2);
-  mesh.scale.set(rect.ancho,1,rect.alto); return mesh;
+  mesh.scale.set(rect.ancho,1,rect.alto);
+  if(k==='carga' && map.id==='muelle' && rect.alto>rect.ancho) {
+    // Coloca los cierres en la cabecera y las diez nervaduras a lo largo.
+    // El patín y los cierres no son simétricos: conserva la caja original, no solo el centro de celda.
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+    const {min,max}=mesh.geometry.boundingBox!, dx=max.x-min.x, dz=max.z-min.z;
+    const cx=(min.x+max.x)/2, cz=(min.z+max.z)/2;
+    mesh.rotation.y=Math.PI/2;
+    mesh.scale.set(rect.alto*dz/dx,1,rect.ancho*dx/dz);
+    mesh.position.x+=cx*rect.ancho-cz*mesh.scale.z;
+    mesh.position.z+=cz*rect.alto+cx*mesh.scale.x;
+  }
+  return mesh;
 }
