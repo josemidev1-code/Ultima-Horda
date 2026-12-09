@@ -11,7 +11,7 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R3 | Verificado | [Registro de decisiones](decisiones.md). Incluye física como capa separada. |
 | R4 | Verificado | CREDITOS.md, dependencias, procedencia de GLB, fuentes y sonidos. |
 | R5 | Verificado | `npm run captura` guarda la partida en `capturas/captura.png` desde Chromium/SwiftShader. |
-| R6 | Verificado bajo carga de prueba | [Auditoría WebGL](auditoria-render.md): 16 perfiles en cuatro mapas, con GLB, sombras y ráfaga. Máximos: 154 llamadas y 237 808 triángulos en la última pasada. F3 abre y oculta los contadores. No mide 60 FPS en hardware físico. |
+| R6 | Verificado bajo carga de prueba | [Auditoría WebGL](auditoria-render.md): 16 perfiles con 32 zombis; además, escenas de oleada 30 simulada con 44–47 vivos y 16 defensas dentro del presupuesto tras limitar sombras distantes. La sobrecarga sintética con 71 vivos aún supera los triángulos. F3 no certifica 60 FPS en hardware físico. |
 | R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
 | R8 | Parcial | Vestíbulo, interpolación y [reconexión/relevo por menú o cierre normal en Chromium](diseno.md#cómo-se-ve-una-sala-en-el-invitado-r8) probados; ranking visible y SQL RLS comprobado en PostgreSQL embebido. Pendientes: relevo garantizado tras corte abrupto y verificación con Supabase autorizado en dos equipos. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
