@@ -81,3 +81,11 @@ y configura solo la URL y la clave pública. El botón de clasificación no env�
 menú. Al acabar, cada participante decide si publica su propio resultado. La clasificación
 muestra un alias seudónimo, mapa, dificultad, oleadas y bajas; no muestra identificadores de Auth.
 La RLS valida el propietario, no sustituye un servidor antitrampas.
+
+
+## Demo para clase
+
+Prepara la [defensa de tres minutos y medio](docs/defensa-clase.md) para
+mostrar una partida local por código y explicar las decisiones del
+proyecto. Usa el [checklist de verificación](docs/verificacion.md) para
+separar lo probado en local de la entrega y las pruebas pendientes.
