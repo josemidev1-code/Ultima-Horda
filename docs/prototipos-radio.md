@@ -66,3 +66,12 @@ la marca en ese paso, no encadena efectos y no aplica daño de por sí. El anfit
 futuro debe agrupar los impactos confirmados por su paso original, sin dar una
 fecha nueva a una orden repetida. El arma todavía no se equipa ni aparece en
 la campaña.
+
+## Regla de la Baliza pirata aislada
+
+`npm test -- tests/baliza.test.ts`: un falso SOS usa una sola carga y guía a
+hasta tres comunes hacia el señuelo durante 90 pasos. Solo ofrece al movimiento
+normal la siguiente casilla cardinal transitable, a no más de cinco pasos del
+señuelo. No corta esquinas ni desplaza actores. Si el paso se bloquea, pierde
+el objetivo y no llama a otro zombi para reemplazarlo. No afecta al resto de
+especies ni aparece en las oleadas.
