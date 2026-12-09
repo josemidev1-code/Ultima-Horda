@@ -14,7 +14,10 @@ export interface EnsayoEco {
 export interface FotoEco {
   mundo:GameState;eco:EstadoEco;fase:FaseEco;cartuchos:number;ultimo:FeedbackEco|null;eventos:FeedbackEco[];
 }
-const cfg={...CONFIG,mapa:{...CONFIG.mapa,obstaculos:[]}};
+// Blancos de entrenamiento quietos y separados: idéntica cadencia, puntería
+// y confirmación de daño que en Game. CONFIG de campaña permanece intacta.
+const cfg={...CONFIG,mapa:{...CONFIG.mapa,obstaculos:[]},
+  zombis:{...CONFIG.zombis,bruto:{...CONFIG.zombis.bruto,velocidad:0}}};
 export function crearEco():EnsayoEco {
   const game=new Game(cfg,42);game.state.phase='oleada';game.addPlayer('local',0);
   const p=game.state.players[0];Object.assign(p,{x:6.5,y:8.5,aim:0});p.ammo.pistola=2;

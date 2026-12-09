@@ -29,6 +29,11 @@ describe('Clavadora: dos disparos realmente simulados',()=>{
     expect(limite.eventos.map(v=>v.tipo)).toEqual(['caducidad','marca']);expect(limite.fase).toBe('sinDescarga');
     expect(f.cartuchos).toBe(1);expect(fotoEco(crearEco()).cartuchos).toBe(2);
   });
+  it('ambos blancos y el hueco siguen diferenciables tras cinco segundos de espera',()=>{
+    const e=crearEco(),antes=e.game.state.zombies.map(z=>[z.x,z.y]);
+    pasar(e,300);expect(e.game.state.zombies.map(z=>[z.x,z.y])).toEqual(antes);
+    const f=avanzarEco(e,{...quieto,shoot:true});expect(f.ultimo?.tipo).toBe('fallo');
+  });
   it('el host y una copia continúan igual, sin transformar una espera en disparo',()=>{
     const e=crearEco();apuntar(e,1);const clon=restaurarEco(fotoEco(e));
     pasar(e,12);pasar(clon,12);expect(apuntar(clon,1)).toEqual(apuntar(e,1));
