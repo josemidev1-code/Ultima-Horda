@@ -896,3 +896,14 @@ body {
 .mapdesc strong { color: #91f3d9; }
 
 #dismantleSwitch[aria-pressed="true"] { background: #e9c56d; color: #182327; }
+
+/* Pantallas táctiles: reserva una fila para el equipo y otra para los controles. */
+@media (max-width: 760px) {
+  #hud:has(.touch-deck:not([hidden])) {
+    --touch-bar-bottom: max(8px, env(safe-area-inset-bottom));
+    --touch-control-bottom: calc(var(--touch-bar-bottom) + 82px);
+  }
+  #hud:has(.touch-deck:not([hidden])) .toolbar { bottom: var(--touch-bar-bottom); }
+  #hud:has(.touch-deck:not([hidden])) :is(.touch-stick, .touch-actions) { bottom: var(--touch-control-bottom); }
+  #hud:has(.touch-deck:not([hidden])) #kit.field-kit { bottom: calc(var(--touch-control-bottom) + 104px); }
+}
