@@ -1,3 +1,4 @@
+import { sombrasDeHorda } from './sombrasDeHorda';
 import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
@@ -419,6 +420,10 @@ export class Renderer {
     }
     for (const [id, obj] of this.players) if (!seenP.has(id)) (this.scene.remove(obj), this.players.delete(id));
 
+    // La sombra se prioriza en suelo, nunca por altura de cámara táctica.
+    const local=state.players.find(p=>p.id===this.localId);
+    const foco=this.viewMode==='fps'?{x:this.camera.position.x,y:this.camera.position.z}:(local??this.map.radioCenter);
+    const sombras=sombrasDeHorda(state.zombies,foco,this.map.radioCenter,id=>this.zombies.get(id)?.rig.skin?.mesh?.castShadow===true);
     // Zombis
     const seenZ = new Set<number>();
     for (const z of state.zombies) {
@@ -444,6 +449,7 @@ export class Renderer {
         this.scene.add(rig.group);
       }
       const { rig } = e;
+      if(rig.skin?.ready)rig.skin.mesh.castShadow=!sombras||sombras.has(z.id);
       e.rig.group.position.x += (z.x - rig.group.position.x) * k;
       e.rig.group.position.z += (z.y - rig.group.position.z) * k;
       // Gira con suavidad hacia donde va.
