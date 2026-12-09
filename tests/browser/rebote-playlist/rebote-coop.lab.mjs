@@ -38,8 +38,18 @@ test('dos ventanas del reto comparten barricada, bobina y resultado; el relevo c
   await guest.bringToFront();
   await expect.poll(async()=> (await leer(guest))?.modo).toBe('rebote-dev/1');
   expect((await leer(host))?.id).not.toBe((await leer(guest))?.id);
+  // El invitado comienza al este de la radio, fuera de las 7 casillas de construcción.
+  await guest.keyboard.down('a');await guest.keyboard.down('w');
+  try{
+    await guest.waitForFunction(()=>{
+      const s=window.__us.session, me=s.game.state.players.find(p=>p.id===s.myId);
+      return me&&Math.hypot(me.x-9.5,me.y-8.5)<6.6;
+    });
+  }finally{await guest.keyboard.up('w');await guest.keyboard.up('a');}
   await guest.keyboard.press('4');
+  await expect(guest.locator('#kitName')).toHaveText('Barricada');
   const celda=await guest.evaluate(()=>window.__us.cellToScreen(9,8));
+  await guest.mouse.move(celda.x,celda.y);
   await guest.mouse.click(celda.x,celda.y);
   for(const p of [host,guest])await expect.poll(async()=> (await leer(p))?.scrap).toBe(105);
   await guest.keyboard.press('b');
