@@ -81,6 +81,16 @@ def rig(file):
                         pose['Arm'+side]=((amp*wind+.22)*q,0,(-1 if j else 1)*.11*wind)
                         pose['Forearm'+side]=(.25*wind-.24*impact,0,0)
                         pose['Thigh'+side]=((-.19 if j else .25)*wind,0,0)
+                if kind=='rebotador':
+                    # Both copper cuffs open during the warning, then sweep forward.
+                    wind=smooth(p/.60)*(1-smooth((p-.64)/.16))
+                    toss=smooth((p-.64)/.16)*(1-smooth((p-.83)/.17))
+                    pose['Chest']=(-.25*wind+.28*toss,0,.06*wind)
+                    for sign,side in [(1,'L'),(-1,'R')]:
+                        pose['Arm'+side]=(-.30*wind+.92*toss,sign*.15*wind,0)
+                        pose['Forearm'+side]=(.52*wind+.24*toss,0,0)
+                        pose['Thigh'+side]=(.16*wind,0,0)
+                        pose['Shin'+side]=(-.24*wind,0,0)
             elif clip=='Hit':
                 hit=smooth(p/.21)*(1-smooth((p-.21)/.79))
                 pose['Chest']=(.23*hit,.055*hit,.16*hit);pose['Head']=(.22*hit,-.06*hit,-.16*hit)
