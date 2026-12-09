@@ -16,3 +16,5 @@
 El uso de una referencia de diseño no concede ni requiere por sí solo incorporar sus assets. Si se añade un GLB u otro recurso externo, registrar ruta, autor, origen y licencia antes de integrarlo.
 
 Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
+
+Rebotador experimental: escultura, máscara y arnés originales generados en Blender con `scripts/characters/rebotador.py`, sin recursos externos. Los GLB y la hoja de poses están fuera de la compilación.

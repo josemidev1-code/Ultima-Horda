@@ -40,3 +40,10 @@ retorno. Se puede reducir el ritmo para distinguir el aviso del vuelo.
 
 La mesa usa el mismo módulo de simulación. No aparece en la compilación de
 producción, no crea una sala y no modifica las oleadas ni tu progreso.
+
+## Propuesta visual del Rebotador
+
+[Hoja de modelo y archivos](../scripts/characters/propuestas/rebotador/README.md).
+El personaje tiene un arnés de radio y una pose baja para leer la carga. Los
+GLB cercano (2.340 triángulos) y lejano (936) se prueban fuera de la campaña;
+la animación de ataque aún no está sincronizada con el evento real de vuelo.
