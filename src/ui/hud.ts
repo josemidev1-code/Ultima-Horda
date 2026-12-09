@@ -148,7 +148,7 @@ export class Hud {
       toggle.setAttribute('aria-label', fps ? 'Cambiar a vista táctica (C)' : 'Cambiar a primera persona (C)');
     }
     this.el.cross.classList.toggle('hidden', !(fps && inGame));
-    this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked));
+    this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked && !this.offerKey));
   }
 
   /** Solo se activa tras un impacto confirmado del jugador local. */
@@ -248,7 +248,11 @@ export class Hud {
       const o = this.el.offer;
       o.classList.toggle('hidden', !offer);
       if (offer) {
-        o.innerHTML = `<div class="offer-title glyph-label">${icon('reparacion')} Elige una mejora</div><div class="cards">${offer
+        // Pointer Lock envía cualquier clic al canvas, incluso si una carta está bajo la mira.
+        // Solo al aparecer una oferta, nunca cada frame ni al confirmar la elección.
+        const locked = document.pointerLockElement;
+        if (locked instanceof HTMLCanvasElement && locked.id === 'scene') document.exitPointerLock();
+        o.innerHTML = `<div class="offer-title glyph-label">${icon('reparacion')} Elige una mejora · clic, toque o 8 / 9 / 0</div><div class="cards">${offer
           .map((id, i) => {
             const d = this.cfg.mejoras[id];
             const lv = s.upgrades[id] ?? 0;
