@@ -154,6 +154,12 @@ los zombis se amontonan en un embudo o contra una barricada.
 | Trampa de ralentización | 20 | Los zombis van al 38 % de su velocidad mientras la pisan y durante 1,5 s después. Ponla justo antes de los pinchos. |
 | Torreta | 100 | Se desbloquea con una mejora. Bloquea como una barricada (160 de vida) y dispara sola: 9 de daño cada 0,55 s a 6 casillas. |
 
+### Embudo de pegamento y pinchos
+
+Coloca un **ralentizador primero y pinchos en la siguiente casilla** de la ruta. La pareja cuesta 45 de chatarra (20 + 25); puede comprar una pieza cada compañero. Los pinchos básicos pasan de 35 a **43,75 de daño por segundo** mientras el zombi aún lleva pegamento. Cuando se seca, vuelven a 35; poner los pinchos primero no aplica el bono retroactivamente. La mejora de pinchos se calcula antes del multiplicador.
+
+**Comprobación de balance, no estimación para jugadores:** Patio Normal, un bot, plan `EMBUDO`, semillas 1/2/3 y simulación a 60 Hz. Antes cayó en las oleadas 19/14/15; con la combinación cayó en las 20/15/15 respectivamente. Sin construir, la semilla 1 cayó en la oleada 3 con 59 bajas en 63,70 s simulados en ambas versiones. Son oleadas alcanzadas, no superadas.
+
 ### Cómo deciden el camino los zombis
 
 Cada tipo de zombi calcula un mapa de distancias hasta la radio (algoritmo de Dijkstra sobre la

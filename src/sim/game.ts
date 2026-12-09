@@ -664,10 +664,15 @@ export class Game {
 
       // Trampas en la casilla actual.
       const piece = map.inside(cx, cy) ? s.pieces[map.idx(cx, cy)] : undefined;
+      // Solo el ralentizador carga este temporizador. En el último tick mixto
+      // se bonifica únicamente el tiempo con pegamento, no el fotograma entero.
+      if (piece?.kind === 'pinchos') {
+        const segundosPegado = Math.min(dt, z.slowTimer);
+        z.hp -= this.spikeDps() * (dt + 0.25 * segundosPegado);
+      }
       if (piece?.kind === 'ralentizador') z.slowTimer = this.slowDuration();
       else z.slowTimer = Math.max(0, z.slowTimer - dt);
       z.slowed = z.slowTimer > 0;
-      if (piece?.kind === 'pinchos') z.hp -= this.spikeDps() * dt;
       const speed = st.velocidad * (z.slowed ? this.slowFactor() : 1);
 
       let tx: number;
