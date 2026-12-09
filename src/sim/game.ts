@@ -5,6 +5,8 @@ import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
 import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from './types';
 
+export const BUILD_REACH = CONFIG.economia.alcanceDesmontaje;
+
 function rand(state: GameState) {
   // mulberry32: aleatorio reproducible guardado en el propio estado.
   let t = (state.rng = (state.rng + 0x6d2b79f5) | 0);
@@ -177,9 +179,39 @@ export class Game {
     return null;
   }
 
+  canDismantle(slot: number, cx: number, cy: number): BuildBlock | null {
+    if (this.state.phase !== 'preparacion') return 'fase';
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || !this.map.inside(cx,cy)) return 'fuera';
+    const me=this.state.players.find(p=>p.slot===slot);
+    if (!me) return 'ajena';
+    if (Math.hypot(me.x-cx-.5,me.y-cy-.5)>this.cfg.economia.alcanceDesmontaje) return 'lejos';
+    const pc=this.pieceAt(cx,cy);
+    if (!pc) return 'vacia';
+    return pc.owner===slot && pc.builderId===me.id ? null : 'ajena';
+  }
+
+  dismantleRefund(cx: number, cy: number): number {
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || !this.map.inside(cx,cy)) return 0;
+    const pc=this.pieceAt(cx,cy);
+    if (!pc) return 0;
+    const health=Math.max(0,Math.min(1,pc.hp/this.pieceMaxHp(pc.kind)));
+    return Math.floor(this.cfg.piezas[pc.kind].coste * this.cfg.economia.fraccionDesmontaje * health);
+  }
+
   apply(cmd: Command): { ok: boolean; reason?: BuildBlock } {
     const s = this.state;
     switch (cmd.t) {
+      case 'desmontar': {
+        const {slot,cx,cy}=cmd;
+        const reason=this.canDismantle(slot,cx,cy);
+        if(reason) return {ok:false,reason};
+        const cell=this.map.idx(cx,cy), {kind}=s.pieces[cell], refund=this.dismantleRefund(cx,cy);
+        delete s.pieces[cell];
+        if(this.cfg.piezas[kind].bloquea) s.gridVersion++;
+        s.scrap+=refund;
+        s.events.push({t:'desmontado',slot,cell,kind,refund});
+        return {ok:true};
+      }
       case 'construir': {
         const reason = this.canBuild(cmd.kind, cmd.cx, cmd.cy);
         if (reason) return { ok: false, reason };
@@ -187,7 +219,7 @@ export class Game {
         // Solo se cobra aquí, cuando la colocación se confirma.
         s.scrap -= st.coste;
         const cell = this.map.idx(cmd.cx, cmd.cy);
-        s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot };
+        s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot, builderId:s.players.find(p=>p.slot===cmd.slot)?.id };
         if (st.torreta) {
           s.pieces[cell].cd = 0;
           s.pieces[cell].aim = -Math.PI / 2;

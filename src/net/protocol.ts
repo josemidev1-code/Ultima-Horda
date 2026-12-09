@@ -98,7 +98,8 @@ export interface PackedState {
   p: [string, number, number, number, number, number, number, number, number][];
   r: [number, number, number, number, number, number, number][];
   z: [number, number, number, number, number, number, number, number, number, number?][];
-  c: [number, number, number, number, number][];
+  c: [number, number, number, number, number, number?][];
+  autores?: string[];
   rm: number;
   up: GameState['upgrades'];
   of: GameState['offer'];
@@ -106,7 +107,10 @@ export interface PackedState {
 }
 
 export function packState(s: GameState): PackedState {
+  const autores=[...new Set(Object.values(s.pieces).flatMap(pc=>pc.builderId?[pc.builderId]:[]))];
+  const indices=new Map(autores.map((id,i)=>[id,i]));
   return {
+    ...(autores.length ? {autores} : {}),
     t: r2(s.time),
     ph: s.phase,
     pt: r2(s.phaseTimer),
@@ -119,7 +123,7 @@ export function packState(s: GameState): PackedState {
     p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim), WK.indexOf(p.weapon), p.ammo.pistola, p.ammo.escopeta, p.ammo.bazuca]),
     r: s.rockets.map((r) => [r.id, r.slot, r2(r.x), r2(r.y), r2(r.dx), r2(r.dy), r2(r.dist)]),
     z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading), z.maxHp, r2(z.attackCd)]),
-    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0)]),
+    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0), indices.get(pc.builderId??'')]),
     rm: s.radioMax,
     up: s.upgrades,
     of: s.offer,
@@ -130,7 +134,7 @@ export function packState(s: GameState): PackedState {
 /** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
 export function unpackState(p: PackedState): GameState {
   const pieces: GameState['pieces'] = {};
-  for (const [cell, k, hp, owner, aim] of p.c) pieces[cell] = { kind: PK[k], hp, owner, aim };
+  for (const [cell,k,hp,owner,aim,author] of p.c) pieces[cell]={kind:PK[k],hp,owner,aim, builderId:typeof author==='number'?p.autores?.[author]:undefined};
   return {
     time: p.t,
     phase: p.ph,

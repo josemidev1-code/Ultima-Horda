@@ -93,9 +93,9 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
   const pieces=obj(s.pieces), area=cfg.mapa.ancho*cfg.mapa.alto;
   requireValue(Object.keys(pieces).length<=area);
   for(const [cell,value] of Object.entries(pieces)){
-    const p=obj(value);keys(p,'kind hp owner','cd aim');
+    const p=obj(value);keys(p,'kind hp owner','cd aim builderId');
     requireValue(int(Number(cell),0,area-1) && String(Number(cell))===cell && known(p.kind,cfg.piezas) && num(p.hp,0) &&
-      int(p.owner,0,1) && (p.cd===undefined||num(p.cd)) && (p.aim===undefined||num(p.aim)));
+      int(p.owner,0,1) && (p.builderId===undefined || (typeof p.builderId==='string' && p.builderId.length>0 && p.builderId.length<=128)) && (p.cd===undefined||num(p.cd)) && (p.aim===undefined||num(p.aim)));
   }
   requireValue(list(s.spawnQueue,4096).every(kind=>known(kind,cfg.zombis)));
 }

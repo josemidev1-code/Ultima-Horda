@@ -59,7 +59,7 @@ export class LocalSession implements Session {
     const before = this.game.state.events.length;
     const r = this.game.apply(cmd);
     this.pending.push(...this.game.state.events.slice(before));
-    if (cmd.t === 'construir') this.onBuildResult?.(r.ok, r.reason);
+    if (cmd.t === 'construir' || cmd.t === 'desmontar') this.onBuildResult?.(r.ok, r.reason);
   }
 
   status() {

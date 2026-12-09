@@ -48,6 +48,8 @@ export interface PieceState {
   hp: number;
   /** Jugador que la colocó (slot). */
   owner: number;
+  /** Identidad efímera de sala; una plaza reutilizada no hereda la propiedad. */
+  builderId?: string;
   /** Torreta: tiempo hasta el siguiente disparo y hacia dónde apunta. */
   cd?: number;
   aim?: number;
@@ -60,6 +62,7 @@ export type GameEvent =
   | { t: 'muerte'; id: number; kind: ZombieKind; x: number; y: number }
   | { t: 'golpe'; target: 'radio' | 'barricada'; x: number; y: number }
   | { t: 'construido'; cell: number; kind: PieceKind; slot: number }
+  | { t: 'desmontado'; cell: number; kind: PieceKind; slot: number; refund: number }
   | { t: 'roto'; cell: number }
   | { t: 'oleada'; n: number; jefe: boolean }
   | { t: 'mejora'; id: UpgradeId; slot: number }
@@ -107,9 +110,10 @@ export interface PlayerInput {
 }
 
 export type Command =
+  | { t: 'desmontar'; slot: number; cx: number; cy: number }
   | { t: 'construir'; slot: number; kind: PieceKind; cx: number; cy: number }
   | { t: 'listo'; slot: number } // empezar la oleada sin esperar (cuando todos están listos)
   | { t: 'mejora'; slot: number; id: UpgradeId }
   | { t: 'reiniciar' };
 
-export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase' | 'bloqueada';
+export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase' | 'bloqueada' | 'vacia' | 'ajena' | 'lejos';

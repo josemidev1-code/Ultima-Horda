@@ -185,7 +185,7 @@ export class HostSession implements Session {
   send(cmd: Command) {
     if (this.closed || this.waiting) return;
     const r = this.applyCmd(cmd);
-    if (cmd.t === 'construir') this.onBuildResult?.(r.ok, r.reason);
+    if (cmd.t === 'construir' || cmd.t === 'desmontar') this.onBuildResult?.(r.ok, r.reason);
   }
 
   status() {

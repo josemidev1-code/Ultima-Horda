@@ -206,6 +206,8 @@ export const CONFIG = {
 
   economia: {
     chatarraInicial: 120,
+    fraccionDesmontaje: 0.5,
+    alcanceDesmontaje: 7,
     bonusOleada: 50,
     /** Con dos jugadores salen más zombis (y más seguidos). */
     multiplicadorDosJugadores: 1.4,
