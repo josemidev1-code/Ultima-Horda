@@ -205,3 +205,16 @@ actualizada da **131 llamadas / 169.182 triángulos** en primera persona y
 **192 / 143.506** en táctica, sin errores WebGL ni respaldo procedural.
 En primera persona solo se dibuja la malla del compañero; en táctica
 aparecen las dos. No equivale a certificar FPS en hardware físico.
+
+### Dial de la pistola de campo
+
+El dial original solo se dibuja en el modelo de primera persona. La aguja
+acompaña el impulso visual de disparo y su recorrido se reduce con el
+ajuste de movimiento. El encuadre compacto separa el accesorio de la
+ficha de equipo sin mover mira, cámara o HUD. A 760×570 y 960×640, la aguja
+se probó en oleada con avance y disparos, con y sin movimiento reducido.
+
+En el replay de Muelle con 123 zombis, 16 defensas y 125 GLB, se midieron
+**131 llamadas / 169.598 triángulos** en primera persona y
+**192 / 143.506** en táctica, sin errores ni respaldo. Son 416 triángulos
+más en FPS y sin cambios en táctica respecto al reparto completo.
