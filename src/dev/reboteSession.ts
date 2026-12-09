@@ -1,0 +1,72 @@
+// Adaptador de práctica DEV. No registrar en campaña, ranking o protocolo.
+import {CONFIG} from '../config';
+import type {PhysicsFactory} from '../fisica';
+import {LocalSession,FIXED_DT} from '../net/session';
+import type {Command,GameEvent,PlayerInput} from '../sim/types';
+import {CARRILES,type Carril} from '../../herramientas/laboratorio-rebote/playlist/viabilidad';
+
+export const COSTE_BOBINA=20;
+export type ResultadoRebote='preparacion'|'aproximacion'|'aviso'|'vuelo'|'retorno'|'interrumpido'|'interceptado'|'escapado'|'sinOcasion';
+
+export class ReboteSession extends LocalSession {
+  resultado:ResultadoRebote='preparacion';
+  bobina:{x:number;y:number}|null=null;
+  private reloj=0;
+  private cuenta=0;
+  private lanzador=-1;
+  constructor(readonly carril:Carril='norte',physics?:PhysicsFactory){
+    super({...CONFIG,mapa:{...CONFIG.mapa,obstaculos:[]},
+      tiempos:{...CONFIG.tiempos,preparacionInicial:Number.MAX_SAFE_INTEGER}},physics);
+    this.game.reset(42);
+  }
+  get terminado(){return ['interrumpido','interceptado','escapado','sinOcasion'].includes(this.resultado);}
+  comprarBobina(carril:Carril=this.carril){
+    const g=this.game,x=11,y=CARRILES[carril].y;
+    if(this.resultado!=='preparacion'||this.bobina||g.state.scrap<COSTE_BOBINA||g.pieceAt(x,y))return false;
+    g.state.scrap-=COSTE_BOBINA;this.bobina={x,y};return true;
+  }
+  override send(cmd:Command){
+    if(this.resultado!=='preparacion'||cmd.t==='reiniciar'||!('slot' in cmd)||cmd.slot!==0)return;
+    if(cmd.t==='listo')return super.send(cmd);
+    if(cmd.t!=='construir'||cmd.kind!=='barricada'||cmd.cx!==9||![8,12].includes(cmd.cy)){
+      if(cmd.t==='construir')this.onBuildResult?.(false,'fuera');return;
+    }
+    super.send(cmd);
+  }
+  override tick(dt:number,input:PlayerInput):GameEvent[]{
+    const eventos:GameEvent[]=[];
+    this.reloj=Math.min(.25,this.reloj+dt);
+    while(this.reloj>=FIXED_DT&&!this.terminado){
+      this.reloj-=FIXED_DT;
+      const g=this.game,s=g.state,prev=s.ensayoRebote?.arco.fase;
+      const vida=s.zombies.find(z=>z.id===this.lanzador)?.hp??0;
+      const ev=super.tick(FIXED_DT,input);eventos.push(...ev);
+      if(this.resultado==='preparacion'&&s.phase==='oleada'){
+        // La orden listo ya emitió el evento de oleada real. Sustituimos solo
+        // su cola aún sin ejecutar por los dos spawns del guion local.
+        s.spawnQueue=[];const c=CARRILES[this.carril];
+        this.lanzador=g.spawnZombie('bruto',8.35,c.y+.08).id;
+        g.spawnZombie('corredor',c.corredorX,c.corredorY);
+        this.resultado='aproximacion';continue;
+      }
+      if(this.resultado==='preparacion')continue;
+      this.cuenta++;
+      if(this.resultado==='aproximacion'){
+        const l=s.zombies.find(z=>z.id===this.lanzador);
+        if(l&&Math.floor(l.x)===8&&Math.floor(l.y)===CARRILES[this.carril].y)
+          g.iniciarEnsayoRebote(l.id,1,0,this.bobina??undefined);
+      }
+      const e=s.ensayoRebote;
+      if(!e){if(this.cuenta>=180||s.phase!=='oleada')this.resultado='sinOcasion';continue;}
+      const fase=e.arco.fase;
+      if(fase==='aterrizado')this.resultado='escapado';
+      else if(fase==='cancelado'){
+        const pasajeroVivo=s.zombies.some(z=>z.id===e.arco.pasajero&&z.hp>0);
+        const hp=s.zombies.find(z=>z.id===this.lanzador)?.hp??0;
+        this.resultado=!pasajeroVivo?'sinOcasion':prev==='retorno'&&e.bobina&&!e.bobina.cargada?'interceptado':
+          prev==='aviso'&&hp<vida&&ev.some(v=>v.t==='disparo'&&v.hit&&v.slot===0)?'interrumpido':'sinOcasion';
+      }else this.resultado=fase;
+    }
+    return eventos;
+  }
+}
