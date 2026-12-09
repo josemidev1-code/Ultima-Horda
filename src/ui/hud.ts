@@ -253,7 +253,10 @@ export class Hud {
         this.brief = { wave: s.wave, players: n, value: waveBrief(this.cfg, s.wave, n) };
       }
       const forecast = this.brief.value;
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${forecast.tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
+      // Reutiliza el espacio del consejo; no tapa la mira ni compite con una carta.
+      const combo = !s.offer?.length && (active === 'pinchos' || active === 'ralentizador');
+      const tip = combo ? 'Hacia la radio: ralentizador primero, pinchos después.' : forecast.tip;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
