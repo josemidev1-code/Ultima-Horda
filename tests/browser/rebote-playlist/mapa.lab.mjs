@@ -17,7 +17,9 @@ const patioEnsayo={map:'patio',obstaculos:0,renderBloquea:false,simBloquea:false
 for(const desde of ['emisora','muelle'])test('el ensayo no hereda colisiones visuales desde '+desde+' y devuelve las de campaña',async({page})=>{
   await page.addInitScript(mapa=>localStorage.setItem('ultima-senal-eleccion',JSON.stringify({mapa,nivel:1})),desde);
   await page.goto('/');await expect(page.locator('[data-map="'+desde+'"]')).toHaveAttribute('aria-pressed','true');
-  if(desde==='emisora')expect(await patio(page)).toMatchObject(patioNormal);
+  const previo=await patio(page);
+  if(desde==='emisora')expect(previo).toMatchObject(patioNormal);
+  else expect(previo).toMatchObject({map:'otro',obstaculos:8,renderBloquea:false,ocluido:false});
   await page.getByText('Zona de pruebas',{exact:true}).press('Enter');
   await page.locator('#rebote-norte').click();
   await expect.poll(()=>page.evaluate(()=>window.__us.session?.resultado)).toBe('preparacion');
@@ -26,9 +28,9 @@ for(const desde of ['emisora','muelle'])test('el ensayo no hereda colisiones vis
   await page.getByRole('button',{name:'Pausar o abrir controles'}).click();
   await page.locator('#leaveMatch').click();
   await expect(page.locator('#local')).toBeVisible();
-  if(desde!=='emisora')await page.locator('[data-map="emisora"]').press('Space');
-  expect(await patio(page)).toMatchObject(patioNormal);
+  await expect(page.locator('[data-map="'+desde+'"]')).toHaveAttribute('aria-pressed','true');
+  expect(await patio(page)).toEqual(previo);
   await page.locator('#local').click();
-  await expect.poll(()=>page.evaluate(()=>window.__us.session?.game.cfg.mapa.obstaculos.length)).toBe(4);
-  expect(await patio(page)).toEqual({...patioNormal,simBloquea:true});
+  await expect.poll(()=>page.evaluate(()=>window.__us.session?.game.cfg.mapa.obstaculos.length)).toBe(previo.obstaculos);
+  expect(await patio(page)).toEqual({...previo,simBloquea:previo.renderBloquea});
 });
