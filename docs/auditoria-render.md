@@ -126,3 +126,20 @@ con los mismos 123 zombis, 16 defensas y 125 GLB cargados:
 En FPS se envían 72 triángulos adicionales porque el lote contiene alguna
 instancia fuera del cuadro. El margen táctico medido sube de dos a ocho
 llamadas; no es una certificación de todas las escenas ni de FPS físicos.
+
+## Pulido del bruto farero
+
+El validador reprodujo la misma instantánea de Muelle / Normal / semilla 3,
+tick 1.241: 123 zombis, 2 operadores, 16 defensas y 125 GLB cargados, sin
+respaldo procedural ni errores de WebGL. El rediseño del bruto y el conjunto
+de pulido conservan las llamadas y reducen los triángulos en este caso:
+
+| Cámara | Antes | Nueva ronda |
+| --- | ---: | ---: |
+| Primera persona | 130 llamadas / 199.456 triángulos | 130 / 189.556 |
+| Táctica | 192 llamadas / 174.216 triángulos | 192 / 166.656 |
+
+Por separado, la marquesina de Gasolinera añade 468 triángulos y ninguna
+llamada en dos encuadres reproducidos frente al portón. No se combinan ambos
+resultados en un supuesto máximo global; ninguno equivale a una medición de GPU
+en un portátil real.
