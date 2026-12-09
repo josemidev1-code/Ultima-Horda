@@ -1,3 +1,4 @@
+import { PistolaDeCampo } from './pistolaDeCampo';
 import { BarrasZombis } from './barrasZombis';
 import { sombrasDeHorda } from './sombrasDeHorda';
 import { eyeNear } from './eyeClearance';
@@ -85,6 +86,7 @@ export class Renderer {
   private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0, fov: 72 };
   private viewmodel = new THREE.Group();
   private viewWeapon: WeaponKind | null = null;
+  private pistolaDeCampo?: PistolaDeCampo;
   private feel = new FirstPersonFeel();
   private systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private muzzle: THREE.PointLight;
@@ -340,7 +342,8 @@ export class Renderer {
     if (this.viewWeapon === kind) return;
     this.viewWeapon = kind;
     this.viewmodel.clear();
-    const w = makeWeapon(kind);
+    this.pistolaDeCampo = kind === 'pistola' ? new PistolaDeCampo() : undefined;
+    const w = this.pistolaDeCampo ?? makeWeapon(kind);
     w.traverse((o) => {
       // Que el arma no se meta dentro de las paredes cercanas.
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
@@ -594,6 +597,7 @@ export class Renderer {
     this.shake = Math.max(0, this.shake - dt * 2);
     this.fp.shake = this.shake;
     const pose = this.feel.update(dt, this.fp);
+    this.pistolaDeCampo?.actualizar(dt,this.fp.reducedMotion);
     this.viewmodel.position.set(pose.weaponX, pose.weaponY, pose.weaponZ);
     this.viewmodel.rotation.set(pose.tiltX, pose.tiltY, pose.tiltZ);
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 120);
@@ -635,6 +639,7 @@ export class Renderer {
         const mine = this.isMine(ev.slot);
         if (mine) {
           this.feel.shot(ev.weapon);
+          if (ev.weapon==='pistola') this.pistolaDeCampo?.confirmarPulso();
           this.muzzle.intensity = this.fp.reducedMotion ? 8 : 30;
           if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
         }
