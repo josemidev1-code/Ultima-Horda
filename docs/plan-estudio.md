@@ -10,7 +10,7 @@ Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistaz
 | Animación | Caminata/carrera ligada al avance real para que los pies no resbalen ni marchen contra obstáculos. | Prueba del paso al frenarse, recibir un golpe, cambiar de nivel de detalle y activar movimiento reducido. Ataques y muertes conservan sus señales. |
 | Interfaz e iconos | Dibujos originales de barrera, pinchos, ralentizador y torreta, integrados en la selección y construcción habituales. | Distinguir las cuatro piezas sin depender del color, con foco visible y texto de función. Probar teclado y vista estrecha. |
 | Mapas y arte | Marquesina original de la Gasolinera, con un perfil reconocible desde lejos y detalles de cerca. | Comparativa dentro del juego y presupuesto gráfico cumplido; mismas rutas y colisiones. |
-| Mecánicas | El ralentizador deja pegamento y los pinchos infligen un 50 % más de daño mientras sigue activo. | Probar orden normal e inverso, caducidad, economía y continuidad desde una instantánea del anfitrión. Explicarlo en construcción. |
+| Mecánicas | El ralentizador deja pegamento y los pinchos infligen más daño mientras sigue activo. | Probar orden normal e inverso, caducidad, economía y continuidad desde una instantánea del anfitrión. Explicarlo en construcción. |
 | Validación independiente | Revisar cambios, jugar las rutas afectadas y emitir un sí/no técnico por lote. | Compilación, pruebas, dos ventanas livianas para el coop local y auditoría visual reproducible. Una revisión local no equivale a aprobar el PR como propietario. |
 
 ## Criterios de integración
