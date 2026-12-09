@@ -1,0 +1,72 @@
+// Laboratorio, no conectado a Game ni a las oleadas. El host es el único escritor.
+// Un estado activo reserva su pasajero y su destino: la integración deberá excluir
+// ese id de movimiento, empujones, ataques y activaciones de casilla hasta el final.
+// Los clientes dibujan poseRebote(snapshot); nunca vuelven a elegir el pasajero.
+import type { YardMap } from './grid';
+import type { ZombieState } from './types';
+
+export const REBOTE = { aviso: 72, vuelo: 36, altura: 1.65, alcanceBobina: 2, hz: 60 } as const;
+type Punto = { x: number; y: number };
+type Actor = Pick<ZombieState, 'id' | 'hp' | 'kind' | 'x' | 'y'>;
+export interface CampoRebote {
+  mapa: YardMap;
+  barricada(x: number, y: number): boolean;
+  ocupado(x: number, y: number): boolean; // incluye otras reservas y estructuras
+}
+export interface Rebote {
+  fase: 'aviso' | 'vuelo' | 'cancelado' | 'aterrizado';
+  tick: number;
+  lanzador: number;
+  pasajero: number;
+  origen: Punto;
+  destino: Punto;
+}
+function libre(c: CampoRebote, x: number, y: number) {
+  return x > 0 && y > 0 && x < c.mapa.w - 1 && y < c.mapa.h - 1 && !c.mapa.staticBlocked(x, y);
+}
+function corredor(c: CampoRebote, origen: Punto, destino: Punto) {
+  const x = Math.floor(origen.x), y = Math.floor(origen.y);
+  const a = Math.floor(destino.x), b = Math.floor(destino.y);
+  const m = (x + a) / 2, n = (y + b) / 2;
+  return libre(c,x,y) && libre(c,m,n) && libre(c,a,b) && c.barricada(m,n) && !c.ocupado(a,b) && !c.barricada(a,b);
+}
+/** El director de IA proporciona dirección cardinal, hacia una defensa concreta. */
+export function prepararRebote(c: CampoRebote, lanzador: Punto & { id: number }, candidatos: readonly Actor[],
+  dx: number, dy: number, reservados: ReadonlySet<number>): Rebote | null {
+  if (!Number.isInteger(dx) || !Number.isInteger(dy) || Math.abs(dx) + Math.abs(dy) !== 1) return null;
+  let elegido: Rebote | null = null;
+  for (const z of candidatos) {
+    if (z.hp <= 0 || z.id === lanzador.id || reservados.has(z.id) || (z.kind !== 'comun' && z.kind !== 'corredor')) continue;
+    // Ambos deben compartir suelo, no alcanzarse a través de una pared.
+    if (Math.floor(z.x) !== Math.floor(lanzador.x) || Math.floor(z.y) !== Math.floor(lanzador.y)) continue;
+    const origen = { x: z.x, y: z.y };
+    const destino = { x: Math.floor(z.x) + 2 * dx + .5, y: Math.floor(z.y) + 2 * dy + .5 };
+    if (corredor(c, origen, destino) && (!elegido || z.id < elegido.pasajero))
+      elegido = { fase: 'aviso', tick: 0, lanzador: lanzador.id, pasajero: z.id, origen, destino };
+  }
+  return elegido;
+}
+/** Un paso fijo del host. Bobinas = piezas cargadas; solo se consume el índice
+ * devuelto (una sola bobina; desempate por menor id). La muerte del pasajero
+ * requiere retirar su reserva, no crear un sustituto. */
+export function pasoRebote(r: Rebote, c: CampoRebote, lanzadorVivo: boolean, pasajeroVivo: boolean,
+  bobinas: readonly (Punto & { id: number })[]): { estado: Rebote; consume: number | null } {
+  if (r.fase === 'cancelado' || r.fase === 'aterrizado') return { estado: r, consume: null };
+  if (!pasajeroVivo || (r.fase === 'aviso' && (!lanzadorVivo || !corredor(c,r.origen,r.destino))))
+    return { estado: { ...r, fase: 'cancelado' }, consume: null };
+  if (r.fase === 'aviso') {
+    let consume: number | null = null;
+    for (const b of bobinas) if ((consume === null || b.id < consume) &&
+      Math.hypot(b.x-r.origen.x,b.y-r.origen.y) <= REBOTE.alcanceBobina) consume = b.id;
+    if (consume !== null) return { estado: { ...r, fase: 'cancelado' }, consume };
+  }
+  const tick = r.tick + 1;
+  if (r.fase === 'aviso' && tick === REBOTE.aviso) return { estado: { ...r, fase: 'vuelo', tick: 0 }, consume: null };
+  if (r.fase === 'vuelo' && tick === REBOTE.vuelo) return { estado: { ...r, fase: 'aterrizado', tick }, consume: null };
+  return { estado: { ...r, tick }, consume: null };
+}
+export function poseRebote(r: Rebote) {
+  const t = r.fase === 'vuelo' ? r.tick / REBOTE.vuelo : r.fase === 'aterrizado' ? 1 : 0;
+  return { x: r.origen.x + (r.destino.x-r.origen.x)*t, y: r.origen.y + (r.destino.y-r.origen.y)*t,
+    altura: 4 * REBOTE.altura * t * (1-t) };
+}
