@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="630" viewBox="0 0 960 630" role="img" aria-labelledby="title desc">
+<title id="title">La Llamona · Baliza pirata</title>
+<desc id="desc">Propuesta de radio con banderolas: una vertical cuando está lista, dos en V al emitir y ninguna sobresaliente cuando se agota. Abajo, las mismas figuras a 32 píxeles en escala de grises.</desc>
+<defs>
+ <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#758987" opacity=".34"/></pattern>
+ <filter id="gris" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
+ <!-- Silueta de la maleta. Las chapas crema y el lateral oscuro colocan la luz a la izquierda. -->
+ <g id="maleta" stroke="#262e34" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M37 166l24-12 97 4 12 10-24 13-105-3z" fill="#606869" stroke="none" opacity=".35"/>
+  <path d="M40 143l16-6 7 28-14 3zm91 4 15-6 6 22-13 6z" fill="#313a3d" stroke-width="4"/>
+  <path d="M36 116l16-11 91 2 14 12-5 37-15 11-95-5-8-10z" fill="#7d9289" stroke-width="5"/>
+  <path d="M36 116l98 4 9-13-91-2z" fill="#d2c8a9" stroke-width="3"/>
+  <path d="M134 120l22-3-4 39-15 11z" fill="#48615f" stroke-width="3"/>
+  <path d="M42 120l85 3 3 36-83-4-7-8z" fill="#b9c9ae" stroke-width="3"/>
+  <path d="M43 120l9 1-3 10-7-1zm78 5 7 1 1 9-7-2zm-73 21 5 3 1 6-7-1z" fill="#d58a57" stroke-width="1.5"/>
+  <!-- Una única rejilla acanalada, un dial y una pieza de cinta, no un panel táctico. -->
+  <path d="M56 126l41 2 1 23-39-2-5-5z" fill="#485458" stroke-width="2.5"/>
+  <path d="M60 132l31 2m-30 4 31 2m-29 4 27 2" fill="none" stroke="#ced2b5" stroke-width="2.5"/>
+  <circle cx="113" cy="140" r="8" fill="#d69365" stroke-width="3"/><path d="M113 140l4-3" stroke-width="2.5"/>
+  <path d="M146 124l5-3-2 9-4 3z" fill="#d5aa80" stroke="none"/>
+  <path d="M60 109l-1-8q0-12 11-12l15 1q8 1 8 11l-1 8" fill="none" stroke-width="6"/><path d="M66 91l15 1" stroke="#d89969" stroke-width="4"/>
+  <ellipse cx="106" cy="109" rx="12" ry="5" fill="#5c6e69" stroke-width="3"/>
+ </g>
+ <!-- Una banderola recortada como un megáfono; dos perforaciones se leen en la vista grande. -->
+ <g id="bandera" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M0 0V-65" fill="none" stroke="#26353b" stroke-width="6"/>
+  <path d="M-1-66l28-7-5 14 5 7-28 3z" fill="#edb866" stroke="#29363b" stroke-width="3.5"/>
+  <path d="M5-59l10-3" stroke="#354247" stroke-width="3.5"/>
+  <circle cy="-69" r="4" fill="#ede3be" stroke="#29363b" stroke-width="2"/>
+ </g>
+ <g id="lista"><use xlink:href="#maleta"/><g transform="translate(106 108) rotate(-8)"><use xlink:href="#bandera"/></g><circle cx="106" cy="108" r="5" fill="#d89969" stroke="#29363b" stroke-width="2.5"/></g>
+ <g id="pulso"><use xlink:href="#maleta"/>
+  <g transform="translate(105 108) rotate(-43) scale(-1 1)"><use xlink:href="#bandera"/></g><g transform="translate(107 108) rotate(43)"><use xlink:href="#bandera"/></g>
+  <g fill="none" stroke="#385958" stroke-width="3.5" stroke-linecap="round"><path d="M31 57q-6 9-4 19m-5-25q-10 14-7 29m154-27q8 8 9 18m0-26q12 11 14 27"/></g>
+  <circle cx="106" cy="108" r="5" fill="#d89969" stroke="#29363b" stroke-width="2.5"/></g>
+ <g id="agotada"><use xlink:href="#maleta"/><path d="M106 107l-48 5 10 5 38-5z" fill="#aa9168" stroke="#29363b" stroke-width="3" stroke-linejoin="round"/><circle cx="106" cy="108" r="5" fill="#d89969" stroke="#29363b" stroke-width="2.5"/></g>
+</defs>
+<rect width="960" height="630" rx="14" fill="#17292d"/>
+<g font-family="DejaVu Sans,sans-serif">
+ <path d="M38 31h58" stroke="#edb866" stroke-width="4"/>
+ <text x="109" y="35" fill="#c1d6c9" font-size="12" font-weight="bold" letter-spacing="2">ÚLTIMA SEÑAL  /  CUADERNO DE UTILERÍA</text>
+ <text x="38" y="94" fill="#fff1d2" font-size="48" font-weight="bold">La Llamona</text>
+ <text x="39" y="125" fill="#c3d5ca" font-size="18">Baliza pirata · Una vieja radio de maleta que llama con banderolas.</text>
+ <g fill="#ecdfc3"><rect x="38" y="154" width="280" height="235" rx="8"/><rect x="340" y="154" width="280" height="235" rx="8"/><rect x="642" y="154" width="280" height="235" rx="8"/></g>
+ <g fill="url(#dots)"><rect x="38" y="154" width="280" height="235" rx="8"/><rect x="340" y="154" width="280" height="235" rx="8"/><rect x="642" y="154" width="280" height="235" rx="8"/></g>
+ <g fill="#4a5955" font-size="12" font-weight="bold" letter-spacing="1.5"><text x="52" y="179">01 / EN ESPERA</text><text x="354" y="179">02 / FALSO SOS</text><text x="656" y="179">03 / SIN CARGA</text></g>
+ <use xlink:href="#lista" transform="translate(59 166) scale(1.2)"/><use xlink:href="#pulso" transform="translate(360 166) scale(1.2)"/><use xlink:href="#agotada" transform="translate(662 166) scale(1.2)"/>
+ <g fill="#fff1d2" font-weight="bold" font-size="23"><text x="39" y="427">Lista</text><text x="340" y="427">Emitiendo</text><text x="642" y="427">Agotada</text></g>
+ <g fill="#c3d5ca" font-size="15"><text x="39" y="452">Un mástil alzado.</text><text x="340" y="452">Dos brazos abiertos en V.</text><text x="642" y="452">Banderolas plegadas en la tapa.</text></g>
+ <path d="M38 477h884" stroke="#58706c"/>
+ <g fill="#fff1d2" font-size="14" font-weight="bold"><text x="38" y="515">PRUEBA HUD · 32 × 32 PX</text></g>
+ <g fill="#ede4d4"><rect x="274" y="490" width="32" height="32" rx="3"/><rect x="322" y="490" width="32" height="32" rx="3"/><rect x="370" y="490" width="32" height="32" rx="3"/></g>
+ <g filter="url(#gris)"><use xlink:href="#lista" transform="translate(273.5 489) scale(.165)"/><use xlink:href="#pulso" transform="translate(321.5 489) scale(.165)"/><use xlink:href="#agotada" transform="translate(369.5 489) scale(.165)"/></g>
+ <g fill="#bfcfc4" font-size="13"><text x="424" y="511">Misma figura sin color · lectura por altura y apertura.</text></g>
+ <rect x="38" y="547" width="884" height="58" rx="5" fill="#223b3d"/><text x="53" y="572" fill="#ffda94" font-size="15" font-weight="bold">Una carga · Hasta tres comunes · Sin daño</text><text x="53" y="593" fill="#c5d6cd" font-size="14">Guía por el suelo transitable; no atrae a distancia en línea recta ni sustituye objetivos perdidos.</text>
+</g></svg>
