@@ -13,7 +13,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | GLB | Triángulos | Tamaño (bytes) |
 | --- | ---: | ---: |
 | comun.glb | 1 968 | 133 992 |
-| corredor.glb | 2 660 | 149 576 |
+| corredor.glb | 2 152 | 149 220 |
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 764 | 156 324 |
 | operador-0.glb | 5 448 | 258 036 |
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 644 (común), 890 (corredor), 886 (bruto) y 918
+reemplazos del GLB cercano. Sus triángulos son 644 (común), 700 (corredor), 886 (bruto) y 918
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -71,3 +71,22 @@ iguales, se mantuvieron 29 llamadas a 4,70 casillas (16.700 → 15.564
 triángulos del cuadro) y 37 en táctica (15.860 → 15.460). En vista táctica
 se reconocen la cabeza y la diferencia entre mangas; los detalles faciales
 finos son para objetivos cercanos en FPS.
+
+
+### Corredor mensajero: perfil en carrera
+
+Bandolera, bolsa con sobre, pelo barrido, dedos largos y calzado desigual
+forman un perfil delgado y adelantado, distinto del común y del farero.
+El aspecto no modifica el alcance, la velocidad ni los ataques.
+
+El GLB cercano pasa de 2.660 a 2.152 triángulos y de 149.576 a 149.220 bytes.
+El lejano pasa de 890 a 700 triángulos, pero el fichero sube de 78.780 a
+81.340 bytes. Ambos mantienen una primitiva, once huesos e idéntico enlace
+y animaciones originales. Regenerar con
+`node scripts/characters/extract.mjs corredor` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en el Muelle, con la misma orientación de perfil, cámara
+y fase de Run al 30 %, se mantuvieron 29 llamadas en FPS (16.948 → 15.932
+triángulos del cuadro) y 37 en táctica (15.952 → 15.572). A 4,70 casillas se
+distingue la postura y desde arriba destacan la bolsa y el calzado.

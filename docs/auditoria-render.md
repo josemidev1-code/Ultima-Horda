@@ -152,3 +152,13 @@ y −9.520 triángulos respecto al lote anterior); táctica: **192 / 158.656**
 (mismas llamadas, −8.000 triángulos). Sin errores WebGL ni respaldo. En el
 encuadre de un solo actor no cambian las llamadas; no se extrapola ese
 resultado al pico completo.
+
+### Arranque del auditor estándar
+
+La auditoría normal espera una sesión nueva con el identificador de mapa
+solicitado antes de inyectar la carga. Si no aparece en 20 segundos, informa
+del mapa solicitado y del observado en vez de contar una escena anterior o
+leer una sesión nula. El camino de instantánea no cambia. En una
+repetición independiente en Chromium frío, los 16 perfiles normales
+cargaron 34 GLB cada uno con cero errores; máximos observados de 137
+llamadas y 216.532 triángulos antes del nuevo corredor.
