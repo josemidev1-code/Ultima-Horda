@@ -1,0 +1,28 @@
+# Última Señal · plan de pulido del estudio
+
+Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistazo y que construir cambie cómo se defiende la radio. La prioridad es dar un salto en modelos 3D originales, no aumentar el número de piezas o triángulos por sí mismo. Primera persona es la vista de referencia para jugar; la táctica sigue disponible para planificar.
+
+## Primera entrega
+
+| Frente | Primera pieza jugable | Evidencia para aceptarla |
+| --- | --- | --- |
+| Personajes | Bruto operario de señal: casco agrietado, cara asimétrica y hombros reconocibles. Modelo ligero y clips compatibles. | Comparativa con igual pose, luz y distancia en partida, tanto FPS como táctica. Debe leerse por silueta y postura, no solo por color. |
+| Animación | Caminata/carrera ligada al avance real para que los pies no resbalen ni marchen contra obstáculos. | Prueba del paso al frenarse, recibir un golpe, cambiar de nivel de detalle y activar movimiento reducido. Ataques y muertes conservan sus señales. |
+| Interfaz e iconos | Dibujos originales de barrera, pinchos, ralentizador y torreta, integrados en la selección y construcción habituales. | Distinguir las cuatro piezas sin depender del color, con foco visible y texto de función. Probar teclado y vista estrecha. |
+| Mapas y arte | Marquesina original de la Gasolinera, con un perfil reconocible desde lejos y detalles de cerca. | Comparativa dentro del juego y presupuesto gráfico cumplido; mismas rutas y colisiones. |
+| Mecánicas | El ralentizador deja pegamento y los pinchos infligen un 50 % más de daño mientras sigue activo. | Probar orden normal e inverso, caducidad, economía y continuidad desde una instantánea del anfitrión. Explicarlo en construcción. |
+| Validación independiente | Revisar cambios, jugar las rutas afectadas y emitir un sí/no técnico por lote. | Compilación, pruebas, dos ventanas livianas para el coop local y auditoría visual reproducible. Una revisión local no equivale a aprobar el PR como propietario. |
+
+## Criterios de integración
+
+- Cambios visuales no cambian alcance, colisiones ni reglas. El anfitrión resuelve las mecánicas; el cliente replica.
+- Si un modelo no mejora en la partida, se itera antes de sustituirlo. Mantener fuente procedural reproducible, licencia documentada y respaldo si falla la carga.
+- Medir con la misma instantánea exigente, cámaras y ajustes. Referencia: no más de 200 llamadas de dibujo y 300.000 triángulos en ninguna de las dos vistas. No afirmar FPS de hardware que no se ha probado.
+- Trabajar en ramas aisladas. Integrar solo lo validado en `mejoras-estudio` para el PR existente, no en `main`.
+
+## Siguientes pasos tras la primera entrega
+
+1. Extender lo que funcione del bruto al común, al corredor, al hinchado y a los operadores. Después, revisar armas y defensas desde su distancia de uso.
+2. Pulir objetivos y puntos de referencia de los cuatro mapas sin perjudicar rutas ni contraste. Extender el lenguaje de iconos a inventario, recursos y mejoras.
+3. Medir qué decisiones tácticas aporta cada combinación. No llevar los prototipos a campaña hasta validar su equilibrio y sincronización.
+4. Mantener separados los pendientes de entrega: Supabase con dos equipos, pérdida abrupta del anfitrión, mando/pantalla táctil y rendimiento en hardware físico. No marcar 1.0 solo porque compila.
