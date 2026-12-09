@@ -238,3 +238,27 @@ mejor desde cerca, con escaso cambio en la vista táctica general. Añade
 Con cuatro placas en el mismo pico (123 zombis, 16 defensas, 125 GLB),
 el replay estricto dio **131 llamadas / 169.614 triángulos** en primera
 persona y **192 / 143.522** en táctica, sin errores ni respaldo.
+
+## Medir en tu portátil, sin automatización
+
+Con las dependencias del proyecto ya instaladas, desde la raíz:
+
+```sh
+npm run dev -- --host 127.0.0.1 --open /scripts/portatil/
+```
+
+En tu navegador habitual, espera el rótulo **123 zombis · tick 1241 congelado**.
+Pulsa **F3** (o **Fn+F3**) y anota durante 30 s el intervalo de FPS que ves;
+pulsa **C**, espera unos segundos y repite en táctica. Anota también llamadas,
+triángulos, navegador, GPU, tamaño de ventana y escala de pantalla. Mantén la
+pestaña en primer plano y la aceleración gráfica habitual. Si el navegador usa
+renderizado por software, no registres el resultado como FPS de GPU física.
+
+Se incluye la foto del generador de 24 casos descrito arriba (Muelle, Normal,
+semilla 3; 82 pendientes, 16 defensas, 125 modelos). Es el mismo replay del
+auditor: cámaras fijas, simulación y compras detenidas. Mide los cuadros que
+presenta este navegador en el juego de desarrollo, no el coste de IA o física,
+ni el tiempo de GPU aislado. Como comprobación **separada**, abre la raíz del
+mismo servidor en otra pestaña, juega una oleada local con F3 y etiqueta esa
+medición como partida viva, no como réplica del pico. Cierra las pestañas y
+detén el servidor con Ctrl+C. El banco no forma parte de la build distribuida.
