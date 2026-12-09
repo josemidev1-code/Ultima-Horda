@@ -41,6 +41,7 @@ export class ModeloLanzador {
   constructor(private readonly buscar:AnclaLanzador,
     private readonly cargar=()=>new GLTFLoader().loadAsync(modeloUrl)) {
     this.pivote.name='ensayo-rebotador-original';
+    void this.preparar();
   }
 
   private async preparar(){

@@ -342,7 +342,7 @@ async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
     if(!boton.isConnected||origen!==session)return;
     const ensayo=new ReboteSession(carril,physics);
     reboteDev=ensayo;start(ensayo);
-    visualRebote=new ReboteVisual(renderer.scene);
+    visualRebote=new ReboteVisual(renderer.scene,id=>renderer.anclaLanzadorEnsayo(id));
     view='top'; // La preparación empieza con las dos posiciones visibles. C vuelve a primera persona.
   }catch{
     if(boton.isConnected){boton.disabled=false;hud.toast('No se pudo abrir el reto local. Reintenta.');}
@@ -518,7 +518,7 @@ function frame(now: number) {
       else if (k === 'b' && ensayo && !ended) {
         hud.toast(ensayo.comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
       }
-      else if (k === 'h' && !ensayo) hud.toggleHelp();
+      else if (k === 'h') hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
       else if (k === 'c') toggleView();
@@ -666,7 +666,7 @@ function frame(now: number) {
     if(import.meta.env.DEV&&ensayo){
       const arco=st.ensayoRebote?.arco;
       if(arco)renderer.alturaEnsayo(arco.pasajero,poseRebote(arco).altura);
-      visualRebote?.update(st,{objetivo:{x:9,y:ensayo.carril==='norte'?8:12},bobina:ensayo.bobina});
+      visualRebote?.update(st,{objetivo:{x:9,y:ensayo.carril==='norte'?8:12},bobina:ensayo.bobina,lanzador:ensayo.idLanzador});
     }
     hud.update(st, selected ?? weapon, me, dt, presentationYaw);
     hud.net(ensayo?estadoRebote(ensayo):session.status());

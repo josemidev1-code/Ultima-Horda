@@ -19,6 +19,7 @@ export class ReboteSession extends LocalSession {
       tiempos:{...CONFIG.tiempos,preparacionInicial:Number.MAX_SAFE_INTEGER}},physics);
     this.game.reset(42);
   }
+  get idLanzador(){return this.lanzador<0?undefined:this.lanzador;}
   get terminado(){return ['interrumpido','interceptado','escapado','sinOcasion'].includes(this.resultado);}
   private puedePreparar(slot:number){
     const s=this.game.state;

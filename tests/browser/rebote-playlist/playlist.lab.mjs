@@ -13,6 +13,10 @@ async function abrir(page,carril){
   await page.locator('#rebote-'+carril).click();
   await expect.poll(async()=> (await foto(page))?.fase).toBe('preparacion');
   await page.waitForFunction(()=>window.__us.renderer.viewMode==='top');
+  await expect(page.getByText('Reto local · un intento · carril '+carril,{exact:true})).toBeVisible();
+  await expect(page.locator('[data-k="escopeta"]')).toBeHidden();
+  await expect(page.locator('[data-k="pistola"]')).toBeVisible();
+  await expect(page.locator('[data-k="barricada"]')).toBeVisible();
   return {errores,previo,perfil};
 }
 async function presupuestoEncuadre(p,vista){
@@ -46,6 +50,11 @@ test('construye en norte, monta la bobina y gana sin tocar el perfil',async({pag
   }
   await expect(page.getByRole('heading',{name:'Salto interceptado'})).toBeVisible({timeout:15000});
   expect((await foto(page))?.bobina?.cargada).toBe(false);
+  await page.waitForFunction(()=>{
+    const r=window.__us.renderer, id=window.__us.session.idLanzador;
+    const ancla=r.anclaLanzadorEnsayo(id), original=r.scene.getObjectByName('ensayo-rebotador-original');
+    return !!(ancla&&!ancla.visible&&original?.visible&&original.parent===ancla.parent);
+  });
   await page.locator('#rebote-menu').click();
   await expect(page.locator('#local')).toBeVisible();
   expect(await perfil()).toEqual(previo);
