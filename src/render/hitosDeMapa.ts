@@ -1,7 +1,7 @@
 // Señalética y maquinaria procedurales originales. Sólo emiten transformaciones
 // a los dos lotes del horizonte; no crean mallas, luces, texturas ni colliders.
 type Caja = (x:number,y:number,z:number,ancho:number,alto:number,fondo:number,color:number,luz?:boolean)=>void;
-type Viga = (x:number,y:number,z:number,x2:number,y2:number,z2:number,grosor:number,color:number)=>void;
+type Viga = (x:number,y:number,z:number,x2:number,y2:number,z2:number,grosor:number,color:number,luz?:boolean)=>void;
 
 /** Puente de carga del muelle: cabina desplazada, celosía y carga suspendida. */
 export function completarGrua(x:number,z:number,caja:Caja,viga:Viga) {
@@ -56,5 +56,30 @@ export function accesoUrgencias(x:number,z:number,caja:Caja,viga:Viga) {
   for(let n=1;n<linea.length;n++){
     const [xa,ya]=linea[n-1],[xb,yb]=linea[n];
     viga(cx+xa,cy+ya,sz+.10,cx+xb,cy+yb,sz+.10,.083,0xc0ffe2);
+  }
+}
+
+/** Aguja de guardia: un antiguo marcapasos de sobremesa agrandado a escala
+ * urbana. El perfil escalonado y el pulso calado funcionan sin letras/texturas. */
+export function agujaDeGuardia(x:number,z:number,caja:Caja,viga:Viga) {
+  const borde=0x9bd3c3, tinta=0x264955, luz=0xc9ffe8, ambar=0xffc270;
+  const cx=x+2.42, frente=z+.55;
+  // Dos contrafuertes escalonados sostienen el monitor por detrás del tejado.
+  for(const s of [-1,1]) {
+    caja(cx+s*1.12,6.17,frente,.32,1.22,.65,tinta);
+    viga(cx+s*2.15,5.68,frente,cx+s*1.18,6.62,frente,.22,borde);
+    for(let i=0;i<3;i++)
+      caja(cx+s*(2.02+i*.19),7.44-i*.32,frente,1.10-i*.12,.16,.51,i===0?ambar:borde,i===0);
+  }
+  // Caja de válvulas de hombros biselados. El monitor sobresale lo suficiente
+  // para que también se lea como un objeto, no un gráfico pegado a la fachada.
+  caja(cx,7.48,frente,3.54,1.52,.68,tinta);
+  caja(cx,7.48,frente,3.02,1.98,.65,tinta);
+  const perfil=[[-1.79,-.67],[-1.47,-1],[1.47,-1],[1.79,-.67],[1.79,.67],[1.47,1],[-1.47,1],[-1.79,.67],[-1.79,-.67]];
+  const dibujo=[[-1.43,0],[-.80,0],[-.47,.24],[-.24,-.36],[.16,.60],[.46,-.20],[.68,0],[1.43,0]];
+  for(const [trazo,grueso,color] of [[perfil,.13,borde],[dibujo,.155,luz]] as const) {
+    for(let i=1;i<trazo.length;i++)
+      viga(cx+trazo[i-1][0],7.48+trazo[i-1][1],frente+.38,
+           cx+trazo[i][0],7.48+trazo[i][1],frente+.38,grueso,color,true);
   }
 }
