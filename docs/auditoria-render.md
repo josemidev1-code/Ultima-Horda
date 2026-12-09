@@ -162,3 +162,11 @@ leer una sesión nula. El camino de instantánea no cambia. En una
 repetición independiente en Chromium frío, los 16 perfiles normales
 cargaron 34 GLB cada uno con cero errores; máximos observados de 137
 llamadas y 216.532 triángulos antes del nuevo corredor.
+
+### Tercer modelo: corredor mensajero
+
+En el mismo replay exigente de Muelle con 123 zombis, 16 defensas y 125 GLB,
+el validador obtuvo **131 llamadas / 172.990 triángulos** en primera
+persona y **192 / 153.526** en táctica. No hubo error WebGL ni respaldo.
+Coinciden las llamadas de la revisión del común y bajan los triángulos
+en ambas vistas. Es una comparación controlada, no FPS físicos.
