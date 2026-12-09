@@ -127,14 +127,23 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
       }
       s.beam(dark,[-.47,.36,.15],[.47,.72,-.10],.09,.075,4);
       s.beam(wood,[-.46,.78,-.13],[.45,.39,.19],.08,.075,4);
-      s.box(PALETTE.peligro,[0,.82,.055],[.87,.09,.11],[0,.14,-.045]);
-      for(const x of [-.27,.05,.35]) s.box(dark,[x,.865,.055],[.1,.015,.12],[0,.3,-.045]);
-      for(const x of [-.35,0,.35]) {
-        s.box(x === 0 ? 0x9da098 : iron,[x,.56,.204],[.19,.13,.033],[0,0,-.13]);
-        for(const y of [.37,.76]) s.beam(0xc1b7a5,[x-.052,y,.15],[x+.062,y+.06,.21],.032,.023,6);
+      // Tablón recuperado de dos caras; la pequeña melladura solo recorta el
+      // borde de la madera. Las estacas y los sacos conservan su propio perfil.
+      const borde=new THREE.Shape();
+      borde.moveTo(-.455,-.136); borde.lineTo(.455,-.136);
+      borde.lineTo(.455,.077); borde.lineTo(.385,.135);
+      borde.lineTo(.174,.135); borde.lineTo(.103,.070); borde.lineTo(.102,.135);
+      borde.lineTo(-.399,.135); borde.lineTo(-.455,.096); borde.closePath();
+      const espesor=.086, inclinacion=.105;
+      s.shape(new THREE.ExtrudeGeometry(borde,{depth:espesor,bevelEnabled:false}),
+        0xae643d,[0,.685,.04],[1,1,1],[0,0,inclinacion]);
+      for(const cara of [-1,1]) {
+        const z=cara===1?.04+espesor:.04;
+        for(const x of [-.25,-.06,.13])
+          s.box(x===-.25?0xffdc92:x===.13?0xe2a961:0xf4cb81,[x,.685+x*inclinacion,z+cara*.003],[.084,.190,.007],[0,0,-.39]);
+        for(const x of [-.367,.366])
+          s.cylinder(iron,[x,.686+x*inclinacion,z+cara*.012],.031,.031,.023,6,[Math.PI/2,0,0]);
       }
-      s.box(0xe4be75,[.235,.71,.212],[.325,.109,.024],[0,0,-.13]);
-      s.box(0x935135,[.235,.71,.229],[.215,.065,.016],[0,0,-.13]);
     }),bo('sacos-de-apoyo',s=>{
       for(let j=0;j<2;j++) for(let i=0;i<(j?2:3);i++)
         s.oval(j?0xa38d69:0x897957,[(i-(j?.5:1))*.31,.11+j*.15,0],[.40,.23,.55],[0,(i%2-.5)*.23,0]);
