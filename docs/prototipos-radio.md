@@ -93,3 +93,16 @@ Vite en desarrollo, abre `/herramientas/laboratorio-rebote/visor/`; además de
 reproducir la escena, puedes avanzar de uno en uno y comparar las dos mallas.
 La pose se deriva del paso confirmado por el simulador, no de un temporizador
 de animación. No aparece en producción ni conecta con salas.
+
+## Dos comportamientos de zombi en laboratorio
+
+- `npm test -- tests/sordina.test.ts`: solo reacciona a un disparo pesado
+  confirmado por el anfitrión que pueda oír por el suelo. Emite una intención
+  de carrera corta tras un aviso; un obstáculo la frena y la deja expuesta.
+  No desplaza actores ni modifica daño o velocidad de la campaña.
+- `npm test -- tests/desintonizador-lab.test.ts`: la interferencia de una torreta
+  tiene 1,5 s de aviso y dura 2 s. Un impacto o la pérdida de línea de visión
+  cancela el intento. Dos emisores no alargan el mismo apagón.
+
+Son reglas aisladas. Integrarlas requiere asignar IDs y ordenar sus eventos en
+el anfitrión, adaptar ataques y animaciones, y volver a medir oleadas y coop.
