@@ -213,9 +213,28 @@ export function makeRadio() {
       s.box(charcoal,[x,.475,.795],[.223,.42,.041]);
       for(const y of [.39,.48,.57]) s.box(0x668188,[x,y,.823],[.181,.037,.018]);
     }
-    s.box(ivory,[-.31,1.243,.17],[.48,.025,.42],[0,-.10,0]);
-    s.box(0x54756f,[-.31,1.260,.17],[.30,.022,.28],[0,-.10,0]);
-    for(const x of [-.393,-.238]) s.box(0xc8d7bb,[x,1.273,.17],[.034,.022,.215]);
+    // Receptor de campaña: hombros biselados, asa hueca y dial de aguja.
+    // Es mobiliario fijo de la cubierta, no una pantalla activa ni otro objeto de juego.
+    const rx=-.40, rz=.38;
+    s.box(charcoal,[rx,1.54,rz],[.86,.58,.41]);
+    s.box(ivory,[rx,1.61,rz],[.74,.56,.42]);
+    for(const lado of [-1,1]) {
+      s.box(0x71928d,[rx+lado*.377,1.77,rz],[.13,.19,.42],[0,0,-lado*.52]);
+      s.box(charcoal,[rx+lado*.25,1.97,rz],[.07,.20,.09]);
+    }
+    s.box(orange,[rx,2.06,rz],[.56,.078,.115]);
+    const cara=rz+.225;
+    s.box(deep,[rx+.15,1.71,cara],[.31,.16,.042]);
+    s.box(0xbde5ca,[rx+.15,1.72,cara+.024],[.27,.09,.015]);
+    s.box(0xac5731,[rx+.18,1.72,cara+.039],[.021,.096,.014],[0,0,-.32]);
+    // Rejilla de lamas ante el cono y dos mandos grandes con índice marfil.
+    s.cylinder(charcoal,[rx-.18,1.6,cara],.159,.159,.05,12,[Math.PI/2,0,0]);
+    for(let i=-2;i<=2;i++)
+      s.box(0x9caeaa,[rx-.18,1.6+i*.05,cara+.033],[.26-Math.abs(i)*.033,.016,.018]);
+    for(const x of [rx+.075,rx+.25]) {
+      s.cylinder(orange,[x,1.49,cara+.02],.065,.07,.07,8,[Math.PI/2,0,0]);
+      s.box(ivory,[x+.01,1.512,cara+.06],[.014,.049,.015],[0,0,-.35]);
+    }
     s.box(0x5479ad,[0,1.15,0],[1.92,.1,1.85]);
     s.box(0x202c34,[.882,.39,.23],[.035,.74,.43]);
     // Ventilación en cubierta y consola inclinada, orientada al patio.
