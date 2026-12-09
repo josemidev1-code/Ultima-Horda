@@ -186,16 +186,25 @@ export class Renderer {
       [3, this.map.h - 3],
       [this.map.w - 3, this.map.h - 3],
     ];
-    for (const [x, z] of lamps) {
-      const l = new THREE.PointLight(this.cfg.mapa.tema.farola, 14, 12, 1.6);
-      l.position.set(x, 3.2, z);
-      this.world.add(l);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), mat(0x2a2e36));
-      pole.position.set(x, 1.6, z);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: this.cfg.mapa.tema.farola }));
-      bulb.position.set(x, 3.2, z);
-      this.world.add(pole, bulb);
+    const postes=new THREE.InstancedMesh(new THREE.CylinderGeometry(.06,.08,3.2,6),mat(0x2a2e36),lamps.length);
+    const bombillas=new THREE.InstancedMesh(new THREE.BoxGeometry(.4,.12,.25),
+      new THREE.MeshBasicMaterial({color:this.cfg.mapa.tema.farola}),lamps.length);
+    postes.name='farolas:postes';bombillas.name='farolas:bombillas';
+    // Ninguno de los dos lotes proyecta ni recibe sombras, igual que las piezas originales.
+    const transform=new THREE.Matrix4();
+    lamps.forEach(([x,z],i)=>{
+      const luz=new THREE.PointLight(this.cfg.mapa.tema.farola,14,12,1.6);
+      luz.position.set(x,3.2,z);this.world.add(luz);
+      postes.setMatrixAt(i,transform.makeTranslation(x,1.6,z));
+      bombillas.setMatrixAt(i,transform.makeTranslation(x,3.2,z));
+    });
+    for(const lote of [postes,bombillas]){
+      lote.computeBoundingBox();lote.computeBoundingSphere();
+      // buildWorld crea estos recursos por mapa; liberar también el buffer de instancias.
+      lote.geometry.addEventListener('dispose',()=>lote.dispose());
+      this.world.add(lote);
     }
+    bombillas.geometry.addEventListener('dispose',()=>bombillas.material.dispose());
     const radioLight = new THREE.PointLight(PALETTE.senal, 10, 7, 1.5);
     radioLight.position.set(this.map.radioCenter.x, 2, this.map.radioCenter.y);
     this.world.add(radioLight);
