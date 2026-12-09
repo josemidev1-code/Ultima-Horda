@@ -1,3 +1,4 @@
+import { BarrasZombis } from './barrasZombis';
 import { sombrasDeHorda } from './sombrasDeHorda';
 import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
@@ -40,11 +41,12 @@ export class Renderer {
   private players = new Map<string, OperatorRig>();
   private zombies = new Map<
     number,
-    { rig: ZombieRig; bar: THREE.Mesh; slow: THREE.Mesh; maxHp: number; kind: ZombieKind; motion: ZombieMotion }
+    { rig: ZombieRig; slow: THREE.Mesh; maxHp: number; kind: ZombieKind; motion: ZombieMotion }
   >();
   /** Zombis que han muerto este fotograma (para animar su caída en vez de borrarlos sin más). */
   private dying = new Set<number>();
   private pieces = new Map<number, { obj: THREE.Group; kind: PieceKind; bar?: THREE.Mesh }>();
+  private readonly barrasZombis = new BarrasZombis();
   private readonly lotesDefensas = new LotesDefensas();
   private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
   private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
@@ -105,7 +107,7 @@ export class Renderer {
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
     this.scene.add(this.ghost);
-    this.scene.add(this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
+    this.scene.add(this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -425,6 +427,7 @@ export class Renderer {
     const foco=this.viewMode==='fps'?{x:this.camera.position.x,y:this.camera.position.z}:(local??this.map.radioCenter);
     const sombras=sombrasDeHorda(state.zombies,foco,this.map.radioCenter,id=>this.zombies.get(id)?.rig.skin?.mesh?.castShadow===true);
     // Zombis
+    this.barrasZombis.limpiar();
     const seenZ = new Set<number>();
     for (const z of state.zombies) {
       seenZ.add(z.id);
@@ -432,10 +435,6 @@ export class Renderer {
       if (!e) {
         const rig = makeZombie(z.kind, z.id);
         rig.inner.scale.setScalar(1.3);
-        const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.07), new THREE.MeshBasicMaterial({ color: 0xff4040, depthTest: false }));
-        bar.renderOrder = 10;
-        bar.position.y = z.kind === 'bruto' ? 2.4 : 1.9;
-        rig.group.add(bar);
         const slow = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 16), new THREE.MeshBasicMaterial({ color: PALETTE.lento, transparent: true, opacity: 0.8 }));
         slow.rotation.x = -Math.PI / 2;
         slow.position.y = 0.06;
@@ -444,7 +443,7 @@ export class Renderer {
         rig.group.rotation.y = -z.heading;
         // Aparece saliendo del suelo.
         rig.inner.position.y = -1.2;
-        e = { rig, bar, slow, maxHp: z.maxHp, kind: z.kind, motion: createZombieMotion(z) };
+        e = { rig, slow, maxHp: z.maxHp, kind: z.kind, motion: createZombieMotion(z) };
         this.zombies.set(z.id, e);
         this.scene.add(rig.group);
       }
@@ -460,10 +459,9 @@ export class Renderer {
       poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion);
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
-      e.bar.visible = frac < 0.999;
-      e.bar.scale.x = frac;
-      e.bar.quaternion.copy(rig.group.quaternion).invert().multiply(this.camera.quaternion);
+      this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
     }
+    this.barrasZombis.terminar();
     for (const [id, e] of this.zombies) {
       if (seenZ.has(id)) continue;
       this.zombies.delete(id);
@@ -473,7 +471,6 @@ export class Renderer {
       }
       // Muerte: se desploma hacia atrás, se queda en el suelo un momento y se hunde.
       this.dying.delete(id);
-      e.bar.visible = false;
       e.slow.visible = false;
       this.fx.push({
         obj: e.rig.group, life: 2.2, max: 2.2,
@@ -723,6 +720,7 @@ export class Renderer {
 
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
+    this.barrasZombis.limpiar();
     this.particulasImpacto.limpiar();
     this.feel = new FirstPersonFeel();
     this.shake = 0;
