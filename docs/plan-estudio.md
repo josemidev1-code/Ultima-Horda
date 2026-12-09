@@ -29,6 +29,8 @@ Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistaz
 
 ## Cómo probarlo
 
+En móvil horizontal, coloca una defensa y luego repite una compra sin saldo: el aviso breve no queda debajo de la ficha y la ficha vuelve con el mismo equipo. En primera persona, compara una barricada intacta con otra dañada: el tablón de aviso se inclina con el desgaste; el hueco visual no cambia el paso ni el alcance.
+
 En preparación, coloca pinchos junto a la bobina: la placa baja tiene dientes facetados en abanico; a vista de mapa completa el detalle sigue siendo discreto. Gasta chatarra hasta que no alcance para otra defensa: la barra dice «Faltan N» sin depender del color. Al recuperar chatarra suficiente, vuelve a mostrar el precio.
 
 1. Ejecuta `npm ci` y `npm run dev`. En partida local, elige Gasolinera. Mira la marquesina de frente y de lado, y pulsa **C** para cambiar de vista. Recorre los mismos carriles: el decorado no cambia las colisiones.

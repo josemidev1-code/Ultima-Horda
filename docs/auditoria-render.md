@@ -262,3 +262,13 @@ ni el tiempo de GPU aislado. Como comprobación **separada**, abre la raíz del
 mismo servidor en otra pestaña, juega una oleada local con F3 y etiqueta esa
 medición como partida viva, no como réplica del pico. Cierra las pestañas y
 detén el servidor con Ctrl+C. El banco no forma parte de la build distribuida.
+
+### Barricada con tablón de aviso
+
+Las franjas se leen en ambas caras. En primera persona el tablón se
+inclina con el desgaste sin mover los sacos; a escala de mapa el cambio
+es discreto. Es original y procedural, sin cambios de colisión, huella
+ni reglas. El modelo ahorra 104 triángulos por barricada sin sumar
+llamadas. El mismo pico simulado (123 zombis, 16 defensas, 125 GLB)
+da **131 llamadas / 169.198 triángulos** en primera persona y
+**192 / 143.106** en táctica, sin errores ni respaldo.
