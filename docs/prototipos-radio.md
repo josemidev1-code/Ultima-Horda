@@ -129,3 +129,23 @@ sus posiciones. Pasan de aviso a vuelo y aterrizaje en ambas aproximaciones.
 Sin comprar o al comprar en la otra entrada no aparece un salto en 180 ticks.
 La fase y los puntos iniciales están guionizados para la prueba; no hay menú,
 partida cooperativa ni cambio de oleadas.
+
+### Intercepta el salto, partida local de desarrollo
+
+Ejecuta `npm run dev` y abre el menú principal. Dentro de **Zona de pruebas**,
+elige **Rebotador: carril norte** o **carril sur**. Arranca en cámara táctica:
+pulsa **4** y coloca la barricada mediante un clic en la marca (15 chatarra).
+**B** consume 20 chatarra y prepara una única Bobina de tierra para el carril.
+**Enter** abre el paso a la pareja. **C** alterna la vista y **Q** vuelve al arma.
+Sin bobina, un impacto confirmado durante el aviso corta el salto; si el
+corredor aterriza al otro lado, pierdes. Sin la defensa donde corresponde
+puede no haber un salto legal. **Reintentar** monta una sesión nueva.
+
+Usa el renderer, física y controles del modo local; la bobina requiere teclado. Cada ensayo conserva
+un solo cuerpo para el pasajero, cuya altura sigue la simulación. El lanzador se
+representa como bruto en este reto; su malla Blender original sigue disponible
+en el visor DEV. No se puede adelantar el reloj de práctica, no guarda progreso,
+no toca clasificaciones ni permite salas. El acceso no aparece en el build.
+
+Prueba de Chromium con teclado, ratón y sin inyectar estado:
+`npx playwright test -c tests/browser/rebote-playlist/playwright.config.mjs`.

@@ -24,6 +24,9 @@ import { MAPAS, NIVELES, buildConfig } from './maps';
 import * as progress from './ui/progress';
 import { finalRankingResult } from './net/ranking';
 import type { GameConfig } from './config';
+import type { ReboteSession } from './dev/reboteSession';
+import type { ReboteVisual } from './dev/reboteVisual';
+import { poseRebote } from './sim/rebote';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud(document.getElementById('hud')!, CONFIG);
@@ -31,6 +34,8 @@ const input = new Input(canvas);
 const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 
 let session: Session | null = null;
+let reboteDev: ReboteSession | null = null;
+let visualRebote: ReboteVisual | null = null;
 const sfx = new Sfx();
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
 let selected: PieceKind | 'desmontar' | null = null;
@@ -140,6 +145,7 @@ function showMenu(message = '') {
       <div class="levels">${levels}</div>
       <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
       <button class="btn" id="local">Jugar en local</button>
+      ${import.meta.env.DEV ? '<details><summary>Zona de pruebas</summary><p class="note">Intercepta el salto, sin afectar a la campaña.</p><button class="btn alt" id="rebote-norte">Rebotador: carril norte</button> <button class="btn alt" id="rebote-sur">Rebotador: carril sur</button></details>' : ''}
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
       <button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button>
       <div class="join">
@@ -181,6 +187,12 @@ function showMenu(message = '') {
       msg.textContent = 'No se pudo cargar la física. Reintenta para entrar en la partida.';
     }
   });
+  if (import.meta.env.DEV) {
+    for (const carril of ['norte', 'sur'] as const) {
+      const boton=s.querySelector<HTMLButtonElement>('#rebote-'+carril);
+      boton?.addEventListener('click',()=>void abrirRebote(carril,boton));
+    }
+  }
   s.querySelector('#host')!.addEventListener('click', async () => {
     const room = newRoomCode();
     msg.style.color = 'var(--muted)';
@@ -257,6 +269,7 @@ function leaveToMenu() {
   const prior=session;
   session=null;
   prior?.dispose();
+  if(import.meta.env.DEV){reboteDev=null;visualRebote?.dispose();visualRebote=null;}
   showMenu();
 }
 
@@ -294,9 +307,10 @@ function start(sess: Session, heredada=false) {
   stride.reset();
   session?.dispose();
   session = sess;
+  if(import.meta.env.DEV){if(sess!==reboteDev)reboteDev=null;visualRebote?.dispose();visualRebote=null;}
   paused=false;
   waitingLobby=!!sess.lobby;
-  if (!heredada) rankingRunId=newRankingRun();
+  if (!heredada) rankingRunId=import.meta.env.DEV&&reboteDev?null:newRankingRun();
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -316,8 +330,55 @@ function start(sess: Session, heredada=false) {
   sess.onBuildResult = (ok, reason) => {
     if (!ok && reason) hud.toast('No se colocó: ' + reasonText(reason));
   };
-  if (!waitingLobby) hud.banner('PREPARAD LA DEFENSA');
+  if (!waitingLobby) hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA');
 }
+
+async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
+  if(!import.meta.env.DEV)return;
+  boton.disabled=true;
+  const origen=session;
+  try{
+    const [{ReboteSession},{ReboteVisual},physics]=await Promise.all([import('./dev/reboteSession'),import('./dev/reboteVisual'),loadPhysics()]);
+    if(!boton.isConnected||origen!==session)return;
+    const ensayo=new ReboteSession(carril,physics);
+    reboteDev=ensayo;start(ensayo);
+    visualRebote=new ReboteVisual(renderer.scene);
+    view='top'; // La preparación empieza con las dos posiciones visibles. C vuelve a primera persona.
+  }catch{
+    if(boton.isConnected){boton.disabled=false;hud.toast('No se pudo abrir el reto local. Reintenta.');}
+  }
+}
+
+function estadoRebote(s:ReboteSession){
+  switch(s.resultado){
+    case 'preparacion': return 'Carril '+s.carril+' · 4 + clic: barricada en la marca · B: montar Bobina (20 chatarra) · Enter: empezar · C: vista';
+    case 'aproximacion': return 'La pareja se acerca a la barrera. Pulsa Q para volver a la pistola.';
+    case 'aviso': return 'Aviso: ¡interrumpe al Rebotador ahora!';
+    case 'vuelo': return 'Corredor en el aire';
+    case 'retorno': return 'Bobina gastada: corredor de vuelta';
+    case 'interrumpido': return 'Salto interrumpido';
+    case 'interceptado': return 'Salto interceptado';
+    case 'escapado': return 'El corredor cruzó la defensa';
+    case 'sinOcasion': return 'No hubo un salto legal';
+  }
+}
+
+function cerrarRebote(s:ReboteSession){
+  if(!import.meta.env.DEV)return;
+  input.unlock();
+  const ganaste=s.resultado==='interrumpido'||s.resultado==='interceptado';
+  const panel=hud.screen(`
+    <div class="card panel">
+      <h1>${estadoRebote(s)}</h1>
+      <p class="sub">Carril ${s.carril}. Este reto local no registra progreso ni ranking.</p>
+      <button class="btn" id="rebote-repetir">Reintentar</button>
+      <button class="btn alt" id="rebote-menu">Menú principal</button>
+    </div>`,ganaste?'victoria':'derrota');
+  const repetir=panel.querySelector<HTMLButtonElement>('#rebote-repetir')!;
+  repetir.onclick=()=>void abrirRebote(s.carril,repetir);
+  panel.querySelector<HTMLButtonElement>('#rebote-menu')!.onclick=leaveToMenu;
+}
+
 
 function showEnd(victory: boolean) {
   if (!session) return;
@@ -350,7 +411,7 @@ function cfgName(cfg: GameConfig) {
 
 /** Guarda lo conseguido y avisa de estrellas nuevas o niveles desbloqueados. */
 function saveProgress(waves: number, win: boolean) {
-  if (!session) return;
+  if (!session || (import.meta.env.DEV && reboteDev)) return;
   const cfg = session.game.cfg;
   const r = progress.record(cfg.mapa.id, cfg.nivel, waves, win);
   if (r.gained > 0) hud.banner(`${progress.starText(r.stars)}`, 'good');
@@ -367,7 +428,7 @@ function observeProgress(phase: string, wave: number) {
 }
 
 function restart() {
-  if (!session) return;
+  if (!session || (import.meta.env.DEV && reboteDev)) return;
   session.send({ t: 'reiniciar' });
 }
 
@@ -428,7 +489,8 @@ function frame(now: number) {
       orientOnSpawn = false;
     }
     if (selected === 'desmontar' && game.state.phase !== 'preparacion') selected = null;
-    const ended = game.state.phase === 'victoria' || game.state.phase === 'derrota';
+    const ensayo=import.meta.env.DEV?reboteDev:null;
+    const ended = ensayo ? ensayo.terminado : game.state.phase === 'victoria' || game.state.phase === 'derrota';
 
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
     const pickSlot = (i: number) => {
@@ -448,7 +510,13 @@ function frame(now: number) {
       else if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
       else if (k === 'x') toggleDismantle();
       else if (k === 'q' || k === 'escape') selected = null;
-      else if (k === 'enter') session.send({ t: 'listo', slot: session.mySlot });
+      else if (k === 'enter') {
+        session.send({ t: 'listo', slot: session.mySlot });
+        if(ensayo)selected=null;
+      }
+      else if (k === 'b' && ensayo && !ended) {
+        hud.toast(ensayo.comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
+      }
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
@@ -557,24 +625,29 @@ function frame(now: number) {
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
-    observeProgress(st.phase,st.wave);
-    if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
-      endShown = true;
-      showEnd(st.phase === 'victoria');
-    } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
-      // Reinicio confirmado: nueva partida y misma perspectiva que al entrar en sala.
-      rankingRunId=newRankingRun();
-      view = 'fps';
-      orientOnSpawn = true;
-      pitch = OPENING_PITCH;
-      selected = null;
-      weapon = 'pistola';
-      lastBuildCell = -1;
-      input.unlock();
-      endShown = false;
-      hud.screen(null);
-      renderer.clearTransient();
-      hud.banner('PREPARAD LA DEFENSA');
+    if (ensayo) {
+      if(ensayo.terminado&&!endShown){endShown=true;cerrarRebote(ensayo);}
+    } else {
+      observeProgress(st.phase,st.wave);
+      if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
+        endShown = true;
+        showEnd(st.phase === 'victoria');
+      } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
+        // Reinicio confirmado: nueva partida y misma perspectiva que al entrar en sala.
+        rankingRunId=newRankingRun();
+        view = 'fps';
+        orientOnSpawn = true;
+        pitch = OPENING_PITCH;
+        selected = null;
+        weapon = 'pistola';
+        lastBuildCell = -1;
+        input.unlock();
+        endShown = false;
+        hud.screen(null);
+        renderer.clearTransient();
+        hud.banner('PREPARAD LA DEFENSA');
+      }
+
     }
 
     // Ruta prevista del zombi común desde cada puerta.
@@ -586,8 +659,13 @@ function frame(now: number) {
     const presentationYaw = fps ? yaw : TACTICAL_FORWARD;
     sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
     renderer.sync(session.visualState?.() ?? st, dt, session.smooth);
+    if(import.meta.env.DEV&&ensayo){
+      const arco=st.ensayoRebote?.arco;
+      if(arco)renderer.alturaEnsayo(arco.pasajero,poseRebote(arco).altura);
+      visualRebote?.update(st,{objetivo:{x:9,y:ensayo.carril==='norte'?8:12},bobina:ensayo.bobina});
+    }
     hud.update(st, selected ?? weapon, me, dt, presentationYaw);
-    hud.net(session.status());
+    hud.net(ensayo?estadoRebote(ensayo):session.status());
     hud.view(fps, input.looking, !endShown);
   } else {
     input.setPlaying(false);
@@ -645,6 +723,7 @@ requestAnimationFrame(frame);
 // API evaluable en la build servida desde cualquier subcarpeta. No expone el juego ni órdenes de red.
 const ultimaSenal = {
   adelantar(segundos: number) {
+    if(import.meta.env.DEV&&reboteDev)throw new Error('El reto de rebote usa el reloj real.');
     if (!(session instanceof LocalSession)) throw new Error('Adelantar solo está disponible en una partida local. No cambia una sala cooperativa.');
     const limite = performance.now() + 60;
     return adelantarSimulacion(session.game, segundos, () => performance.now() >= limite);

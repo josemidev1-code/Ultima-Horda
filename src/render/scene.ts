@@ -38,6 +38,13 @@ export class Renderer {
   private buildSight!: FpsBuildSight;
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+  /** El laboratorio muestra la altura en el mismo rig, sin duplicar la malla. */
+  alturaEnsayo(id:number,altura:number){
+    if(!import.meta.env.DEV)return;
+    const z=this.zombies.get(id);
+    if(z)z.rig.group.position.y=altura;
+  }
+
   private players = new Map<string, OperatorRig>();
   private zombies = new Map<
     number,
