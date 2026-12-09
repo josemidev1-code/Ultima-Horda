@@ -320,7 +320,7 @@ function start(sess: Session, heredada=false) {
   pitch = OPENING_PITCH;
   lastBuildCell = -1;
   lastPhase = '';
-  hud.setMissionConfig(sess.game.cfg);
+  hud.setMissionConfig(sess.game.cfg,import.meta.env.DEV&&reboteDev?{lane:reboteDev.carril}:undefined);
   renderer.setMap(sess.game.cfg,import.meta.env.DEV&&!!reboteDev);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;
@@ -351,7 +351,7 @@ async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
 
 function estadoRebote(s:ReboteSession){
   switch(s.resultado){
-    case 'preparacion': return 'Carril '+s.carril+' · 4 + clic: barricada en la marca · B: montar Bobina (20 chatarra) · Enter: empezar · C: vista';
+    case 'preparacion': return 'Carril '+s.carril+' · 4 + clic: barricada en la marca · B: armar Bobina (20 chatarra) · Enter: empezar · C: vista';
     case 'aproximacion': return 'La pareja se acerca a la barrera. Pulsa Q para volver a la pistola.';
     case 'aviso': return 'Aviso: ¡interrumpe al Rebotador ahora!';
     case 'vuelo': return 'Corredor en el aire';
@@ -524,7 +524,10 @@ function frame(now: number) {
       else if (k === 'c') toggleView();
       else if (k === 'r' && ended) restart();
     }
-    if (input.wheel) pickSlot(SLOTS.indexOf(selected === 'desmontar' ? weapon : selected ?? weapon) + input.wheel);
+    if (input.wheel) {
+      if(ensayo)pickSlot(SLOTS.indexOf(selected==='barricada'?'pistola':'barricada'));
+      else pickSlot(SLOTS.indexOf(selected === 'desmontar' ? weapon : selected ?? weapon) + input.wheel);
+    }
     if (input.rightClicked) selected = null;
 
     const fps = view === 'fps';
