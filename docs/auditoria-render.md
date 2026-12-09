@@ -188,3 +188,11 @@ receptor añadió 536 triángulos sin añadir llamadas. Con la misma
 instantánea estricta de Muelle, el conjunto dio **131 / 171.568** en FPS
 y **192 / 152.442** en táctica, los 125 GLB cargados, sin respaldo ni
 error WebGL. El dial se lee al acercarse, no desde toda la vista de mapa.
+
+### Operador 0 y coste en partida
+
+El técnico mantiene una primitiva y sus seis clips; el jugador local no
+ve su propia malla en primera persona. El replay integrado de Muelle (123
+zombis, 125 GLB, sin error ni respaldo) da **131 / 171.568** en FPS y
+**192 / 148.278** en táctica. La reducción en táctica no cambia el coste
+medido en primera persona ni certifica hardware físico.
