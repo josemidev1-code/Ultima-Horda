@@ -15,7 +15,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | comun.glb | 1 968 | 133 992 |
 | corredor.glb | 2 152 | 149 220 |
 | bruto.glb | 2 690 | 162 028 |
-| hinchado.glb | 2 764 | 156 324 |
+| hinchado.glb | 2 516 | 150 580 |
 | operador-0.glb | 5 448 | 258 036 |
 | operador-1.glb | 5 680 | 266 196 |
 
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 644 (común), 700 (corredor), 886 (bruto) y 918
+reemplazos del GLB cercano. Sus triángulos son 644 (común), 700 (corredor), 886 (bruto) y 828
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -90,3 +90,21 @@ y animaciones originales. Regenerar con
 y fase de Run al 30 %, se mantuvieron 29 llamadas en FPS (16.948 → 15.932
 triángulos del cuadro) y 37 en táctica (15.952 → 15.572). A 4,70 casillas se
 distingue la postura y desde arriba destacan la bolsa y el calzado.
+
+
+### Hinchado evacuado: volumen y señal desde arriba
+
+El chaleco de flotación tiene dos cámaras asimétricas y deja visible el
+rostro. El vientre, las correas tensas y las botas de agua se reconocen de
+cerca; desde la cámara táctica destacan el perfil ancho y el color del
+collar. La explosión, el alcance y las reglas no cambian.
+
+El GLB cercano pasa de 2.764 a 2.516 triángulos y de 156.324 a 150.580 bytes.
+El lejano pasa de 918 a 828 triángulos y de 80.428 a 79.944 bytes. Una
+primitiva y once articulaciones en ambos; mismas matrices de enlace y los
+seis clips. Regenerar con `node scripts/characters/extract.mjs hinchado` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en el Muelle, mismo encuadre y fase: 29 llamadas en FPS
+(17.156 → 16.660 triángulos del cuadro) y 37 en táctica (16.008 → 15.828).
+A 4,70 casillas se identifica por el volumen; la expresión se lee de cerca.
