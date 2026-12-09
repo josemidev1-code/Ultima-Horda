@@ -26,3 +26,11 @@ Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistaz
 2. Pulir objetivos y puntos de referencia de los cuatro mapas sin perjudicar rutas ni contraste. Extender el lenguaje de iconos a inventario, recursos y mejoras.
 3. Medir qué decisiones tácticas aporta cada combinación. No llevar los prototipos a campaña hasta validar su equilibrio y sincronización.
 4. Mantener separados los pendientes de entrega: Supabase con dos equipos, pérdida abrupta del anfitrión, mando/pantalla táctil y rendimiento en hardware físico. No marcar 1.0 solo porque compila.
+
+## Cómo probarlo
+
+1. Ejecuta `npm ci` y `npm run dev`. En partida local, elige Gasolinera. Mira la marquesina de frente y de lado, y pulsa **C** para cambiar de vista. Recorre los mismos carriles: el decorado no cambia las colisiones.
+2. Durante la preparación, selecciona las defensas con **4–7**. Comprueba que cada símbolo coincide en la barra y el equipo activo, que la carta explica lo que hace y que **8** equipa la torreta al desbloquearla. En móvil, toca directamente las casillas: moverse, usar y marcar listo no deben invadir la barra.
+3. En una ruta de entrada, construye primero un **ralentizador** y a continuación **pinchos**. Compáralo con otra ruta con las piezas en orden inverso: el daño adicional exige que el enemigo siga pegajoso cuando pisa los pinchos. En coop puede colocar una pieza cada jugador.
+4. En una oleada con brutos, compara grupos en primera persona y táctica. El faro y la hombrera identifican al operario, no son puntos débiles. Las piernas deben dejar de avanzar si un zombi no se desplaza, y el ataque debe seguir anunciándose de forma visible.
+5. Para la verificación automatizada, usa `npm test`, `npm run build`, `npm run test:e2e` y la [auditoría WebGL](auditoria-render.md). El mando y el toque emulados y las dos ventanas en el mismo ordenador no sustituyen pruebas en hardware físico ni en dos equipos sobre Supabase.
