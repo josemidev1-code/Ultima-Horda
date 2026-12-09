@@ -68,3 +68,14 @@ RENDER_SNAPSHOT="$salida/pico.json" CAPTURE_DIR="$salida" CHROME_BIN=chromium no
 ```
 
 En la revisión de la oleada 30, el máximo de los 24 casos fue **Muelle / Normal / semilla 3**, 96 vivos en el paso 978 (16,30 s), con 109 aún por aparecer. Es el estado de la simulación iniciada directamente en esa ronda, no una partida humana jugada de principio a fin. Con 16 defensas y 98 GLB cargados, el encuadre FPS dio **126 llamadas / 216.540 triángulos**; el táctico, **222 / 390.560**. Ningún error WebGL. Por tanto **R6 es parcial en un pico real simulado**, aunque el perfil normal cumpla. El replay guarda `pico-fps.png` y `pico-top.png` si se solicita; debe devolver código **1** al superar cualquiera de los dos límites. Un tiempo de CPU para enviar órdenes de dibujo no es tiempo de GPU ni FPS de un portátil.
+
+## Agrupación de barras de salud
+
+Sobre el mismo plano anterior de Muelle y la misma instantánea de 96 actores,
+se pasó de **222 a 184 llamadas** en la vista táctica. Los triángulos se mantienen
+en 390.560: la vista táctica sigue por encima de ese presupuesto. En primera
+persona se pasó de 126 a 112 llamadas; al dibujar el lote de una vez entran en
+la orden algunos planos que antes se descartaban en CPU (216.540 → 216.588
+triángulos). Todos los modelos y las barras de los heridos conservan su forma y
+posición. Es una comparación controlada del lote, no una medición de FPS físicos
+ni una promesa de coste idéntico con el nuevo plano del mapa.
