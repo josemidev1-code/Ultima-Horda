@@ -13,11 +13,11 @@ import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
 import { LocalSession, type Session } from './net/session';
 import { HostSession } from './net/host';
 import { GuestSession } from './net/guest';
-import { roomPeerId, newRoomCode, normalizeCode } from './net/protocol';
+import { roomPeerId, newRoomCode, newPeerId, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
 import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
-import type { GameEvent } from './sim/types';
+import type { GameEvent, GameState } from './sim/types';
 import { YardMap } from './sim/grid';
 import { Sfx } from './audio';
 import { MAPAS, NIVELES, buildConfig } from './maps';
@@ -27,6 +27,8 @@ import type { GameConfig } from './config';
 import type { ReboteSession } from './dev/reboteSession';
 import type { ReboteVisual } from './dev/reboteVisual';
 import { poseRebote } from './sim/rebote';
+import { reboteMenu } from './dev/reboteMenu';
+import type { FotoDirector } from './dev/reboteDirector';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = new Hud(document.getElementById('hud')!, CONFIG);
@@ -34,7 +36,28 @@ const input = new Input(canvas);
 const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 
 let session: Session | null = null;
-let reboteDev: ReboteSession | null = null;
+type CarrilReto='norte'|'sur';
+type ReboteConRed = Session & {
+  readonly modoReto?: 'rebote-dev/1';
+  readonly carrilReto?: CarrilReto;
+  readonly fotoReto?: FotoDirector;
+  comprarBobinaReto?(carril?:CarrilReto):void;
+};
+type ReboteVista=Pick<ReboteSession,'carril'|'resultado'|'terminado'|'bobina'|'idLanzador'> & {red:boolean};
+let reboteDev: Session | null = null;
+function vistaRebote():ReboteVista|null {
+  if(!import.meta.env.DEV||!reboteDev)return null;
+  const r=reboteDev as ReboteConRed;
+  if(r.modoReto==='rebote-dev/1'){
+    const f=r.fotoReto,carril=r.carrilReto;
+    if(!carril)return null;
+    const resultado=f?.resultado??'preparacion';
+    return {carril,resultado,terminado:['interrumpido','interceptado','escapado','sinOcasion'].includes(resultado),
+      bobina:f?.bobina??null,idLanzador:f&&f.lanzador>=0?f.lanzador:undefined,red:true};
+  }
+  const local=reboteDev as ReboteSession;
+  return {carril:local.carril,resultado:local.resultado,terminado:local.terminado,bobina:local.bobina,idLanzador:local.idLanzador,red:false};
+}
 let visualRebote: ReboteVisual | null = null;
 const sfx = new Sfx();
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
@@ -145,7 +168,7 @@ function showMenu(message = '') {
       <div class="levels">${levels}</div>
       <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
       <button class="btn" id="local">Jugar en local</button>
-      ${import.meta.env.DEV ? '<details><summary>Zona de pruebas</summary><p class="note">Intercepta el salto, sin afectar a la campaña.</p><button class="btn alt" id="rebote-norte">Rebotador: carril norte</button> <button class="btn alt" id="rebote-sur">Rebotador: carril sur</button></details>' : ''}
+      ${import.meta.env.DEV ? reboteMenu() : ''}
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
       <button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button>
       <div class="join">
@@ -191,6 +214,14 @@ function showMenu(message = '') {
     for (const carril of ['norte', 'sur'] as const) {
       const boton=s.querySelector<HTMLButtonElement>('#rebote-'+carril);
       boton?.addEventListener('click',()=>void abrirRebote(carril,boton));
+      const host=s.querySelector<HTMLButtonElement>('#rebote-host-'+carril);
+      if(host)host.onclick=()=>void abrirSalaRebote(s,host,carril);
+    }
+    const form=s.querySelector<HTMLFormElement>('#rebote-join-form');
+    if(form){
+      const campo=form.querySelector<HTMLInputElement>('#rebote-code')!;
+      campo.oninput=()=>{campo.value=normalizeCode(campo.value);};
+      form.onsubmit=e=>{e.preventDefault();void abrirSalaRebote(s,form.querySelector<HTMLButtonElement>('#rebote-join')!,null,campo.value);};
     }
   }
   s.querySelector('#host')!.addEventListener('click', async () => {
@@ -320,7 +351,8 @@ function start(sess: Session, heredada=false) {
   pitch = OPENING_PITCH;
   lastBuildCell = -1;
   lastPhase = '';
-  hud.setMissionConfig(sess.game.cfg,import.meta.env.DEV&&reboteDev?{lane:reboteDev.carril}:undefined);
+  const retoInicial=import.meta.env.DEV?vistaRebote():null;
+  hud.setMissionConfig(sess.game.cfg,retoInicial?{lane:retoInicial.carril}:undefined);
   renderer.setMap(sess.game.cfg,import.meta.env.DEV&&!!reboteDev);
   renderer.localId = sess.myId;
   renderer.localSlot = sess.mySlot;
@@ -349,9 +381,65 @@ async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
   }
 }
 
-function estadoRebote(s:ReboteSession){
+function idRebote(room:string){
+  const key='ultima-senal:rebote-peer:'+room;
+  try{
+    const id=sessionStorage.getItem(key);
+    if(id&&/^[a-z0-9]{1,32}$/.test(id))return id;
+    const nuevo=newPeerId();sessionStorage.setItem(key,nuevo);return nuevo;
+  }catch{return newPeerId();}
+}
+async function abrirSalaRebote(panel:HTMLElement,boton:HTMLButtonElement,carril:CarrilReto|null,codigo=''){
+  if(!import.meta.env.DEV)return;
+  const msg=panel.querySelector<HTMLElement>('#rebote-msg')!;
+  const room=carril?newRoomCode():normalizeCode(codigo);
+  if(room.length!==5){msg.textContent='Introduce el código de cinco caracteres de la sala de reto.';return;}
+  if(panel.dataset.reboteAbriendo==='true')return;
+  panel.dataset.reboteAbriendo='true';boton.disabled=true;msg.textContent=carril?'Creando sala de reto…':'Buscando sala de reto…';
+  const t=new BroadcastTransport(room,'rebote-dev/1');
+  const origen=session;
+  const vigente=()=>boton.isConnected&&origen===session;
+  try{
+    const [{crearHostReto,unirseReto},{ReboteVisual}]=await Promise.all([import('./dev/reboteRed'),import('./dev/reboteVisual')]);
+    if(!vigente()){t.close();return;}
+    const entrar=(s:Session,heredada=false)=>{
+      reboteDev=s;start(s,heredada);
+      visualRebote=new ReboteVisual(renderer.scene,id=>renderer.anclaLanzadorEnsayo(id));
+      view='top';
+    };
+    if(carril){
+      const physics=await loadPhysics();
+      if(!vigente()){t.close();return;}
+      await t.connect();
+      if(!vigente()){t.close();return;}
+      const host=crearHostReto(t,room,idRebote(room),carril,physics);
+      host.onPeerChange=c=>hud.toast(c?'El compañero se ha unido al reto':'El compañero ha salido');
+      entrar(host);
+    }else{
+      const guest=await unirseReto(t,room,idRebote(room));
+      if(!vigente()){guest.dispose();return;}
+      guest.onHandoff=async take=>{
+        try{
+          const physics=await loadPhysics();
+          if(session!==guest)return;
+          const host=take(physics);
+          entrar(host,true);
+          hud.toast('Has heredado el reto. Se conservan el código y el intento.');
+        }catch{if(session===guest)guest.onLost?.();}
+      };
+      guest.onLost=()=>{if(session===guest){leaveToMenu();hud.toast('Se perdió la sala del reto.');}};
+      entrar(guest);
+    }
+  }catch{
+    t.close();
+    if(vigente())msg.textContent='No hay una sala de reto compatible con ese código en este navegador.';
+  }finally{if(boton.isConnected){boton.disabled=false;delete panel.dataset.reboteAbriendo;}}
+}
+
+function estadoRebote(s:ReboteVista){
   switch(s.resultado){
-    case 'preparacion': return 'Carril '+s.carril+' · 4 + clic: barricada en la marca · B: armar Bobina (20 chatarra) · Enter: empezar · C: vista';
+    case 'preparacion': return 'Carril '+s.carril+' · 4 + clic: barricada en la marca · '+
+      (s.bobina?'Bobina armada':'B: armar Bobina (20 chatarra)')+' · Enter: empezar · C: vista';
     case 'aproximacion': return 'La pareja se acerca a la barrera. Pulsa Q para volver a la pistola.';
     case 'aviso': return 'Aviso: ¡interrumpe al Rebotador ahora!';
     case 'vuelo': return 'Corredor en el aire';
@@ -363,19 +451,26 @@ function estadoRebote(s:ReboteSession){
   }
 }
 
-function cerrarRebote(s:ReboteSession){
+function presentarRebote(reto:ReboteVista,st:GameState){
+  if(!import.meta.env.DEV)return;
+  const arco=st.ensayoRebote?.arco;
+  if(arco)renderer.alturaEnsayo(arco.pasajero,poseRebote(arco).altura);
+  visualRebote?.update(st,{objetivo:{x:9,y:reto.carril==='norte'?8:12},bobina:reto.bobina,lanzador:reto.idLanzador});
+}
+function cerrarRebote(s:ReboteVista){
   if(!import.meta.env.DEV)return;
   input.unlock();
+  paused=false;
   const ganaste=s.resultado==='interrumpido'||s.resultado==='interceptado';
   const panel=hud.screen(`
     <div class="card panel">
       <h1>${estadoRebote(s)}</h1>
       <p class="sub">Carril ${s.carril}. Este reto local no registra progreso ni ranking.</p>
-      <button class="btn" id="rebote-repetir">Reintentar</button>
+      ${s.red?'':'<button class="btn" id="rebote-repetir">Reintentar</button>'}
       <button class="btn alt" id="rebote-menu">Menú principal</button>
     </div>`,ganaste?'victoria':'derrota');
-  const repetir=panel.querySelector<HTMLButtonElement>('#rebote-repetir')!;
-  repetir.onclick=()=>void abrirRebote(s.carril,repetir);
+  const repetir=panel.querySelector<HTMLButtonElement>('#rebote-repetir');
+  if(repetir)repetir.onclick=()=>void abrirRebote(s.carril,repetir);
   panel.querySelector<HTMLButtonElement>('#rebote-menu')!.onclick=leaveToMenu;
 }
 
@@ -458,7 +553,7 @@ function frame(now: number) {
     if (waitingLobby) {
       waitingLobby=false;
       hud.screen(null);
-      hud.banner('PREPARAD LA DEFENSA');
+      hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA');
     }
     if (input.pressed.includes('p') || (paused && input.pressed.includes('escape'))) {
       togglePause();input.endFrame(); // no propagar teclas de pausa a controles de partida
@@ -470,12 +565,14 @@ function frame(now: number) {
         const events=activeSession.tick(dt,neutralInput());
         if (session===activeSession) {
           renderer.handleEvents(events);
-          renderer.sync(activeSession.visualState?.() ?? activeSession.game.state,dt,activeSession.smooth);
-          const {phase,wave}=activeSession.game.state;
-          observeProgress(phase,wave);
-          if ((phase==='victoria' || phase==='derrota') && !endShown) {
-            endShown=true;
-            showEnd(phase==='victoria');
+          const st=activeSession.game.state, reto=import.meta.env.DEV?vistaRebote():null;
+          renderer.sync(reto?st:(activeSession.visualState?.() ?? st),dt,reto?1:activeSession.smooth);
+          if(reto){
+            presentarRebote(reto,st);
+            if(reto.terminado&&!endShown){endShown=true;cerrarRebote(reto);}
+          }else{
+            observeProgress(st.phase,st.wave);
+            if((st.phase==='victoria'||st.phase==='derrota')&&!endShown){endShown=true;showEnd(st.phase==='victoria');}
           }
         }
       }
@@ -489,7 +586,7 @@ function frame(now: number) {
       orientOnSpawn = false;
     }
     if (selected === 'desmontar' && game.state.phase !== 'preparacion') selected = null;
-    const ensayo=import.meta.env.DEV?reboteDev:null;
+    const ensayo=import.meta.env.DEV?vistaRebote():null;
     const ended = ensayo ? ensayo.terminado : game.state.phase === 'victoria' || game.state.phase === 'derrota';
 
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
@@ -516,7 +613,9 @@ function frame(now: number) {
         if(ensayo)selected=null;
       }
       else if (k === 'b' && ensayo && !ended) {
-        hud.toast(ensayo.comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
+        if(ensayo.red){
+          (session as ReboteConRed).comprarBobinaReto?.(ensayo.carril);
+        }else hud.toast((session as ReboteSession).comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
       }
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
@@ -629,8 +728,9 @@ function frame(now: number) {
       if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
     }
     const st = game.state;
-    if (ensayo) {
-      if(ensayo.terminado&&!endShown){endShown=true;cerrarRebote(ensayo);}
+    const retoActual=import.meta.env.DEV?vistaRebote():null;
+    if (retoActual) {
+      if(retoActual.terminado&&!endShown){endShown=true;cerrarRebote(retoActual);}
     } else {
       observeProgress(st.phase,st.wave);
       if ((st.phase === 'victoria' || st.phase === 'derrota') && !endShown) {
@@ -662,14 +762,10 @@ function frame(now: number) {
     sfx.setVolume(preferences.volume);
     const presentationYaw = fps ? yaw : TACTICAL_FORWARD;
     sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
-    renderer.sync(session.visualState?.() ?? st, dt, session.smooth);
-    if(import.meta.env.DEV&&ensayo){
-      const arco=st.ensayoRebote?.arco;
-      if(arco)renderer.alturaEnsayo(arco.pasajero,poseRebote(arco).altura);
-      visualRebote?.update(st,{objetivo:{x:9,y:ensayo.carril==='norte'?8:12},bobina:ensayo.bobina,lanzador:ensayo.idLanzador});
-    }
+    renderer.sync(retoActual?st:(session.visualState?.() ?? st), dt, retoActual?1:session.smooth);
+    if(import.meta.env.DEV&&retoActual)presentarRebote(retoActual,st);
     hud.update(st, selected ?? weapon, me, dt, presentationYaw);
-    hud.net(ensayo?estadoRebote(ensayo):session.status());
+    hud.net(retoActual?estadoRebote(retoActual):session.status());
     hud.view(fps, input.looking, !endShown);
   } else {
     input.setPlaying(false);

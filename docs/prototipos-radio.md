@@ -149,3 +149,21 @@ no toca clasificaciones ni permite salas. El acceso no aparece en el build.
 
 Prueba de Chromium con teclado, ratón y sin inyectar estado:
 `npx playwright test -c tests/browser/rebote-playlist/playwright.config.mjs`.
+
+### Intercepta el salto entre dos ventanas
+
+Desde **Zona de pruebas** en desarrollo, una persona crea una **sala de
+práctica** y la otra se une con el código desde otra pestaña o ventana del
+mismo navegador y perfil. Las salas del reto están en un canal local y
+versionado distinto del de campaña; el código no sirve en el menú cooperativo
+normal. No precisa Supabase y no funciona entre equipos ni por Internet.
+
+Ambos deben marcarse listos en el vestíbulo. Ya en el tablero comparten
+chatarra, barricada, Bobina de tierra y resultado. **4 + clic** coloca la
+barricada y **B** arma la bobina del carril por 20 una sola vez. **Enter**
+confirma la preparación de cada jugador. Si el anfitrión sale de forma
+ordenada, el compañero puede heredar el mismo intento. El reto no guarda
+progreso ni ranking; para jugar otra ronda desde el final de una sala, vuelve
+al menú y crea otra sala.
+
+Pruebas optativas: `npx playwright test -c tests/browser/rebote-playlist/playwright.config.mjs`.
