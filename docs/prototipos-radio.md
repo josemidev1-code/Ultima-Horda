@@ -118,3 +118,14 @@ Con `npm run dev`, abre [el banco de eco](../herramientas/laboratorio-eco/README
 ### Señal fantasma: ubicación y momento de la Baliza pirata
 
 Ejecuta `npm run dev` y abre `/herramientas/laboratorio-baliza/`. En el [banco de ensayo](../herramientas/laboratorio-baliza/README.md), un desvío emitido al tick 180 compró 160 ticks (2,67 s) contra el común. Un pulso en el cruce al mismo tiempo sí lo atrae, pero no lo retrasa. El bruto dentro de alcance no cambió su llegada en ningún caso. Una emisión vacía gasta la carga. No hay daño de pulso ni despliegue de la baliza en la campaña. [La Llamona, diseño original en tres siluetas](../scripts/characters/propuestas/baliza-pirata/README.md).
+
+### Viabilidad del encuentro dirigido del Rebotador
+
+`npm test -- tests/rebote-playlist.test.ts` prepara dos aproximaciones
+separadas del encuentro, con una pareja que parte de celdas distintas. Se
+compra la barricada mediante el comando normal (15 de chatarra), los zombis
+se acercan por movimiento regular y el mismo validador del salto comprueba
+sus posiciones. Pasan de aviso a vuelo y aterrizaje en ambas aproximaciones.
+Sin comprar o al comprar en la otra entrada no aparece un salto en 180 ticks.
+La fase y los puntos iniciales están guionizados para la prueba; no hay menú,
+partida cooperativa ni cambio de oleadas.

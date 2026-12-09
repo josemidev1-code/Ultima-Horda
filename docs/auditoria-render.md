@@ -110,3 +110,19 @@ Añade `REQUIRE_LOD=1` al replay para exigir que las geometrías lejanas carguen
 La matriz habitual de 16 perfiles también pasa. El pico táctico queda solo dos
 llamadas por debajo del techo; este resultado no cubre toda composición ni mide
 FPS en hardware físico. No se modificaron las reglas ni la cantidad de enemigos.
+
+### Margen adicional en el mismo pico: farolas agrupadas
+
+Las cuatro luces puntuales conservan posición, color, intensidad y alcance.
+Solo se dibujan en dos lotes sus cuatro postes y bombillas, con la misma
+geometría, materiales y comportamiento de sombras. Repetición estricta
+con los mismos 123 zombis, 16 defensas y 125 GLB cargados:
+
+| Vista | Llamadas antes → después | Triángulos antes → después |
+| --- | ---: | ---: |
+| Primera persona | 132 → 130 | 199.384 → 199.456 |
+| Táctica | 198 → 192 | 174.216 → 174.216 |
+
+En FPS se envían 72 triángulos adicionales porque el lote contiene alguna
+instancia fuera del cuadro. El margen táctico medido sube de dos a ocho
+llamadas; no es una certificación de todas las escenas ni de FPS físicos.
