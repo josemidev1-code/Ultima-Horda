@@ -40,6 +40,8 @@ export class GuestSession implements Session {
   private pred: { x: number; y: number } | null = null;
   private lost = false;
 
+  private rosterConfirmed = false;
+
   private constructor(
     private transport: Transport,
     readonly room: string,
@@ -60,6 +62,12 @@ export class GuestSession implements Session {
       const next = unpackState(m.s);
       // Reconciliar la posición predicha con la del anfitrión.
       const srv = next.players.find((p) => p.id === this.myId);
+      // El anfitrión sigue emitiendo fotos de la sala tras liberar una plaza.
+      // Recibirlas no significa que el invitado conserve su conexión de subida.
+      if (autoridad && m.sello) {
+        if (!srv && this.rosterConfirmed) { this.loseHost(); return; }
+        if (srv) this.rosterConfirmed=true;
+      }
       if (srv) {
         if (!this.pred || Math.hypot(srv.x - this.pred.x, srv.y - this.pred.y) > 1.5) this.pred = { x: srv.x, y: srv.y };
         else {
@@ -164,9 +172,15 @@ export class GuestSession implements Session {
   }
 
   tick(dt: number, input: PlayerInput) {
-    if(this.retiring || this.closed) return [];
+    if(this.retiring || this.closed || this.lost) return [];
     this.clock += dt;
-    if (this.clock - this.lastSnap > TIMEOUT_S) this.loseHost();
+    if (this.clock - this.lastSnap > TIMEOUT_S) {
+      // main termina de pintar este frame usando la sesión actual. Salir después,
+      // sin enviar otra entrada ni entregar eventos de un enlace ya vencido.
+      this.lost=true;
+      queueMicrotask(()=>{ if (!this.closed && !this.retiring) this.onLost?.(); });
+      return [];
+    }
 
     // Predicción local de mi movimiento.
     const me = this.game.state.players.find((p) => p.id === this.myId);

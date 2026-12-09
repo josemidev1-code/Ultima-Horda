@@ -38,3 +38,56 @@ it('una desconexión sin despedida libera el hueco por tiempo de espera, sin rei
   expect(guest.myId).toBe(b.myId);
   b.dispose();bus.flush();host.dispose();
 });
+
+it('un corte solo de subida no deja al invitado mirando una oleada sin plaza; puede volver',async()=>{
+  const {bus,host,guest}=await room();
+  host.send({t:'listo',slot:0});guest.send({t:'listo',slot:1});bus.flush();
+  host.tick(.1,{mx:0,my:0,aim:0,shoot:false});bus.flush();
+  expect(host.game.state.phase).toBe('oleada');
+  const idle={mx:0,my:0,aim:0,shoot:false};
+  const link=bus.members[1], enviar=link.send.bind(link);link.send=()=>{};
+  let lost=0;
+  guest.onLost=()=>{lost++;guest.dispose();};
+  for(let i=0;i<80;i++){host.tick(.1,idle);bus.flush();guest.tick(.1,idle);bus.flush();}
+  expect(host.hasGuest).toBe(false);expect(lost).toBe(1);
+  link.send=enviar;
+  const again=await join(bus,'b');
+  expect(again.game.state.phase).toBe('oleada');
+  expect(again.visualState().players.find(p=>p.id==='b')).toMatchObject({slot:1});
+  expect(again.game.state.time).toBeGreaterThan(7);
+  again.dispose();bus.flush();host.dispose();
+});
+
+it('una foto anterior al alta, recibida después de la bienvenida, no expulsa al recién llegado', async()=>{
+  const bus=new MemoryBus(), t=new MemoryTransport(bus); await t.connect();
+  const host=new HostSession(t,'ABCDE','a',CONFIG);
+  let old:unknown;
+  const send=t.send.bind(t);
+  t.send=(event,payload)=>{
+    if(event==='foto' && !host.hasGuest) old=structuredClone(payload);
+    send(event,payload);
+    if(event==='bienvenida') send('foto',old);
+  };
+  host.tick(.1,{mx:0,my:0,aim:0,shoot:false});
+  const guest=await join(bus,'b');
+  expect(guest.game.state.players.some(p=>p.id==='b')).toBe(true);
+  // Si la foto anterior activó 'lost' antes de instalar el callback, el corte real ya no lo avisará.
+  let lost=0;guest.onLost=()=>lost++;
+  bus.members[1].send=()=>{};
+  for(let i=0;i<80;i++){host.tick(.1,{mx:0,my:0,aim:0,shoot:false});bus.flush();}
+  expect(lost).toBe(1);guest.dispose();host.dispose();
+});
+
+it.each([false,true])('el timeout no destruye una sesión dentro de tick ni avisa después de dispose (%s)',async(cancel)=>{
+  const {bus,host,guest}=await room();
+  let called=0;guest.onLost=()=>called++;
+  const link=bus.members[1];let sent=0;link.send=()=>{sent++;};
+  const idle={mx:0,my:0,aim:0,shoot:false};
+  expect(guest.tick(6.1,idle)).toEqual([]);
+  expect(guest.tick(.1,idle)).toEqual([]);
+  expect(called).toBe(0);expect(sent).toBe(0);
+  if(cancel) guest.dispose();
+  await Promise.resolve();
+  expect(called).toBe(cancel?0:1);
+  guest.dispose();host.dispose();
+});
