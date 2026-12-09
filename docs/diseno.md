@@ -55,6 +55,7 @@ en la mano. Haz clic en la pantalla para que el juego capture el ratón (`Esc` l
 | Cambiar de arma o pieza | Rueda del ratón |
 | Volver al arma | `Q` o clic derecho |
 | Colocar pieza | Clic izquierdo mirando al suelo (hasta 7 casillas de distancia). Mantén y barre para construir en línea |
+| Desmontar una defensa propia | Solo en preparación. `X`, botón **Desmontar** o botón oeste del mando; apunta a la pieza cercana y pulsa clic/usar una vez. |
 | Vista cenital para planear | `C` (vuelve a pulsar para regresar a primera persona) |
 | Estoy listo (la oleada empieza cuando los dos lo están) | `Enter` |
 | Mostrar u ocultar la ruta prevista de los zombis | `V` |

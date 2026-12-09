@@ -27,12 +27,13 @@ npm test           # pruebas de las reglas (Vitest)
 3. Empiezas en **primera persona**, mirando hacia una entrada del mapa. Haz clic una vez para activar el ratón y suelta; ese gesto no dispara ni coloca nada. WASD mueve, el ratón orienta la mira.
 4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo, a un máximo de 7 casillas. La silueta y el texto indican si puedes colocarla y cuánto cuesta. Un clic solicita la colocación; el aviso la confirma.
 5. `C` o el botón de vista abre la **cámara táctica elevada** para estudiar rutas y posiciones; vuelve con C. La previsión en preparación indica cuántos zombis llegarán y sugiere cómo defenderse; cambia si entra tu compañero. Cuando termines de construir, pulsa `Enter` para marcarte listo. En la oleada, protege la radio con tu compañero.
-6. Al superar una oleada, `8` `9` `0` eligen una de las tres mejoras.
+6. Al superar una oleada, elige una mejora con clic, toque o `8` `9` `0`.
+7. Durante la preparación, pulsa `X` o **Desmontar**, apunta a una defensa propia a no más de 7 casillas y confirma con clic o **Usar**. Recuperarás hasta la mitad de su coste, según su estado.
 
 ## Cooperativo online (salas por código)
 
-El anfitrión ejecuta toda la partida (oleadas, zombis, daño y colocaciones) y envía una "foto"
-del estado 15 veces por segundo. El invitado solo manda sus controles y sus órdenes de construir.
+El anfitrión ejecuta toda la partida (oleadas, zombis, daño, colocaciones y desmontajes) y envía una "foto"
+del estado 15 veces por segundo. El invitado solo manda sus controles y sus órdenes. El anfitrión valida de quién es la pieza antes del reembolso.
 Como todas las órdenes pasan por el anfitrión en orden, si los dos construyen en la misma casilla
 solo se acepta una y solo se cobra una vez.
 
