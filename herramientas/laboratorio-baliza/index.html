@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Señal fantasma · Última Señal</title><link rel="stylesheet" href="../laboratorio-rebote/mesa.css">
+<style>
+main{width:min(100%,850px)}.mandos{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.tablero{position:relative}svg{aspect-ratio:2/1}label{padding-inline-end:.4rem}a{color:#8ed7d9}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem .6rem}
+dt{color:#badbda}dd{margin:0;font-variant-numeric:tabular-nums}figcaption{margin-top:.6rem}#status{min-height:3rem}
+</style></head>
+<body><main>
+<header><small>ÚLTIMA SEÑAL / BANCO DE PRUEBAS 03</small><h1>Señal fantasma</h1>
+<p>La Baliza pirata solo tiene un pulso. Colócala y espera a que el zombi común esté cerca. El bruto no muerde el anzuelo.</p></header>
+<div class="mandos"><label for="sitio">Emplazamiento <select id="sitio" disabled><option value="cruce">Cruce</option><option value="desvio">Desvío</option></select></label>
+<button id="iniciar" disabled>Iniciar marcha</button> <button id="pulso" disabled>Emitir falso SOS</button> <button id="repetir" disabled>Repetir</button></div>
+<figure class="tablero"><svg id="mapa" role="img" aria-labelledby="nombre-mapa descripcion-mapa" viewBox="0 0 640 320">
+<title id="nombre-mapa">Dos rutas hacia la radio</title><desc id="descripcion-mapa">Un zombi común puede desviarse. El bruto sigue su propia ruta.</desc>
+<g id="suelo"></g><g id="rastros"></g><g id="senal"></g><g id="actores"></g>
+</svg><figcaption>Círculo: zombi común. Escudo: bruto. La baliza levanta sus banderolas al emitir. El pulso no provoca daño. <span id="tiempo" aria-label="Reloj del ensayo">0,00 s</span></figcaption></figure>
+<p id="status" role="status">Cargando el banco de pruebas…</p>
+<dl><dt>Llegada del común</dt><dd id="tiempo-comun">—</dd><dt>Llegada del bruto</dt><dd id="tiempo-bruto">—</dd></dl>
+<footer>Prototipo local de desarrollo. No cuenta para tu progreso. <a href="/scripts/characters/propuestas/baliza-pirata/lamina.svg">Ver el diseño de la baliza</a>. <a href="../laboratorio-eco/">Volver a Doble marca</a>.</footer>
+</main><script type="module" src="./baliza.ts"></script></body></html>

@@ -114,3 +114,7 @@ El [banco 3D](../herramientas/laboratorio-rebote/visor/README.md) enlaza al camp
 ### Doble marca: primer ensayo de la Clavadora
 
 Con `npm run dev`, abre [el banco de eco](../herramientas/laboratorio-eco/README.md) en `/herramientas/laboratorio-eco/`. Usa dos cartuchos en blancos fijos del simulador: repetir a tiempo confirma una descarga; repartir, fallar o esperar a que caduque deja el intento sin descarga. Se puede jugar con clic, toque o teclas 1–3. Usa el impacto de la pistola de ensayo como sustituto de la clavija y no aplica daño de pulso ni habilita equipo en campaña.
+
+### Señal fantasma: ubicación y momento de la Baliza pirata
+
+Ejecuta `npm run dev` y abre `/herramientas/laboratorio-baliza/`. En el [banco de ensayo](../herramientas/laboratorio-baliza/README.md), un desvío emitido al tick 180 compró 160 ticks (2,67 s) contra el común. Un pulso en el cruce al mismo tiempo sí lo atrae, pero no lo retrasa. El bruto dentro de alcance no cambió su llegada en ningún caso. Una emisión vacía gasta la carga. No hay daño de pulso ni despliegue de la baliza en la campaña. [La Llamona, diseño original en tres siluetas](../scripts/characters/propuestas/baliza-pirata/README.md).
