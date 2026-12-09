@@ -218,3 +218,13 @@ En el replay de Muelle con 123 zombis, 16 defensas y 125 GLB, se midieron
 **131 llamadas / 169.598 triángulos** en primera persona y
 **192 / 143.506** en táctica, sin errores ni respaldo. Son 416 triángulos
 más en FPS y sin cambios en táctica respecto al reparto completo.
+
+### Bobina ralentizadora
+
+La silueta elevada separa la bobina de la placa de pinchos, especialmente
+cerca en FPS. La vista táctica general conserva sus marcas y el material
+del fantasma; a esa escala no se distinguen los detalles finos del
+carrete. Solo cambia el modelo: mismas casillas, reglas y lotes. La
+bobina reduce 144 triángulos por malla. Con 123 zombis, 16 defensas y
+125 GLB, el replay estricto dio **131 llamadas / 169.022 triángulos** en
+primera persona y **192 / 142.930** en táctica, sin errores ni respaldo.
