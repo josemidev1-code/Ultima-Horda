@@ -22,8 +22,9 @@ for(const desde of ['emisora','muelle'])test('el ensayo no hereda colisiones vis
   await page.locator('#rebote-norte').click();
   await expect.poll(()=>page.evaluate(()=>window.__us.session?.resultado)).toBe('preparacion');
   expect(await patio(page)).toEqual(patioEnsayo);
-  await page.keyboard.press('Enter'); // Sin construir: fin breve y vuelta al menú por la interfaz real.
-  await page.locator('#rebote-menu').click({timeout:20000});
+  // Salir desde la pausa evita depender de la velocidad de WebGL o del reloj del reto.
+  await page.getByRole('button',{name:'Pausar o abrir controles'}).click();
+  await page.locator('#leaveMatch').click();
   await expect(page.locator('#local')).toBeVisible();
   if(desde!=='emisora')await page.locator('[data-map="emisora"]').press('Space');
   expect(await patio(page)).toMatchObject(patioNormal);
