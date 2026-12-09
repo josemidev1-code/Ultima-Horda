@@ -21,6 +21,9 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
     p.on('console',e=>{ if(e.type()==='error') errors.push(e.text()); });
     await p.goto('/');
   }
+  // La selección local del invitado no debe sustituir el plano de la sala.
+  await guest.locator('[data-map="hospital"]').click();
+  await host.locator('[data-map="muelle"]').click();
   await host.getByRole('button',{name:'Crear sala con este mapa'}).click();
   const room=await host.locator('[data-room]').textContent();
   await expect(host.locator('[data-slot="1"] [data-presence]')).toHaveText('Sin conectar');
@@ -48,6 +51,14 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
     await expect.poll(async()=> (await state(p))?.players,{timeout:18_000}).toBe(2);
     await expect(p.locator('#wing')).toBeVisible();
   }
+  const plano = page => page.evaluate(() => {
+    const { cfg, map } = window.__us.session.game;
+    return { id:cfg.mapa.id, obstacles:cfg.mapa.obstaculos, gates:map.gates };
+  });
+  const planoCompartido = await plano(host);
+  expect(planoCompartido.id).toBe('muelle');
+  expect(planoCompartido.obstacles.length).toBeGreaterThan(0);
+  expect(await plano(guest)).toEqual(planoCompartido);
   const forecast=await host.locator('#phase small').first().textContent();
   await expect(guest.locator('#phase small').first()).toHaveText(forecast);
   const count=Number(forecast?.match(/(\d+) zombis/)?.[1]);
