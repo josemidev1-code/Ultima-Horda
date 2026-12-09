@@ -49,3 +49,22 @@ escenas tardías lleva a 177 llamadas y 320.914 triángulos; con 94 se alcanzan
 201 llamadas y 384.750 triángulos. La sobrecarga sintética no cumple el presupuesto
 y no equivale a una partida real. Estos números
 no cubren todas las distribuciones posibles ni miden FPS en hardware físico.
+
+## Reproducir el pico simulado de una oleada
+
+El perfil normal de 32 enemigos y el perfil de instantánea son pruebas distintas. Esta segunda prueba usa el menú local, carga el mapa y fija el estado de dos bots del estudio a 60 Hz. No añade enemigos ni ráfagas. El jugador local conserva su posición y orientación; la cámara táctica encuadra el tablero entero. La medición espera todos los GLB. Guardar los resultados fuera del repositorio:
+
+```sh
+salida="$(mktemp -d)"
+VITE_BALANCE_STUDY=pico-30 VITE_PEAK_DUMP=1 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false > "$salida/picos.log"
+node --input-type=module - "$salida/picos.log" "$salida/pico.json" <<'JS'
+import {readFileSync,writeFileSync} from 'node:fs';
+const casos=readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.startsWith('FOTO30 ')).map(l=>JSON.parse(l.slice(7)));
+if(casos.length!==24)throw Error('Se esperaban 24 instantáneas de la matriz de oleada 30.');
+const mayor=casos.reduce((a,b)=>a.metrics.peak>=b.metrics.peak?a:b);
+writeFileSync(process.argv[3],JSON.stringify(mayor));
+JS
+RENDER_SNAPSHOT="$salida/pico.json" CAPTURE_DIR="$salida" CHROME_BIN=chromium node scripts/auditar-render.mjs
+```
+
+En la revisión de la oleada 30, el máximo de los 24 casos fue **Muelle / Normal / semilla 3**, 96 vivos en el paso 978 (16,30 s), con 109 aún por aparecer. Es el estado de la simulación iniciada directamente en esa ronda, no una partida humana jugada de principio a fin. Con 16 defensas y 98 GLB cargados, el encuadre FPS dio **126 llamadas / 216.540 triángulos**; el táctico, **222 / 390.560**. Ningún error WebGL. Por tanto **R6 es parcial en un pico real simulado**, aunque el perfil normal cumpla. El replay guarda `pico-fps.png` y `pico-top.png` si se solicita; debe devolver código **1** al superar cualquiera de los dos límites. Un tiempo de CPU para enviar órdenes de dibujo no es tiempo de GPU ni FPS de un portátil.
