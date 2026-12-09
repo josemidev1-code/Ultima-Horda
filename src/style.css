@@ -822,12 +822,12 @@ body {
 .mission-menu .glyph-label .game-icon, .mission-menu .btn.alt .game-icon { color: #9af4dc; }
 .mission-menu .lvl.locked .game-icon { color: #bdc5cc; }
 @media (max-width:760px), (max-height:430px) {
-  .slot-figure { height: 21px; margin-top: 0; }
-  .slot-figure .game-icon { width: 20px; height: 20px; }
+  .slot-figure { height: 24px; margin-top: 0; }
+  .slot-figure .game-icon { width: 24px; height: 24px; }
   .offer { bottom: 88px; }
   .help:not(.hidden), .field-kit { bottom: 83px; }
   .kit-icon { display: none; }
-  .upgrade-figure .game-icon { width: 22px; height: 22px; }
+  .upgrade-figure .game-icon { width: 24px; height: 24px; }
 }
 .readout [data-icon=chatarra] { width: 17px; height: 17px; margin-right: 1px; }
 .slot .cost { display: flex; justify-content: center; align-items: center; gap: 3px; white-space: nowrap; }

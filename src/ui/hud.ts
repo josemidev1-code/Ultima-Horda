@@ -17,6 +17,10 @@ const setText = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
 };
 
+const pieceAction: Record<PieceKind, string> = {
+  barricada: 'Bloquea el paso', pinchos: 'Dañan al pisarlos',
+  ralentizador: 'Frena al pisarlo', torreta: 'Dispara sola',
+};
 export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
 /** Teclas para elegir cada carta de mejora. */
 export const OFFER_KEYS = ['8', '9', '0'];
@@ -209,7 +213,8 @@ export class Hud {
     } else {
       setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
       setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
-      setText(this.el.kitInfo, equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo));
+      const info = equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo);
+      setText(this.el.kitInfo, usingWeapon ? info : pieceAction[active as PieceKind] + ' · ' + info);
     }
     this.el.hpBar.setAttribute('aria-valuenow', String(Math.ceil(hp)));
     this.el.hpBar.setAttribute('aria-valuemax', String(s.radioMax));
@@ -265,6 +270,8 @@ export class Hud {
     for (const slot of this.el.toolbar.querySelectorAll<HTMLElement>('.slot')) {
       const k = slot.dataset.k!;
       slot.classList.toggle('active', k === active);
+      if (k === active && !slot.hasAttribute('aria-current')) slot.setAttribute('aria-current', 'true');
+      else if (k !== active && slot.hasAttribute('aria-current')) slot.removeAttribute('aria-current');
       if (slot.classList.contains('weapon')) {
         const a = me?.ammo[k as WeaponKind] ?? -1;
         setText(slot.querySelector('.cost-value')!, a < 0 ? '∞' : String(a));
@@ -295,7 +302,7 @@ export class Hud {
             const d = this.cfg.mejoras[id];
             const lv = s.upgrades[id] ?? 0;
             const pips = d.max > 1 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
-            return `<button class="upg" data-id="${id}"><span class="key">${OFFER_KEYS[i]}</span><span class="upgrade-figure">${icon(upgradeIcons[id])}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
+            return `<button type="button" class="upg" data-id="${id}" aria-keyshortcuts="${OFFER_KEYS[i]}"><span class="key">${OFFER_KEYS[i]}</span><span class="upgrade-figure">${icon(upgradeIcons[id])}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
           })
           .join('')}</div><div class="offer-note">Si nadie elige, se aplica la primera al empezar la oleada.</div>`;
         for (const b of o.querySelectorAll<HTMLElement>('.upg')) b.addEventListener('click', () => this.onPick?.(b.dataset.id as UpgradeId));
