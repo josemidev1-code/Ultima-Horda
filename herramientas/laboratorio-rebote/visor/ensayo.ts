@@ -1,4 +1,5 @@
 import { Game } from '../../../src/sim/game';
+import type { PlayerInput } from '../../../src/sim/types';
 import { CONFIG } from '../../../src/config';
 import { poseRebote, REBOTE, type Rebote } from '../../../src/sim/rebote';
 
@@ -12,10 +13,13 @@ export function iniciar(bobina:boolean){
   if(!g.iniciarEnsayoRebote(l.id,1,0,bobina?{x:11,y:8}:undefined))throw Error('No se pudo preparar el ensayo.');
   return g;
 }
+export function pasoConInput(g:Game,input?:PlayerInput){
+  g.step(1/REBOTE.hz,input?{observador:input}:{});
+}
 export function tick(g:Game,disparo=false){
   const arco=g.state.ensayoRebote!.arco;
   if(arco.fase==='cancelado'||arco.fase==='aterrizado')return;
-  g.step(1/REBOTE.hz,disparo?{observador:{mx:0,my:0,aim:0,shoot:true}}:{});
+  pasoConInput(g,disparo?{mx:0,my:0,aim:0,shoot:true}:undefined);
 }
 export function muestra(arco:Rebote){
   const {x,y,altura}=poseRebote(arco);
