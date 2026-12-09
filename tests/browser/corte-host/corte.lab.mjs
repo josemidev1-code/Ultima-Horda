@@ -16,8 +16,11 @@ test('la caída del renderer anfitrión no convierte al invitado en autoridad ni
   expect(await guest.evaluate(()=>window.__us.session.mySlot)).toBe(1);
   // CDP no promete responder después del crash: el test exige el evento de caída, no confunde close con crash.
   const crashed=host.waitForEvent('crash',{timeout:15000});
-  void cdp.send('Page.crash').catch(()=>{});await crashed;
-  await expect(guest.getByText('Se ha perdido la conexión con el anfitrión.',{exact:true})).toBeVisible({timeout:80000});
+  void cdp.send('Page.crash').catch(()=>{});await crashed;await guest.bringToFront();
+  const reason=guest.getByRole('status').filter({hasText:'Se ha perdido la conexión con el anfitrión.'});
+  await expect(reason).toBeVisible({timeout:80000});
+  await expect(reason).toBeInViewport({ratio:1});
+  await expect(reason).toBeFocused();
   await expect(guest.locator('#local')).toBeVisible();
   expect(await guest.evaluate(()=>window.__us.session)).toBeNull();
   await expect(guest.locator('#rankingSave')).toHaveCount(0);

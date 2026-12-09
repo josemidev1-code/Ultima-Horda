@@ -175,13 +175,24 @@ function showMenu(message = '') {
         <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
         <button class="btn alt" id="join">Unirse</button>
       </div>
-      <div class="note" id="msg" style="color:var(--danger)">${message}</div>
+      <div class="note" id="msg" style="color:var(--danger)"></div>
       <div class="note">${
         online
           ? 'Conexión online mediante Supabase Realtime.'
           : 'Supabase no está configurado: las salas solo conectan pestañas o ventanas de este mismo navegador. El README explica cómo activar el online.'
       }</div>
     </div>`);
+  if (message) {
+    // Al volver a un menú largo, anunciar el motivo arriba. #msg sigue disponible para el formulario.
+    const reason=document.createElement('p');
+    reason.id='menu-reason';
+    reason.className='note';
+    reason.tabIndex=-1;
+    reason.setAttribute('role','status');
+    s.querySelector('h1')!.after(reason);
+    reason.textContent=message;
+    reason.focus();
+  }
   for (const b of s.querySelectorAll<HTMLElement>('.mapcard'))
     b.addEventListener('click', () => {
       sel.mapa = b.dataset.map!;
