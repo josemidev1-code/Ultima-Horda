@@ -47,3 +47,12 @@ producción, no crea una sala y no modifica las oleadas ni tu progreso.
 El personaje tiene un arnés de radio y una pose baja para leer la carga. Los
 GLB cercano (2.340 triángulos) y lejano (936) se prueban fuera de la campaña;
 la animación de ataque aún no está sincronizada con el evento real de vuelo.
+
+## Encuentro experimental en el simulador
+
+`npm test -- tests/rebote-game.test.ts` ejecuta un encuentro optativo por el
+`Game.step` normal, con actores reales del mapa, un bruto como suplente visual
+y una barricada. Verifica que la huella de salida y llegada quede reservada y
+que el pasajero retorne si el destino se ocupa. Esta prueba no activa el nuevo
+zombi en oleadas, no carga la malla experimental y no incluye transporte entre
+clientes, relevo ni hitboxes tridimensionales.
