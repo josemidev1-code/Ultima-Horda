@@ -179,3 +179,12 @@ Muelle da **131 llamadas / 171.300 triángulos** en primera persona y
 La malla del hinchado añade forma al chaleco y reduce triángulos respecto
 a la ronda anterior; ni estas cifras ni la prueba aislada equivalen a FPS
 físicos ni a una campaña completa.
+
+### Receptor de la estación
+
+La carcasa, asa, dial y altavoz usan el lote estático existente; antena,
+señal e interacciones no cambian. En dos planos locales de Hospital el
+receptor añadió 536 triángulos sin añadir llamadas. Con la misma
+instantánea estricta de Muelle, el conjunto dio **131 / 171.568** en FPS
+y **192 / 152.442** en táctica, los 125 GLB cargados, sin respaldo ni
+error WebGL. El dial se lee al acercarse, no desde toda la vista de mapa.
