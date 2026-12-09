@@ -29,6 +29,8 @@ Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistaz
 
 ## Cómo probarlo
 
+En preparación, coloca pinchos junto a la bobina: la placa baja tiene dientes facetados en abanico; a vista de mapa completa el detalle sigue siendo discreto. Gasta chatarra hasta que no alcance para otra defensa: la barra dice «Faltan N» sin depender del color. Al recuperar chatarra suficiente, vuelve a mostrar el precio.
+
 1. Ejecuta `npm ci` y `npm run dev`. En partida local, elige Gasolinera. Mira la marquesina de frente y de lado, y pulsa **C** para cambiar de vista. Recorre los mismos carriles: el decorado no cambia las colisiones.
 2. Durante la preparación, selecciona las defensas con **4–7**. Comprueba que cada símbolo coincide en la barra y el equipo activo, que la carta explica lo que hace y que **8** equipa la torreta al desbloquearla. En móvil, toca directamente las casillas: moverse, usar y marcar listo no deben invadir la barra.
 3. Al seleccionar **ralentizador** o **pinchos** durante la preparación, la previsión muestra el orden recomendado. En una ruta de entrada, coloca primero la bobina y luego los pinchos hacia la radio. Compáralo con otra ruta con las piezas en orden inverso: el daño adicional exige que el enemigo siga pegajoso cuando pisa los pinchos. En coop puede colocar una pieza cada jugador.

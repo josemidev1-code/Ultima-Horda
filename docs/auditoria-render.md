@@ -228,3 +228,13 @@ carrete. Solo cambia el modelo: mismas casillas, reglas y lotes. La
 bobina reduce 144 triángulos por malla. Con 123 zombis, 16 defensas y
 125 GLB, el replay estricto dio **131 llamadas / 169.022 triángulos** en
 primera persona y **192 / 142.930** en táctica, sin errores ni respaldo.
+
+### Placa de pinchos facetada
+
+La placa original procedural conserva huella, material de previsualización
+y lotes. La base oscura y los dientes marfil en abanico se distinguen
+mejor desde cerca, con escaso cambio en la vista táctica general. Añade
+148 triángulos por placa en el encuadre probado, sin llamadas nuevas.
+Con cuatro placas en el mismo pico (123 zombis, 16 defensas, 125 GLB),
+el replay estricto dio **131 llamadas / 169.614 triángulos** en primera
+persona y **192 / 143.522** en táctica, sin errores ni respaldo.
