@@ -1,5 +1,5 @@
 // Laboratorio, no conectado a Game ni a las oleadas. El host es el único escritor.
-// Un estado activo reserva su pasajero y su destino: la integración deberá excluir
+// Un estado activo reserva su pasajero, el suelo de origen y el de destino: la integración deberá excluir
 // ese id de movimiento, empujones, ataques y activaciones de casilla hasta el final.
 // Los clientes dibujan poseRebote(snapshot); nunca vuelven a elegir el pasajero.
 import type { YardMap } from './grid';
@@ -11,10 +11,10 @@ type Actor = Pick<ZombieState, 'id' | 'hp' | 'kind' | 'x' | 'y'>;
 export interface CampoRebote {
   mapa: YardMap;
   barricada(x: number, y: number): boolean;
-  ocupado(x: number, y: number): boolean; // incluye otras reservas y estructuras
+  ocupado(x: number, y: number): boolean; // incluye otras reservas y estructuras, excluye la reserva propia
 }
 export interface Rebote {
-  fase: 'aviso' | 'vuelo' | 'cancelado' | 'aterrizado';
+  fase: 'aviso' | 'vuelo' | 'retorno' | 'cancelado' | 'aterrizado';
   tick: number;
   lanzador: number;
   pasajero: number;
@@ -46,27 +46,41 @@ export function prepararRebote(c: CampoRebote, lanzador: Punto & { id: number },
   }
   return elegido;
 }
-/** Un paso fijo del host. Bobinas = piezas cargadas; solo se consume el índice
- * devuelto (una sola bobina; desempate por menor id). La muerte del pasajero
- * requiere retirar su reserva, no crear un sustituto. */
+/** Paso fijo host. Un impacto no letal también interrumpe el aviso. En vuelo
+ * una bobina cargada cubre su columna vertical; al interceptar, el pasajero
+ * recorre el mismo arco al revés hasta el origen reservado. El host consume el
+ * ID devuelto una vez, antes de avanzar otro lanzamiento. Si muere el pasajero,
+ * el host lo retira en su pose actual (no dibujar otro cuerpo en el origen).
+ * Conserva ambas reservas hasta estado terminal; aplicar movimiento terrestre
+ * y efectos de casilla de nuevo solo a partir del tick siguiente. */
 export function pasoRebote(r: Rebote, c: CampoRebote, lanzadorVivo: boolean, pasajeroVivo: boolean,
-  bobinas: readonly (Punto & { id: number })[]): { estado: Rebote; consume: number | null } {
+  bobinas: readonly (Punto & { id: number })[], impactoEnLanzador = false): { estado: Rebote; consume: number | null } {
   if (r.fase === 'cancelado' || r.fase === 'aterrizado') return { estado: r, consume: null };
-  if (!pasajeroVivo || (r.fase === 'aviso' && (!lanzadorVivo || !corredor(c,r.origen,r.destino))))
+  if (!pasajeroVivo || (r.fase === 'aviso' && (!lanzadorVivo || impactoEnLanzador || !corredor(c,r.origen,r.destino))))
     return { estado: { ...r, fase: 'cancelado' }, consume: null };
-  if (r.fase === 'aviso') {
-    let consume: number | null = null;
-    for (const b of bobinas) if ((consume === null || b.id < consume) &&
-      Math.hypot(b.x-r.origen.x,b.y-r.origen.y) <= REBOTE.alcanceBobina) consume = b.id;
-    if (consume !== null) return { estado: { ...r, fase: 'cancelado' }, consume };
+  if (r.fase === 'retorno') {
+    const tick = Math.max(0, r.tick - 1);
+    return { estado: { ...r, fase: tick ? 'retorno' : 'cancelado', tick }, consume: null };
   }
   const tick = r.tick + 1;
   if (r.fase === 'aviso' && tick === REBOTE.aviso) return { estado: { ...r, fase: 'vuelo', tick: 0 }, consume: null };
-  if (r.fase === 'vuelo' && tick === REBOTE.vuelo) return { estado: { ...r, fase: 'aterrizado', tick }, consume: null };
+  if (r.fase === 'vuelo') {
+    if (tick === REBOTE.vuelo) {
+      const x = Math.floor(r.destino.x), y = Math.floor(r.destino.y);
+      if (!libre(c,x,y) || c.ocupado(x,y) || c.barricada(x,y)) return { estado: { ...r, fase: 'retorno' }, consume: null };
+      return { estado: { ...r, fase: 'aterrizado', tick }, consume: null };
+    }
+    const siguiente = { ...r, tick };
+    const pos = poseRebote(siguiente);
+    let consume: number | null = null;
+    for (const b of bobinas) if ((consume === null || b.id < consume) &&
+      Math.hypot(b.x-pos.x,b.y-pos.y) <= REBOTE.alcanceBobina) consume = b.id;
+    if (consume !== null) return { estado: { ...siguiente, fase: 'retorno' }, consume };
+  }
   return { estado: { ...r, tick }, consume: null };
 }
 export function poseRebote(r: Rebote) {
-  const t = r.fase === 'vuelo' ? r.tick / REBOTE.vuelo : r.fase === 'aterrizado' ? 1 : 0;
+  const t = (r.fase === 'vuelo' || r.fase === 'retorno') ? r.tick / REBOTE.vuelo : r.fase === 'aterrizado' ? 1 : 0;
   return { x: r.origen.x + (r.destino.x-r.origen.x)*t, y: r.origen.y + (r.destino.y-r.origen.y)*t,
     altura: 4 * REBOTE.altura * t * (1-t) };
 }
