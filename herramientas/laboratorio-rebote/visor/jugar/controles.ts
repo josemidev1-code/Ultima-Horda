@@ -7,7 +7,7 @@ import { readPreferences } from '../../../../src/ui/preferences';
 // Input instala escuchas de documento para toda la vida de la página. Este visor
 // tiene un único canvas persistente: los reinicios y HMR reutilizan la instancia.
 const CLAVE = Symbol.for('ultima-senal.dev.rebote.controles');
-interface Lectura { entrada: PlayerInput; reiniciar: boolean; mirando: boolean; capturado: boolean; pitch: number }
+interface Lectura { entrada: PlayerInput; reiniciar: boolean; pausa: boolean; mirando: boolean; capturado: boolean; pitch: number }
 export interface Controles {
   leer(dt: number, terminado: boolean): Lectura;
   camara(cam: PerspectiveCamera, p: {x:number;y:number}): void;
@@ -25,9 +25,8 @@ export function crearControles(canvas: HTMLCanvasElement): Controles {
     return anterior.controles;
   }
   const input = new Input(canvas);
-  let gate = new FirstClickGate(), yaw = 0, pitch = 0, activo = true;
+  let gate = new FirstClickGate(), yaw = 0, pitch = 0, activo = false;
   const limpiar = () => { input.endFrame(); input.keys.clear(); input.mouseDown=false; };
-  input.setPlaying(true);
   const controles: Controles = {
     orientar(y,p=0) { yaw=y;pitch=limitarPitch(p); },
     capturar() {
@@ -40,6 +39,7 @@ export function crearControles(canvas: HTMLCanvasElement): Controles {
     },
     leer(dt,terminado) {
       const reiniciar=terminado && input.pressed.includes('r');
+      const pausa=input.pressed.includes('escape');
       let mx=0,my=0,shoot=false;
       if(activo && !terminado) {
         const {sensitivity}=readPreferences();
@@ -52,7 +52,7 @@ export function crearControles(canvas: HTMLCanvasElement): Controles {
         mx=-m.y*c-m.x*s;my=-m.y*s+m.x*c;
         shoot=fire.held || fire.clicked;
       }
-      const r={entrada:{mx,my,aim:yaw,shoot},reiniciar,mirando:activo && !terminado && input.looking,capturado:input.locked,pitch};
+      const r={entrada:{mx,my,aim:yaw,shoot},reiniciar,pausa,mirando:activo && !terminado && input.looking,capturado:input.locked,pitch};
       input.endFrame();
       return r;
     },

@@ -106,3 +106,7 @@ de animación. No aparece en producción ni conecta con salas.
 
 Son reglas aisladas. Integrarlas requiere asignar IDs y ordenar sus eventos en
 el anfitrión, adaptar ataques y animaciones, y volver a medir oleadas y coop.
+
+### Campo de pruebas FPS (solo en desarrollo)
+
+El [banco 3D](../herramientas/laboratorio-rebote/visor/README.md) enlaza al campo de pruebas en primera persona. Sirve para ensayar el mismo aviso con arma o Bobina de tierra, esta vez controlando al observador con WASD y ratón. El cuadro de resultado distingue impacto temprano, devolución completa, cruce y fallo; ninguna variante se añade al catálogo de la campaña ni puntúa.
