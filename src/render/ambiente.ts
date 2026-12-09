@@ -1,5 +1,6 @@
 // Modelado y partículas originales: solo primitivas de Three.js; sin texturas externas.
 import * as THREE from 'three';
+import { completarGrua, accesoUrgencias } from './hitosDeMapa';
 import type { MapDef } from '../config';
 
 interface Parte { matriz: THREE.Matrix4; color: number }
@@ -55,6 +56,7 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
       pieza(x+1.6,7.65,z,.85,.56,.8,metal);
       pieza(x+1.6,5.96,z,.045,2.85,.045,sombra);
       pieza(x+1.6,4.52,z,.29,.12,.17,0xfab765,true);
+      completarGrua(x,z,pieza,viga);
       for (let i=0;i<5;i++) {
         const xx = w*.30+(i%3)*3.95, yy = i<3 ? .85 : 2.53;
         pieza(xx,yy,h+4.4,3.8,1.67,1.75,mapa.tema.contenedores[i%mapa.tema.contenedores.length]);
@@ -73,6 +75,7 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
       pieza(x,4.5,z+1.67,1.5,1.65,.16,sombra);
       for(const dx of [-.32,.32]) pieza(x+dx,4.5,z+1.77,.16,1.02,.04,0xc9f0e2,true);
       pieza(x,4.5,z+1.77,.65,.16,.04,0xc9f0e2,true);
+      accesoUrgencias(x,z,pieza,viga);
       const wx = w*.67;
       pieza(wx,1.05,h+4.2,3.1,2.08,1.35,0x9eaca5);
       pieza(wx,1.45,h+3.5,2.8,.51,.04,0x405e60);
