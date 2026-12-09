@@ -33,7 +33,7 @@ export const zombieProfiles: Record<ZombieKind, Profile> = {
     arm: [.37,.107], shoulder: .278, armRest: -.67 },
 };
 
-const ink = 0x342c46, canvas = 0xf0dfbb, bridle = 0x54405d;
+const ink = 0x342c46, bridle = 0x54405d;
 const rounded = (v: number, n: number) => Math.sign(v) * Math.pow(Math.abs(v), n);
 
 /** Cuerpo continuo con aros esculpidos, normales suaves y tapas cerradas.
@@ -87,14 +87,25 @@ export function sculptBody(m: Sculpture, kind: ZombieKind) {
       m.beam(0x284e57,[-.04,.13,-.17],[-.115,-.074,-.20],.069,.026,5);
       break;
     case 'corredor':
-      // Pecho triangular, dorsal inclinado y tela de la bufanda que queda atrás.
-      m.oval(0x742f46,[x*.09,y*.92,0],[.31,.11,.32]);
-      for(const side of [-1,1]) {
-        m.beam(p.trim,[x*.44,y*.87,z*.29*side],[x*.376,y*.40,z*.10*side],.025,.018,6);
-        m.beam(0xe97858,[-x*.35,y*.88,z*.30*side],[-x*.37,y*.37,z*.18*side],.035);
-      }
-      m.beam(0xd35255,[-x*.47,y*.91,-.025],[-x*.92,y*.81,-.085],.040,.03,4);
-      m.beam(0xe46c54,[-x*.84,y*.83,-.085],[-x*1.35,y*.75,-.044],.032,.008,4);
+      // Mensajero a contraviento: la correa nace en el hombro derecho, cruza
+      // el esternón y sostiene una alforja que sobresale por el flanco opuesto.
+      m.beam(0x40394b,[x*.38,y*.91,-z*.41],[x*.45,y*.38,z*.28],.036,.052,5);
+      m.beam(0xa6c7bd,[x*.44,y*.63,-z*.033],[x*.45,y*.52,z*.11],.042,.045,4);
+      m.shape(shell([[0,.01,.34,.36],[.14,.02,.49,.50],[.77,-.03,.51,.51],[1,-.08,.38,.38]],.69,7),
+        0x35636c,[-.108,y*.09,z*.40],[.255,.295,.176],[.18,.15,-.30]);
+      m.box(0x70a59c,[-.10,y*.66,z*.46],[.221,.082,.182],[.12,.15,-.27]);
+      // Sobre de reparto asomando por debajo de la tapa, con solapa en V
+      // en geometría: un rasgo reconocible a contraluz y en vista de perfil.
+      m.box(0xdac6a0,[-.094,y*.50,z*.72],[.153,.086,.011],[.14,.11,-.26]);
+      m.beam(0x9b7c63,[-.16,y*.57,z*.74],[-.091,y*.48,z*.75],.006,.006,4);
+      m.beam(0x9b7c63,[-.091,y*.48,z*.75],[-.036,y*.60,z*.74],.006,.006,4);
+      m.beam(0xc19d63,[-.17,y*.48,z*.46],[-.28,y*1.04,z*.48],.046,.043,7);
+      m.beam(0xffdc93,[-.274,y*1.01,z*.48],[-.29,y*1.085,z*.49],.045,.039,7);
+      // Cuello de tela y dos puntas con caída diferente; no son antenas ni alas.
+      m.beam(0xd07443,[-.08,y*.86,-.10],[.095,y*.97,.068],.055,.052,6);
+      m.beam(0xe49e58,[-.066,y*.86,-.098],[-.213,y*.94,-.157],.045,.034,4);
+      m.beam(0xf3bd74,[-.213,y*.94,-.157],[-.36,y*.84,-.19],.034,.007,4);
+      m.beam(0x9c4844,[-.092,y*.84,-.10],[-.25,y*.65,-.18],.035,.005,4);
       break;
     case 'bruto':
       // Jefe de mantenimiento del faro: medio poncho de lona y una hombrera
@@ -139,6 +150,7 @@ const headLines: Record<ZombieKind, Ring[]> = {
 };
 
 export function sculptFace(m: Sculpture, kind: ZombieKind) {
+  const first=m.parts.length;
   const p=zombieProfiles[kind], [x,y,z]=p.head, skin=zombieColors[kind];
   m.shape(shell(headLines[kind],p.square,12),skin,[0,0,0],p.head);
   const brow=kind==='corredor'?0x994154:0x887444;
@@ -192,18 +204,25 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     return;
   }
   if(kind==='corredor') {
-    // Conserva sus lentes saltones y su gesto de velocista.
-    for(const side of [-1,1]) {
-      const eyeY=y*.15,eyeZ=z*.26*side;
-      m.oval(ink,[x*.454,eyeY,eyeZ],[x*.269,y*.285,z*.288],[0,0,side*.12]);
-      m.oval(canvas,[x*.556,eyeY+.008,eyeZ],[x*.142,y*.18,z*.203]);
-      m.oval(ink,[x*.62,eyeY-.003,eyeZ+side*z*.022],[x*.048,y*.106,z*.083]);
-      m.oval(0xfff8dd,[x*.631,eyeY+.004,eyeZ+side*z*.009],[x*.032,y*.032,z*.028]);
-      m.beam(brow,[x*.46,eyeY+y*.115,eyeZ*.67],[x*.41,eyeY+y*.22,eyeZ*1.45],.020);
+    // Cara estrecha y despejada. Pelo barrido hacia atrás y sienes rasuradas;
+    // la expresión no depende de gafas gigantes ni de un visor luminoso.
+    m.shape(shell([[0,-.08,.45,.44],[.28,-.20,.53,.45],[.70,-.34,.40,.32],[.92,-.44,.15,.13]],.82,8),
+      0x563647,[-x*.08,y*.18,0],[x*1.04,y*.43,z*1.10],[.09,0,-.17]);
+    for(const side of [-1,1]){
+      const zz=z*.24*side;
+      m.beam(0x6a4148,[-x*.35,y*.29,z*.38*side],[x*.21,y*.19,z*.47*side],.047,.031,6);
+      m.beam(0x915c56,[x*.14,y*.135,z*.47*side],[x*.019,-y*.07,z*.51*side],.023,.018,5);
+      m.oval(0xc4856d,[-x*.07,y*.03,z*.48*side],[.069,.081,.037],[side*.21,0,-.15]);
+      m.oval(0x784954,[x*.44,y*.085,zz],[.073,.068,.107],[side*.12,side*.26,0]);
+      m.beam(0xffdb9c,[x*.55,y*.08,zz*.55],[x*.52,y*.12,zz*1.42],.015,.019,5);
+      m.beam(brow,[x*.55,y*.11,zz*.45],[x*.44,y*.22,zz*1.5],.022,.028,5);
+      m.beam(0xbb7868,[x*.32,-y*.05,zz*1.8],[x*.56,-y*.13,zz*.87],.025,.018,6);
     }
-    m.oval(skin,[x*.55,-y*.07,0],[x*.226,y*.218,z*.232],[0,0,-.23]);
-    m.oval(ink,[x*.565,-y*.265,.021],[x*.145,y*.145,z*.63],[.21,0,0]);
-    m.oval(canvas,[x*.621,-y*.239,.021],[x*.038,y*.052,z*.34],[.21,0,0]);
+    m.beam(0xd99575,[x*.45,y*.13,-.004],[x*.68,-y*.07,.003],.022,.028,6);
+    m.shape(shell([[0,.16,.34,.37],[.36,.18,.55,.49],[.80,.01,.48,.40],[1,-.23,.29,.26]],.77,7),
+      0xc48171,[x*.48,-y*.46,.004],[x*.55,y*.27,z*.83],[.07,0,.14]);
+    m.beam(0x4c3542,[x*.63,-y*.22,-z*.28],[x*.72,-y*.31,z*.24],.018,.032,5);
+    m.box(0xf4d4a0,[x*.72,-y*.25,.008],[.024,.018,.062],[.17,0,.14]);
   }else{
     // Ojeras, ojos hundidos y párpados inclinados, en tres masas grandes.
     // Los ojos no llevan pupilas negras sobre un globo blanco: no parecen gafas.
@@ -231,20 +250,23 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
       z*.056,z*.017,5);
   }
   if(kind==='corredor') {
-    m.beam(0x6a364b,[x*.30,y*.35,z*.39],[x*-.42,y*.44,z*.37],.027,.023,6);
-    m.beam(0xffd98b,[x*.23,y*.49,-.01],[-x*.58,y*.76,-.028],.039,.012,5);
-    m.beam(0xb74d4c,[x*.08,y*.50,.044],[-x*.55,y*.54,.047],.027,.01,5);
+    // Mechones largos agrupan el contrapeso visual de la cara adelantada.
+    m.beam(0x643749,[-x*.01,y*.48,z*.07],[-x*.53,y*.57,z*.12],.049,.030,5);
+    m.beam(0x783c4a,[-x*.50,y*.56,z*.12],[-x*.86,y*.44,z*.15],.030,.006,5);
   } else {
     // Coronilla áspera y un solo pliegue lateral sustituyen los tres pompones.
     m.oval(0x8c8749,[-x*.16,y*.34,z*.18],[x*.53,y*.20,z*.64],[.32,0,-.27]);
     m.beam(0x757045,[-x*.22,y*.46,z*.20],[-x*.48,y*.60,z*.28],.036,.010,5);
     m.beam(0x757045,[-x*.26,y*.44,-z*.01],[-x*.48,y*.49,-z*.08],.024,.007,5);
   }
+  // Reducir el volumen del cráneo, no el pivote: deja leerse el cuello y los
+  // hombros en plena carrera sin cambiar huesos, tiempos ni anclajes.
+  if(kind==='corredor')for(const geo of m.parts.slice(first))geo.scale(.88,.82,.92);
+
 }
 
 export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
   const p=zombieProfiles[kind], [length,width]=p.leg;
-  const shoe=kind==='corredor'?1.31:1;
   const kneeX=kind==='bruto'?.036:kind==='corredor'?.075:.03;
   m.beam(p.pants,[0,-.012,0],[kneeX,-length*.54,0],width*.63,width*.51,7);
   m.beam(p.pants,[kneeX,-length*.50,0],[-.009,-length*.88,0],width*.50,width*.31,7);
@@ -261,9 +283,19 @@ export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
     if(side>0)m.box(0x94886e,[width*.26,-length*.54,width*.38],[width*.4,.057,.024],[-.11,.05,.22]);
     return;
   }
-  m.oval(p.shoes,[width*.42,-length+.068,0],[width*1.97*shoe,.116,width*1.28]);
-  m.oval(ink,[width*.47,-length+.028,0],[width*2.02*shoe,.052,width*1.30]);
-  m.beam(kind==='corredor'?canvas:0xa99291,[width*.45,-length+.113,-width*.30],[width*.52,-length+.113,width*.31],.014);
+  if(kind==='corredor'){
+    const intact=side>0;
+    // Una zapatilla aerodinámica conserva la puntera; a la otra se le
+    // desprendió el talón de la suela y la sujeta una vuelta de cinta.
+    m.shape(shell([[0,.15,.46,.49],[.18,.18,.52,.52],[.55,.14,.48,.46],[1,-.20,.24,.31]],.72,7),
+      intact?0xaa4145:0x564653,[width*.54,-length+.012,0],[width*(intact?2.64:2.22),intact?.113:.089,width*1.34]);
+    m.beam(intact?0xf9c586:0xbb8b78,[-width*.57,-length+.033,0],[width*(intact?1.69:1.41),-length+.027,0],width*.42,width*.35,5);
+    m.beam(intact?0xd89a65:0xc9b69a,[width*.19,-length+.089,-width*.30],[width*.36,-length+.098,width*.35],.015,.019,5);
+    return;
+  }
+  m.oval(p.shoes,[width*.42,-length+.068,0],[width*1.97,.116,width*1.28]);
+  m.oval(ink,[width*.47,-length+.028,0],[width*2.02,.052,width*1.30]);
+  m.beam(0xa99291,[width*.45,-length+.113,-width*.30],[width*.52,-length+.113,width*.31],.014);
 }
 
 export function sculptArm(m: Sculpture, kind: ZombieKind, side:number) {
@@ -283,6 +315,21 @@ export function sculptArm(m: Sculpture, kind: ZombieKind, side:number) {
         [length*([1.075,1.10,1.075,1.035][j]),end-.047-j*.002,s*(.031+width*lane*1.26)],.013,.009,5);
     }
     m.beam(0x93a16e,[length*.86,end-.02,s*.047],[length*.93,end-.048,s*.088],.020,.012,5);
+    return;
+  }
+  if(kind==='corredor'){
+    const lead=side>0;
+    m.beam(p.jacket,[0,.012,0],[length*.40,elbow+.018,side*.018],width*.79,width*.48,6);
+    m.beam(lead?0xffbe6e:0x703848,[length*.29,elbow+.034,side*.014],[length*.405,elbow+.013,side*.019],width*.59,width*.54,6);
+    m.beam(skin,[length*.38,elbow+.015,side*.016],[length*.71,end-.002,side*.024],width*.42,width*.25,6);
+    m.beam(0x743f4d,[length*.68,end-.010,side*.024],[length*.78,end+.01,side*.025],width*.39,width*.33,6);
+    m.beam(0xdd9272,[length*.765,end+.006,side*.022],[length*.958,end+.022,side*.045],width*.30,width*.42,6);
+    // Dedos adelantados que se abren en abanico; la otra mano se recoge.
+    for(const [j,lane] of [-.32,-.09,.14,.33].entries()){
+      const gain=[1.11,1.17,1.145,1.07][j]-(lead?0:.036);
+      m.beam(0xe5a078,[length*.935,end+.022,side*(.04+width*lane)],[length*gain,end+(lead?.028:-.012),side*(.043+width*lane*1.58)],.011,.006,5);
+    }
+    m.beam(skin,[length*.82,end+.02,side*.045],[length*.915,end+.01,side*.089],.016,.009,5);
     return;
   }
   const heavy=kind==='bruto';
