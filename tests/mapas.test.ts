@@ -32,6 +32,53 @@ describe('mapas y niveles', () => {
     }, 30000);
   }
 
+  it('ninguna celda de Muelle u Hospital pertenece a dos obstáculos o a la radio y un obstáculo', () => {
+    for(const id of ['muelle','hospital']) {
+      const m = buildConfig(id,2).mapa, occupied = new Set<number>();
+      for (const rect of [m.radio,...m.obstaculos])
+        for(let y=rect.y;y<rect.y+rect.alto;y++) for(let x=rect.x;x<rect.x+rect.ancho;x++) {
+          const key=y*m.ancho+x;
+          expect(occupied.has(key),id+': '+x+','+y).toBe(false);
+          occupied.add(key);
+        }
+    }
+  });
+
+  it('mantiene libres los dos puestos de operador y la franja de cada puerta en los cuatro mapas', () => {
+    for (const map of MAPAS) {
+      const g = new Game(buildConfig(map.id,2),1);
+      g.addPlayer('a',0); g.addPlayer('b',1);
+      const r = g.cfg.jugador.radio;
+      for (const p of g.state.players) for (const dx of [-r,r]) for (const dy of [-r,r])
+        expect(g.map.staticBlocked(Math.floor(p.x+dx),Math.floor(p.y+dy)), map.id).toBe(false);
+      for (const sp of g.map.spawns) for(let d=0;d<map.zonaEntrada;d++) {
+        const x=sp.x+(sp.lado==='oeste'?d:sp.lado==='este'?-d:0);
+        const y=sp.y+(sp.lado==='norte'?d:sp.lado==='sur'?-d:0);
+        expect(g.map.staticBlocked(x,y), map.id).toBe(false);
+      }
+    }
+  });
+
+  it('las rutas del Muelle recorren calles opuestas antes de girar hacia el centro', () => {
+    const g = new Game(buildConfig('muelle',2),1);
+    const [norte,sur] = g.map.gates.map(e => g.predictRoute('comun',e.x,e.y));
+    expect(norte.some(c=>c.x>=6&&c.x<10&&c.y===10)).toBe(true);
+    expect(sur.some(c=>c.x>=24&&c.x<28&&c.y===13)).toBe(true);
+    expect(norte.at(-1)!.x).toBeLessThan(g.map.radioCenter.x);
+    expect(sur.at(-1)!.x).toBeGreaterThan(g.map.radioCenter.x);
+  });
+
+  it('el pasillo oeste de urgencias admite trampas, mantiene el paso y deja la cara este abierta', () => {
+    const g = new Game(buildConfig('hospital',2),1);
+    // Las dos alas encuadran cuatro celdas de suelo transitable, sin un muro invisible.
+    for(let x=6;x<=10;x++) {
+      expect(g.map.staticBlocked(x,12)).toBe(true);
+      expect(g.map.staticBlocked(x,17)).toBe(true);
+      for(let y=13;y<=16;y++) expect(g.map.buildable[g.map.idx(x,y)]).toBe(1);
+    }
+    for(let y=10;y<=19;y++) expect(g.map.staticBlocked(24,y)).toBe(false);
+  });
+
   it('los niveles cambian la dificultad', () => {
     const [f, n, p] = NIVELES.map((l) => buildConfig('emisora', l.n));
     expect(f.zombis.bruto.vida).toBeLessThan(n.zombis.bruto.vida);

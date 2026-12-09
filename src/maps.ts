@@ -43,7 +43,7 @@ const GASOLINERA: MapDef = {
 const MUELLE: MapDef = {
   id: 'muelle',
   nombre: 'Muelle helado',
-  descripcion: 'Entran por el norte y por el sur entre filas de contenedores. Pasillos largos para trampas.',
+  descripcion: 'Dos calles de carga entre contenedores: cubre sus bocas con trampas o defiende los giros hacia el centro.',
   ancho: 34,
   alto: 24,
   entradas: [
@@ -53,14 +53,14 @@ const MUELLE: MapDef = {
   zonaEntrada: 2,
   radio: { x: 16, y: 11, ancho: 2, alto: 2 },
   obstaculos: [
-    { x: 8, y: 6, ancho: 6, alto: 2 },
-    { x: 20, y: 6, ancho: 6, alto: 2 },
-    { x: 8, y: 16, ancho: 6, alto: 2 },
-    { x: 20, y: 16, ancho: 6, alto: 2 },
-    { x: 15, y: 3, ancho: 4, alto: 2 },
-    { x: 15, y: 19, ancho: 4, alto: 2 },
-    { x: 3, y: 11, ancho: 2, alto: 2 },
-    { x: 29, y: 11, ancho: 2, alto: 2 },
+    { x: 4, y: 3, ancho: 2, alto: 9 },  // calle de descarga norte
+    { x: 10, y: 3, ancho: 2, alto: 9 },
+    { x: 22, y: 12, ancho: 2, alto: 9 }, // calle de descarga sur
+    { x: 28, y: 12, ancho: 2, alto: 9 },
+    { x: 12, y: 3, ancho: 6, alto: 2 }, // tuberías que cierran el desvío inmediato
+    { x: 16, y: 19, ancho: 6, alto: 2 },
+    { x: 3, y: 14, ancho: 2, alto: 2 },
+    { x: 29, y: 8, ancho: 2, alto: 2 },
   ],
   tema: {
     cielo: 0x3b6386,
@@ -80,7 +80,7 @@ const MUELLE: MapDef = {
 const HOSPITAL: MapDef = {
   id: 'hospital',
   nombre: 'Hospital San Telmo',
-  descripcion: 'Cuatro puertas, una por lado. La radio está en el centro y no hay espalda segura.',
+  descripcion: 'Dos alas encauzan urgencias al oeste. Coloca trampas en ese pasillo y vigila las otras tres puertas desde la radio.',
   ancho: 30,
   alto: 30,
   entradas: [
@@ -92,11 +92,11 @@ const HOSPITAL: MapDef = {
   zonaEntrada: 2,
   radio: { x: 14, y: 14, ancho: 2, alto: 2 },
   obstaculos: [
-    { x: 5, y: 5, ancho: 4, alto: 3 },
+    { x: 6, y: 7, ancho: 5, alto: 6 }, // ala norte de urgencias
     { x: 21, y: 5, ancho: 4, alto: 3 },
-    { x: 5, y: 22, ancho: 4, alto: 3 },
+    { x: 6, y: 17, ancho: 5, alto: 6 }, // ala sur: deja un pasillo de cuatro celdas
     { x: 21, y: 22, ancho: 4, alto: 3 },
-    { x: 10, y: 9, ancho: 2, alto: 1 }, // camillas
+    { x: 11, y: 9, ancho: 1, alto: 1 }, // camilla junto al ala, sin solapar su volumen
     { x: 18, y: 20, ancho: 2, alto: 1 },
   ],
   tema: {

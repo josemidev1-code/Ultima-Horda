@@ -208,6 +208,8 @@ No se añaden enemigos al presupuesto ni se adelanta la aparición de un tipo. E
 
 ### Equilibrio comprobado
 
+Las medidas históricas de este apartado, incluido el perfil de la oleada 30, usaron el plano anterior del Muelle y del Hospital. Las medidas comparables del rediseño están en [Mapas y niveles](#mapas-y-niveles).
+
 Resultados del bot en **Normal**, semillas 1, 2 y 3. La cifra es la oleada **alcanzada** (primera = 1), no necesariamente superada. Rangos mínimo–máximo, no promedios. Cada semilla se prueba con una y dos personas simuladas, con las mismas reglas de chatarra que una partida real.
 
 | Mapa | Jugadores | Solo disparos | Embudo fijo | Embudo ampliado |
@@ -334,8 +336,12 @@ nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una config
 | --- | --- | --- |
 | Patio de la emisora | Oeste y este | El mapa original, para aprender |
 | Gasolinera de la nacional | Oeste, este y norte | Tres frentes: hay que repartir la defensa |
-| Muelle helado | Norte y sur | Pasillos largos entre contenedores, buenos para trampas; nieve y niebla |
-| Hospital San Telmo | Las cuatro | La radio en el centro y sin espalda segura |
+| Muelle helado | Norte y sur | Dos calles entre contenedores: las hordas giran hacia la radio desde lados opuestos |
+| Hospital San Telmo | Las cuatro | Urgencias al oeste: dos alas dejan cuatro celdas para trampas; los otros tres frentes siguen abiertos |
+
+**Qué cambia al defender.** En el Muelle, las rutas de los comunes desde el centro de las puertas norte/sur pasaron de 13/14 a 19/19 casillas contando inicio y fin; no son segundos ni metros. Hay que elegir entre minar ambas calles o concentrarse en sus giros. En el Hospital se conserva el acceso directo a la radio desde las cuatro puertas, pero se estrecha el paso oeste entre los edificios. Es posible fortificar esa entrada sin que la misma defensa proteja el este.
+
+**Medición antes/después** (Normal, semillas 1–3, una y dos personas simuladas, tres estrategias, 36 partidas por versión). Oleada alcanzada por un bot o pareja con expansión: Muelle solo **1–2 → 2**, en pareja **1–2 → 1–3**; Hospital solo **1 → 1**, en pareja **1–30 → 27–30**. Las 72 partidas terminaron en derrota: alcanzar la 30 no significa ganarla. Otras tres semillas (7, 11, 19) en Hospital/pareja/expansión dieron **30/30/28 → 28/29/28**. Se descartó bloquear las dos líneas de tiro laterales: con semillas 1–3 aquella versión restringía esa misma pareja a las oleadas 1–2. No se han repetido aquí todas las pruebas de Tranquilo y Pesadilla; no son estimaciones para personas.
 
 | Nivel | Vida zombis | Zombis por oleada | Chatarra | Preparación entre oleadas |
 | --- | --- | --- | --- | --- |
