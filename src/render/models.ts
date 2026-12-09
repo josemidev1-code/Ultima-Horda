@@ -182,14 +182,20 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
         const x=.38*Math.cos(a),z=.38*Math.sin(a);
         s.box(iron,[x,.085,z],[.16,.13,.16],[0,a,0]);
       }
-      s.cylinder(iron,[0,.145,0],.075,.12,.19,7);
-      for(const a of [0,Math.PI/2,Math.PI,3*Math.PI/2]) {
-        const x=.37*Math.cos(a), z=.37*Math.sin(a);
-        s.box(0xb9bdc2,[x,.171,z],[.106,.084,.093],[0,a,0]);
-        s.beam(0xaa8e56,[x,.109,z],[x*.36,.109,z*.36],.021);
+      // Carrete cerámico entre dos bridas: un perfil de bobina, sin puntas.
+      s.cylinder(0x608193,[0,.215,0],.17,.23,.26,8);
+      s.cylinder(0xe4c695,[0,.31,0],.26,.21,.08,8);
+      s.cylinder(0x33465a,[0,.359,0],.15,.18,.035,8);
+      for(const lado of [-1,1]) {
+        s.box(0xd7b781,[lado*.28,.135,0],[.12,.13,.18],[0,0,-lado*.38]);
+        s.box(iron,[lado*.115,.33,0],[.075,.13,.095]);
       }
     }),bo('anillos-de-induccion',s=>{
-      for(const r of [.17,.305])s.ring(0x69acff,[0,.13,0],r,.03);
+      // El anillo exterior sigue marcando la placa en planta. Las vueltas
+      // elevadas dan una firma continua también cuando se mira a ras del suelo.
+      s.ring(0x69acff,[0,.128,0],.305,.03);
+      for(const [radio,y] of [[.205,.18],[.183,.245]])
+        s.cylinder(0x76caff,[0,y,0],radio,radio+.01,.034,10);
     },true));
   }
   return g;
