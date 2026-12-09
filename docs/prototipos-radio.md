@@ -75,3 +75,14 @@ normal la siguiente casilla cardinal transitable, a no más de cinco pasos del
 señuelo. No corta esquinas ni desplaza actores. Si el paso se bloquea, pierde
 el objetivo y no llama a otro zombi para reemplazarlo. No afecta al resto de
 especies ni aparece en las oleadas.
+
+## Transporte experimental (prueba en memoria)
+
+`npm test -- tests/rebote-red.test.ts` comprueba la copia del arco, reservas y
+bobina al reconectar y al ceder el mando con `MemoryBus`. La foto no añade este
+campo si no hay encuentro. Si llega una foto con un estado de ensayo incoherente,
+se omite esa parte; un checkpoint completo incoherente se rechaza. Los arcos activos
+requieren oleada y extremos con espacio para la huella del pasajero.
+
+No activa el encuentro desde la interfaz, no es una prueba de dos redes ni de
+Supabase, y no reemplaza los recorridos de cooperativo normal.
