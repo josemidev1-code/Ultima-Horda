@@ -147,11 +147,14 @@ export class Hud {
       this.challenge = challenge;
       this.campaignHelp ??= this.el.help.innerHTML;
       this.el.help.innerHTML = challenge
-        ? '<h4 id="helpTitle">Intercepta el salto</h4><p>En preparación: elige la barricada (4) y colócala con clic en la marca. B monta una bobina opcional. Enter inicia el intento.</p><p>Durante el aviso, apunta al Rebotador y dispara con la pistola. La bobina, si la montaste, espera al corredor en vuelo.</p><kbd>C</kbd> cambiar vista · <kbd>P</kbd> pausa · <kbd>H</kbd> cerrar ayuda'
+        ? '<h4 id="helpTitle">Intercepta el salto</h4><p>En preparación: elige la barricada (4) y colócala con clic en la marca. B arma la bobina del carril por 20 de chatarra. Enter inicia el intento.</p><p>Durante el aviso, apunta al Rebotador y dispara con la pistola. La bobina, si la armaste, espera al corredor en vuelo.</p><kbd>C</kbd> cambiar vista · <kbd>P</kbd> pausa · <kbd>H</kbd> cerrar ayuda'
         : this.campaignHelp;
       this.el.help.classList.add('hidden');
       for (const id of ['wave', 'hpTxt', 'kills']) this.el[id].closest('.row')?.classList.toggle('hidden', !!challenge);
-      for (const id of ['hpBar','toolbar','kit']) this.el[id].classList.toggle('hidden', !!challenge);
+      for (const id of ['hpBar','kit']) this.el[id].classList.toggle('hidden', !!challenge);
+      for (const slot of this.el.toolbar.querySelectorAll<HTMLElement>('.slot')) {
+        slot.classList.toggle('hidden', !!challenge && slot.dataset.k !== 'pistola' && slot.dataset.k !== 'barricada');
+      }
     }
     this.cfg = cfg;
     this.brief = null;
@@ -233,7 +236,7 @@ export class Hud {
       ph.className = 'phase panel';
       const setup = s.phase === 'preparacion';
       phaseMarkup = `<div class="big">Intercepta el salto</div><small>Reto local · un intento · carril ${this.challenge.lane}</small><small>${setup
-        ? '4 + clic: coloca la barricada en la marca. B: bobina opcional. Enter: empezar.'
+        ? '4 + clic: coloca la barricada en la marca. B: armar bobina (20). Enter: empezar.'
         : 'Dispara al Rebotador durante el aviso o intercepta al corredor con la bobina.'}</small>`;
     } else if (s.phase === 'preparacion') {
       ph.className = 'phase panel';
