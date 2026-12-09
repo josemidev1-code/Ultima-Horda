@@ -196,3 +196,12 @@ ve su propia malla en primera persona. El replay integrado de Muelle (123
 zombis, 125 GLB, sin error ni respaldo) da **131 / 171.568** en FPS y
 **192 / 148.278** en táctica. La reducción en táctica no cambia el coste
 medido en primera persona ni certifica hardware físico.
+
+### Los dos operadores
+
+El GLB de rescate conserva una primitiva y sus seis clips. En el replay
+estricto de Muelle con 123 zombis, 16 defensas y 125 GLB, la pareja
+actualizada da **131 llamadas / 169.182 triángulos** en primera persona y
+**192 / 143.506** en táctica, sin errores WebGL ni respaldo procedural.
+En primera persona solo se dibuja la malla del compañero; en táctica
+aparecen las dos. No equivale a certificar FPS en hardware físico.
