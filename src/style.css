@@ -922,3 +922,14 @@ body {
   #hud:has(.touch-deck:not([hidden])) .tip.fps-tip { transform: translate(-50%, 17px); }
   #hud:has(.touch-deck:not([hidden])) .banner { top: 43%; }
 }
+
+/* En táctil horizontal, la instrucción usa el hueco entre el stick y los botones.
+   La barra sigue mostrando la pieza activa, su nombre y su coste. */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 480px) {
+  #hud:has(.touch-deck:not([hidden])) .tip.fps-tip {
+    top: auto !important; left: 50% !important;
+    bottom: calc(var(--touch-control-bottom) + 10px);
+    transform: translateX(-50%); max-width: min(390px, calc(100vw - 245px));
+  }
+  #hud:has(.touch-deck:not([hidden])):has(.tip.fps-tip:not(.hidden)) #kit { display: none; }
+}
