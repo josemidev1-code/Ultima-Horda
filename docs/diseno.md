@@ -264,7 +264,7 @@ La prueba `tests/interpolation.test.ts` compara la pose presentada con las fotos
 
 **Ceder el mando.** Si el anfitrión pulsa *Abandonar sala* con el compañero conectado, envía al suplente designado un checkpoint completo de reglas, no una foto visual. El sucesor conserva radio, defensas, cola, RNG, tiempos, proyectiles y equipo; reconstruye la física local y sigue en el mismo código. El anfitrión anterior puede volver como invitado. Si estaban en el vestíbulo, se vuelve a esperar a dos listos. La elección comprueba sala, partida, época y secuencia para no duplicar el relevo. El mismo mecanismo se intenta al cerrar la pestaña, pero la entrega de esa última despedida no está garantizada si se mata el proceso, se va la luz o se corta la red. Sin confirmación no se elige un segundo anfitrión automáticamente durante una partición. No es un sistema antitrampas ni un servidor de consenso.
 
-Para reproducir el recorrido en dos ventanas: `npm run test:e2e -- relevo.e2e.mjs`. Las pruebas `tests/relevo-sesion.test.ts` y `tests/reconexion-sesion.test.ts` comprueban además inventario, tiempo, cola, RNG, reinicio y reingreso sin depender de Supabase.
+Para reproducir el recorrido en dos ventanas: `npm run test:e2e -- relevo.e2e.mjs`. `npm run test:e2e -- reconexion-corte.e2e.mjs` comprueba el reingreso cuando el invitado pierde solo la subida o todo su transporte local y el anfitrión sigue activo. El código y la plaza sobreviven; no simula un fallo del proveedor ni un corte abrupto del anfitrión. Las pruebas `tests/relevo-sesion.test.ts` y `tests/reconexion-sesion.test.ts` comprueban además inventario, tiempo, cola, RNG, reinicio y reingreso sin depender de Supabase.
 
 ## Configuración
 
