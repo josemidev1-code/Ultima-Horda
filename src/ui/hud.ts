@@ -283,8 +283,11 @@ export class Hud {
         const req = this.cfg.piezas[k as PieceKind].requiere;
         const locked = !!req && !(s.upgrades[req] ?? 0);
         slot.classList.toggle('locked', locked);
-        slot.classList.toggle('poor', !locked && s.scrap < this.cfg.piezas[k as PieceKind].coste);
-        setText(slot.querySelector('.cost-value')!, locked ? 'mejora' : String(this.cfg.piezas[k as PieceKind].coste));
+        const cost = this.cfg.piezas[k as PieceKind].coste;
+        const missing = Math.max(0, cost - s.scrap);
+        slot.classList.toggle('poor', !locked && missing > 0);
+        const price = locked ? 'mejora' : missing > 0 ? (missing === 1 ? 'Falta ' : 'Faltan ') + missing : String(cost);
+        setText(slot.querySelector('.cost-value')!, price);
       }
     }
 
