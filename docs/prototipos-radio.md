@@ -110,3 +110,7 @@ el anfitrión, adaptar ataques y animaciones, y volver a medir oleadas y coop.
 ### Campo de pruebas FPS (solo en desarrollo)
 
 El [banco 3D](../herramientas/laboratorio-rebote/visor/README.md) enlaza al campo de pruebas en primera persona. Sirve para ensayar el mismo aviso con arma o Bobina de tierra, esta vez controlando al observador con WASD y ratón. El cuadro de resultado distingue impacto temprano, devolución completa, cruce y fallo; ninguna variante se añade al catálogo de la campaña ni puntúa.
+
+### Doble marca: primer ensayo de la Clavadora
+
+Con `npm run dev`, abre [el banco de eco](../herramientas/laboratorio-eco/README.md) en `/herramientas/laboratorio-eco/`. Usa dos cartuchos en blancos fijos del simulador: repetir a tiempo confirma una descarga; repartir, fallar o esperar a que caduque deja el intento sin descarga. Se puede jugar con clic, toque o teclas 1–3. Usa el impacto de la pistola de ensayo como sustituto de la clavija y no aplica daño de pulso ni habilita equipo en campaña.
