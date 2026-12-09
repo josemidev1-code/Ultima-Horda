@@ -4,7 +4,7 @@ Dirección creativa: las defensas no son solo daño. La radio es lo que la horda
 
 | Prototipo | Qué cambia en combate | Cómo se entiende |
 |---|---|---|
-| **Rebotador** · zombi lanzador | Intenta cargar y lanzar a un común o corredor sobre **una** barricada. La zona de caída tiene que ser suelo libre. No atraviesa paredes fijas ni lanza a la radio directamente. | Crouch claro, chirrido breve y corchetes discontinuos en la caída. Se puede cortar la carga; arco estático como opción de movimiento reducido. |
+| **Rebotador** · zombi lanzador | Intenta cargar y lanzar a un común o corredor sobre **una** barricada. La zona de caída tiene que ser suelo libre. No atraviesa paredes fijas ni lanza a la radio directamente. | Agachamiento claro, chirrido breve y corchetes discontinuos en la caída. Se puede cortar la carga; arco estático como opción de movimiento reducido. |
 | **Sordina** · zombi rápido | Hace una carrera corta al oír un arma pesada y queda expuesto al frenar. Si el equipo cambia de cadencia, no puede encadenar la aceleración. | Se tensa y se inclina antes de acelerar; al parar recobra el equilibrio. El comportamiento no depende de que el jugador oiga el audio. |
 | **Desintonizador** · zombi torpe | Va despacio y apaga temporalmente la primera torreta activa que alcance. No hace su trabajo desde lejos: debe llegar y quedarse un instante. | Cabeza de amplificador inclinada mientras interfiere; la torreta pierde su luz de estado. El bruto conserva el papel de romper barricadas. |
 | **Bobina de tierra** · trampa | Intercepta al primer pasajero que cruza por encima y lo devuelve al lado de salida. No elimina zombis automáticamente ni bloquea el paso en tierra. | Dos electrodos y una línea vertical anuncian la zona; el HUD solo confirma «Salto cortado» si la bobina recibió una intercepción real. |
@@ -18,3 +18,14 @@ Dirección creativa: las defensas no son solo daño. La radio es lo que la horda
 2. **Cooperativo:** el anfitrión decide lanzamiento, alcance y consumo. Solo aparecen en el cliente los avisos confirmados. Probar pérdida de conexión y un relevo durante carga y vuelo, además de entradas simultáneas.
 3. **Prueba jugable:** primero un encuentro dirigido con el lanzador solo y luego con la bobina. Medir saltos evitables, tiempos de aviso/derribo, gasto y daño a la radio en solo/dúo. Ajustar números tras medir, no declararlos definitivos.
 4. **Arte y rendimiento:** animación y silueta originales cerca; comprobar que flechas, efectos y zombis caben en el mismo presupuesto de una horda. Las señales deben entenderse sin depender del color, del audio ni del movimiento.
+
+El lanzamiento de enemigos, por sí solo, no es una novedad: [Epic documenta
+un enemigo que ya lo hace](https://communities.epicgames.com/thread/save-the-world-v41-20-update-notes/7Lp3?lang=tr). La idea propia que se quiere probar es convertir el arco visible en una
+jugada de defensa, con la opción futura de ajustar la bobina en contrafase para
+hacer volver o desviar el salto. En el laboratorio actual se interrumpe en vuelo
+y el pasajero vuelve por el mismo arco; el desvío todavía no existe.
+
+Prueba del laboratorio: `npm test -- tests/rebote-lab.test.ts`. Está aislado de
+la campaña y no cambia oleadas. Antes de conectarlo al anfitrión hay que reservar
+ambos extremos y al pasajero, impedir que el zombi en vuelo ataque, y sincronizar
+la pose, el consumo y las reservas tras reconectar o ceder la sala.
