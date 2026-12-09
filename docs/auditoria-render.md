@@ -143,3 +143,12 @@ Por separado, la marquesina de Gasolinera añade 468 triángulos y ninguna
 llamada en dos encuadres reproducidos frente al portón. No se combinan ambos
 resultados en un supuesto máximo global; ninguno equivale a una medición de GPU
 en un portátil real.
+
+### Segunda revisión: común operario
+
+La revisión del común conserva los 125 GLB y el mismo instante, cámaras y
+escenario. Primera persona: **131 llamadas / 180.036 triángulos** (+1 llamada
+y −9.520 triángulos respecto al lote anterior); táctica: **192 / 158.656**
+(mismas llamadas, −8.000 triángulos). Sin errores WebGL ni respaldo. En el
+encuadre de un solo actor no cambian las llamadas; no se extrapola ese
+resultado al pico completo.
