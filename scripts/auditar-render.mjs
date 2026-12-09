@@ -88,7 +88,7 @@ async function escenario(id,cap,exigeGLB,probarRafaga){
 }
 // Se ejecuta dentro de la pestaña. A diferencia del perfil sintético no crea piezas,
 // no inventa eventos ni vuelve a generar la oleada a partir de su semilla.
-async function reproducirFoto({metrics,state},capturar){
+async function reproducirFoto({metrics,state},capturar,exigirLOD){
   const next=()=>new Promise(resolve=>requestAnimationFrame(resolve)),us=window.__us;
   us.showMenu();document.querySelector('[data-map="'+metrics.map+'"]').click();document.querySelector('#local').click();
   const limite=performance.now()+20000;
@@ -106,13 +106,17 @@ async function reproducirFoto({metrics,state},capturar){
   const fin=performance.now()+20000;
   while(!listos()&&performance.now()<fin)await next();
   if(!listos())throw Error('No se cargaron todos los modelos GLB de la foto.');
+  const pieles=Array.from(r.zombies.values(),e=>e.rig.skin);
+  const cargados=await Promise.all(pieles.map(p=>p.prepararLejana()));
+  if(exigirLOD&&cargados.some(v=>!v))throw Error('REQUIRE_LOD: faltan geometrías ligeras; no se certifica el pico con respaldo.');
   const rows=[];
   for(const view of ['fps','top']){
     r.setFirstPerson(local.x,local.y,local.aim,0,false,true);r.prepareView(view);
     r.sync(state,1/60,1);r.prepareView(view);r.render();
     const {calls,triangles}=r.renderer.info.render;
     rows.push({map:metrics.map,view,momento:'pico',players:state.players.length,zombies:state.zombies.length,
-      pieces:Object.keys(state.pieces).length,glb:necesarios,calls,triangles,errorGL:r.renderer.getContext().getError(),
+      pieces:Object.keys(state.pieces).length,glb:necesarios,lodLejos:pieles.filter(p=>p.detalleActivo==='lejos').length,
+      lodRespaldo:pieles.filter(p=>p.detalleActivo==='respaldo').length,calls,triangles,errorGL:r.renderer.getContext().getError(),
       ...(capturar?{image:r.renderer.domElement.toDataURL('image/png')}:{} )});
   }
   return rows;
@@ -134,7 +138,7 @@ try{
     if(!['emisora','gasolinera','muelle','hospital'].includes(snapshot.metrics?.map)||
       ![1,2,3].includes(snapshot.metrics?.nivel)||!Array.isArray(snapshot.state?.zombies)||
       !snapshot.state?.players?.some(p=>p.slot===0))throw Error('Se esperaba una foto {metrics,state} del simulador.');
-    const result=await ev('('+reproducirFoto.toString()+')('+JSON.stringify(snapshot)+','+!!cap+')');
+    const result=await ev('('+reproducirFoto.toString()+')('+JSON.stringify(snapshot)+','+!!cap+','+(process.env.REQUIRE_LOD==='1')+')');
     for(const row of result){if(row.image){await writeFile(join(cap,'pico-'+row.view+'.png'),Buffer.from(row.image.split(',')[1],'base64'));delete row.image}rows.push(row);}
   }else for(const id of ['emisora','gasolinera','muelle','hospital']){
     const result=await ev('('+escenario.toString()+')('+JSON.stringify(id)+','+!!cap+','+(process.env.REQUIRE_GLBS==='1')+','+(process.env.CHECK_BURST==='1')+')');

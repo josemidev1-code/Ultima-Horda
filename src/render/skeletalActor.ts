@@ -1,6 +1,6 @@
 // Un solo recurso GLB por silueta. SkeletonUtils duplica el esqueleto, no la
 // geometría. Cada actor tiene su propio mezclador, reloj de acción y pose.
-import { AnimationMixer, LoopOnce, LoopRepeat, type AnimationAction, type Group, type Material, type Object3D, type SkinnedMesh } from 'three';
+import { AnimationMixer, LoopOnce, LoopRepeat, type BufferGeometry, type AnimationAction, type Group, type Material, type Object3D, type SkinnedMesh } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { ZombieKind } from '../config';
@@ -19,6 +19,25 @@ function source(name:ActorAsset){
   }
   return pending;
 }
+// Dos umbrales en unidades del patio: evita parpadeos sobre la frontera y siempre
+// recupera el original en cuanto el actor vuelve al primer plano.
+export function detalleLejano(distancia2:number, eraLejano:boolean):boolean {
+  return distancia2>(eraLejano?8*8:10*10);
+}
+const geometriaLejana=new Map<ZombieKind,Promise<BufferGeometry|null>>();
+function fuenteLejana(tipo:ZombieKind) {
+  let carga=geometriaLejana.get(tipo);
+  if(!carga){
+    carga=import('three/addons/loaders/GLTFLoader.js').then(async({GLTFLoader})=>{
+      const glb=await new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/lod/'+tipo+'.glb');
+      let geo:BufferGeometry|null=null;
+      glb.scene.traverse(n=>{if((n as SkinnedMesh).isSkinnedMesh)geo=(n as SkinnedMesh).geometry;});
+      return geo;
+    }).catch(()=>null);
+    geometriaLejana.set(tipo,carga);
+  }
+  return carga;
+}
 export class SkeletalActor {
   ready=false;
   mesh!:SkinnedMesh;
@@ -27,6 +46,31 @@ export class SkeletalActor {
   private mixer?:AnimationMixer;
   private active:Clip='Idle';
   private retired=false;
+  private geometriaCerca?:BufferGeometry;
+  private geometriaLejos?:BufferGeometry|null;
+  private pidioLejana=false;
+  private lejos=false;
+  /** También permite al replay esperar la carga real antes de leer renderer.info. */
+  async prepararLejana():Promise<boolean>{
+    if(this.name==='operador-0'||this.name==='operador-1')return false;
+    this.pidioLejana=true;
+    const geo=await fuenteLejana(this.name);
+    if(!this.retired){
+      this.geometriaLejos=geo;
+      if(geo&&this.lejos&&this.ready)this.mesh.geometry=geo;
+    }
+    return !!geo;
+  }
+  get detalleActivo(): 'cerca'|'lejos'|'respaldo' {
+    if(!this.lejos)return 'cerca';
+    return this.geometriaLejos&&this.mesh?.geometry===this.geometriaLejos?'lejos':'respaldo';
+  }
+  usarDistancia(d2:number){
+    if(!this.ready||this.name==='operador-0'||this.name==='operador-1')return;
+    this.lejos=detalleLejano(d2,this.lejos);
+    if(this.lejos&&!this.pidioLejana)void this.prepararLejana();
+    this.mesh.geometry=this.lejos&&this.geometriaLejos?this.geometriaLejos:this.geometriaCerca!;
+  }
   constructor(readonly name:ActorAsset,private parent:Group,private material:Material,private originals:Object3D[],
     private equipment?:Object3D) {}
   /** Sin red en tests/SSR; el modelo procedural es visible hasta que la piel está completa. */
@@ -40,7 +84,7 @@ export class SkeletalActor {
     let mesh:SkinnedMesh|undefined;
     instance.traverse(n=>{if((n as SkinnedMesh).isSkinnedMesh)mesh=n as SkinnedMesh;});
     if(!mesh||!actorClips.every(name=>model.animations.some(c=>c.name===name)))return;
-    this.instance=instance;this.mesh=mesh;mesh.material=this.material;mesh.castShadow=mesh.receiveShadow=true;
+    this.instance=instance;this.mesh=mesh;this.geometriaCerca=mesh.geometry;mesh.material=this.material;mesh.castShadow=mesh.receiveShadow=true;
     if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
     mesh.boundingSphere=mesh.geometry.boundingSphere!.clone();
     // Una sola esfera conservadora evita recalcular vértices por pose y no corta brazos o caídas.

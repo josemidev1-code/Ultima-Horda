@@ -451,6 +451,10 @@ export class Renderer {
       if(rig.skin?.ready)rig.skin.mesh.castShadow=!sombras||sombras.has(z.id);
       e.rig.group.position.x += (z.x - rig.group.position.x) * k;
       e.rig.group.position.z += (z.y - rig.group.position.z) * k;
+      if(rig.skin?.ready){
+        const p=rig.group.position,c=this.camera.position;
+        rig.skin.usarDistancia((p.x-c.x)**2+(p.y+1-c.y)**2+(p.z-c.z)**2);
+      }
       // Gira con suavidad hacia donde va.
       let dh = -z.heading - rig.group.rotation.y;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
