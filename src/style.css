@@ -894,3 +894,5 @@ body {
 
 .mapdesc p { margin: .35em 0 0; color: #e2f5ee; }
 .mapdesc strong { color: #91f3d9; }
+
+#dismantleSwitch[aria-pressed="true"] { background: #e9c56d; color: #182327; }

@@ -28,7 +28,7 @@ export class StandardPad {
     const look = {x:stick.x * rate, y:stick.y * rate};
     const keys: string[] = [];
     // A listo; B volver al arma; Y alternar cámara; cruceta para elegir mejora.
-    for(const [i,key] of [[0,'enter'],[1,'q'],[3,'c'],[14,'8'],[12,'9'],[15,'0'],[13,'h']] as const)
+    for(const [i,key] of [[0,'enter'],[1,'q'],[2,'x'],[3,'c'],[14,'8'],[12,'9'],[15,'0'],[13,'h']] as const)
       if(newPress(i)) keys.push(key);
     return {move, look, keys, wheel:Number(newPress(5))-Number(newPress(4)),
       click:newPress(7), held:!!(bits & (1 << 7)),

@@ -1,7 +1,8 @@
 import type { YardMap } from '../sim/grid';
 
 type Point = { x: number; y: number };
-export const BUILD_REACH = 7; // límite de interacción existente; no altera las reglas de la simulación
+import { BUILD_REACH } from '../sim/game';
+export { BUILD_REACH };
 export const OPENING_PITCH = -0.32;
 
 /** Nunca convertir en disparo/orden el gesto físico que dio permiso al ratón. */

@@ -27,7 +27,9 @@ const REASONS: Record<BuildBlock | 'lejos', string> = {
   fuera: 'Fuera de la zona',
   ocupado: 'Casilla ocupada',
   chatarra: 'Falta chatarra',
-  fase: 'No se puede construir ahora',
+  fase: 'Acción no disponible en esta fase',
+  vacia: 'No hay pieza aquí',
+  ajena: 'Solo puedes desmontar tus propias piezas',
   bloqueada: 'Aún no la tienes: sale como mejora',
   lejos: 'Demasiado lejos',
 };
@@ -48,6 +50,7 @@ export class Hud {
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
   onToggleView?: () => void;
+  onDismantle?: () => void;
   onPause?: () => void;
   private lobbyPanel?: LobbyPanel;
   private modalState: MissionScreen | null = null;
@@ -66,7 +69,7 @@ export class Hud {
         <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
         <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
-        <div class="mission-actions"><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P">Ⅱ Pausa · P</button></div>
+        <div class="mission-actions"><button id="dismantleSwitch" class="view-switch hidden" type="button" aria-pressed="false" aria-keyshortcuts="X">Desmontar · X</button><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P">Ⅱ Pausa · P</button></div>
         <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
       </div>
       <div class="field-kit panel" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
@@ -83,6 +86,7 @@ export class Hud {
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
         <kbd>4</kbd>–<kbd>7</kbd> elegir pieza · apunta al suelo cercano y haz clic para colocar<br/>
+        <kbd>X</kbd> / botón oeste del mando: desmontar una pieza propia durante preparación · apunta y usa<br/>
         <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
         <kbd>Q</kbd> / <kbd>Clic der.</kbd> volver al arma · <kbd>Rueda</kbd> cambiar equipo<br/>
         <kbd>C</kbd> alternar táctica elevada / primera persona<br/>
@@ -104,11 +108,15 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch', 'dismantleSwitch'])
       this.el[id] = root.querySelector('#' + id)!;
     this.el.help.addEventListener('keydown', (e) => {
       // Si la ayuda tiene el foco, las flechas y espacio deben poder desplazarla.
       if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) e.stopPropagation();
+    });
+    this.el.dismantleSwitch.addEventListener('click', () => this.onDismantle?.());
+    this.el.dismantleSwitch.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
     });
     this.el.pauseSwitch.addEventListener('click', () => this.onPause?.());
     this.el.pauseSwitch.addEventListener('keydown', (e) => {
@@ -138,6 +146,7 @@ export class Hud {
 
   /** Mira central y aviso para capturar el ratón (solo en primera persona). */
   view(fps: boolean, locked: boolean, inGame: boolean) {
+    this.el.dismantleSwitch.classList.toggle('hidden', !inGame || this.playingState !== 'preparacion' || !this.onDismantle);
     this.el.pauseSwitch.classList.toggle('hidden', !inGame || !this.onPause);
     const toggle = this.el.viewSwitch;
     toggle.classList.toggle('hidden', !inGame);
@@ -160,7 +169,7 @@ export class Hud {
     this.el.help.classList.toggle('hidden');
   }
 
-  update(s: GameState, active: WeaponKind | PieceKind, me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0) {
+  update(s: GameState, active: WeaponKind | PieceKind | 'desmontar', me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0) {
     this.playingState = fieldState(s.phase, !!s.offer?.length);
     this.reflectState();
     const hp = Math.max(0, s.radioHp);
@@ -174,11 +183,18 @@ export class Hud {
     const usingWeapon = active in this.cfg.armas;
     if (this.el.kitIcon.dataset.kind !== active) {
       this.el.kitIcon.dataset.kind = active;
-      this.el.kitIcon.innerHTML = icon(active);
+      this.el.kitIcon.innerHTML = icon(active === 'desmontar' ? 'reparacion' : active);
     }
-    setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
-    setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
-    setText(this.el.kitInfo, equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo));
+    this.el.dismantleSwitch.setAttribute('aria-pressed', String(active === 'desmontar'));
+    if (active === 'desmontar') {
+      setText(this.el.kitMode, 'HERRAMIENTA');
+      setText(this.el.kitName, 'Desmontar');
+      setText(this.el.kitInfo, 'Apunta a una pieza propia · usar para recuperar chatarra');
+    } else {
+      setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
+      setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
+      setText(this.el.kitInfo, equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo));
+    }
     this.el.hpBar.setAttribute('aria-valuenow', String(Math.ceil(hp)));
     this.el.hpBar.setAttribute('aria-valuemax', String(s.radioMax));
     this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${s.radioMax}`;
@@ -270,14 +286,14 @@ export class Hud {
     }
   }
 
-  tip(screenX: number, screenY: number, text: string | null, bad: boolean, fps = false) {
+  tip(screenX: number, screenY: number, text: string | null, bad: boolean, fps = false, action = 'colocar') {
     const t = this.el.tip;
     if (!text) {
       t.classList.add('hidden');
       return;
     }
     t.className = `tip ${bad ? 'bad' : 'ok'}${fps ? ' fps-tip' : ''}`;
-    setText(t, bad ? text : text + ' · Clic: colocar');
+    setText(t, bad ? text : text + (action === 'desmontar' ? ' · Clic / usar: desmontar' : ' · Clic: colocar'));
     t.style.left = `${screenX}px`;
     t.style.top = `${screenY}px`;
   }

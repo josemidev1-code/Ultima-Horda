@@ -33,7 +33,7 @@ const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 let session: Session | null = null;
 const sfx = new Sfx();
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
-let selected: PieceKind | null = null;
+let selected: PieceKind | 'desmontar' | null = null;
 let weapon: WeaponKind = 'pistola';
 const primary = new FirstClickGate();
 let view: 'fps' | 'top' = 'fps';
@@ -277,6 +277,11 @@ function togglePause() {
   }
 }
 hud.onPause=togglePause;
+function toggleDismantle() {
+  if (!session || paused || waitingLobby || session.game.state.phase !== 'preparacion') return;
+  selected = selected === 'desmontar' ? null : 'desmontar';
+}
+hud.onDismantle = toggleDismantle;
 
 function toggleView() {
   if (!session || endShown || paused || session.lobby) return;
@@ -422,6 +427,7 @@ function frame(now: number) {
       yaw = openingHeading(game.map, me);
       orientOnSpawn = false;
     }
+    if (selected === 'desmontar' && game.state.phase !== 'preparacion') selected = null;
     const ended = game.state.phase === 'victoria' || game.state.phase === 'derrota';
 
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
@@ -440,6 +446,7 @@ function frame(now: number) {
       const oi = OFFER_KEYS.indexOf(k);
       if (oi >= 0 && game.state.offer?.[oi]) session.send({ t: 'mejora', slot: session.mySlot, id: game.state.offer[oi] });
       else if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
+      else if (k === 'x') toggleDismantle();
       else if (k === 'q' || k === 'escape') selected = null;
       else if (k === 'enter') session.send({ t: 'listo', slot: session.mySlot });
       else if (k === 'h') hud.toggleHelp();
@@ -448,7 +455,7 @@ function frame(now: number) {
       else if (k === 'c') toggleView();
       else if (k === 'r' && ended) restart();
     }
-    if (input.wheel) pickSlot(SLOTS.indexOf(selected ?? weapon) + input.wheel);
+    if (input.wheel) pickSlot(SLOTS.indexOf(selected === 'desmontar' ? weapon : selected ?? weapon) + input.wheel);
     if (input.rightClicked) selected = null;
 
     const fps = view === 'fps';
@@ -471,7 +478,8 @@ function frame(now: number) {
 
     let shoot = false;
     if (selected && !ended) {
-      const target = buildAim(pick, me);
+      const target = buildAim(selected === 'desmontar' && pick
+        ? {x: pick.cx + .5, y: pick.cy + .5} : pick, me);
       // No imprimir una orden de colocar encima del aviso de captura.
       const showTip = !fps || input.looking;
       const occluded = fps && pick && target.state === 'target' && !game.map.staticBlocked(pick.cx, pick.cy)
@@ -480,15 +488,25 @@ function frame(now: number) {
         renderer.setGhost(null, 0, 0, null);
         hud.tip(tipAt.x, tipAt.y, showTip ? 'Hay un obstáculo · busca línea de visión' : null, true, fps);
       } else if (pick && target.state === 'target') {
-        const block = game.canBuild(selected, pick.cx, pick.cy);
-        renderer.setGhost(selected, pick.cx, pick.cy, block);
-        const piece = game.cfg.piezas[selected];
-        const text = block ? reasonText(block) : `${piece.nombre} · ${piece.coste} chatarra`;
-        hud.tip(tipAt.x, tipAt.y, showTip ? `${text} · ${rangeLabel(target.distance)}` : null, !!block, fps);
-        const cell = pick.cy * game.map.w + pick.cx;
-        if (clicked || (held && cell !== lastBuildCell)) {
-          lastBuildCell = cell;
-          if (game.map.inside(pick.cx, pick.cy)) session.send({ t: 'construir', slot: session.mySlot, kind: selected, cx: pick.cx, cy: pick.cy });
+        if (selected === 'desmontar') {
+          const block = game.canDismantle(session.mySlot, pick.cx, pick.cy);
+          const piece = game.state.pieces[game.map.idx(pick.cx, pick.cy)];
+          renderer.setGhost(piece?.kind ?? null, pick.cx, pick.cy, block);
+          const text = block ? reasonText(block) : `${game.cfg.piezas[piece.kind].nombre} · recuperas ${game.dismantleRefund(pick.cx, pick.cy)} de chatarra`;
+          hud.tip(tipAt.x, tipAt.y, showTip ? `${text} · ${rangeLabel(target.distance)}` : null, !!block, fps, 'desmontar');
+          // Una pulsación por pieza: nunca desmontar por arrastre o repetición.
+          if (clicked && !block) session.send({t:'desmontar',slot:session.mySlot,cx:pick.cx,cy:pick.cy});
+        } else {
+          const block = game.canBuild(selected, pick.cx, pick.cy);
+          renderer.setGhost(selected, pick.cx, pick.cy, block);
+          const piece = game.cfg.piezas[selected];
+          const text = block ? reasonText(block) : `${piece.nombre} · ${piece.coste} chatarra`;
+          hud.tip(tipAt.x, tipAt.y, showTip ? `${text} · ${rangeLabel(target.distance)}` : null, !!block, fps);
+          const cell = pick.cy * game.map.w + pick.cx;
+          if (clicked || (held && cell !== lastBuildCell)) {
+            lastBuildCell = cell;
+            if (game.map.inside(pick.cx, pick.cy)) session.send({ t: 'construir', slot: session.mySlot, kind: selected, cx: pick.cx, cy: pick.cy });
+          }
         }
       } else {
         renderer.setGhost(null, 0, 0, null);
@@ -528,6 +546,10 @@ function frame(now: number) {
       if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
       if (ev.t === 'oleada') hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
       if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
+      if (ev.t === 'desmontado') {
+        const who = ev.slot === session.mySlot ? 'Has desmontado' : 'Tu compañero ha desmontado';
+        hud.toast(`${who}: ${game.cfg.piezas[ev.kind].nombre} · +${ev.refund} chatarra`);
+      }
       if (ev.t === 'construido') {
         const name = game.cfg.piezas[ev.kind].nombre;
         hud.toast(ev.slot === session.mySlot ? 'Colocada: ' + name : 'Tu compañero ha colocado: ' + name);
