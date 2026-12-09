@@ -108,7 +108,7 @@ export function restaurarCheckpoint(raw: unknown, cfg: GameConfig): Game {
   validateState(c.state,cfg);
   const game=new Game(cfg,1); // Mundo y cachés de rutas nuevos, nunca los del anfitrión anterior.
   if(Object.hasOwn(c.state,'ensayoRebote')) requireValue(ensayoValido(
-    c.state.ensayoRebote,game.map,c.state.zombies,c.state.nextZombieId-1));
+    c.state.ensayoRebote,game,c.state.phase,c.state.zombies,0,c.state.nextZombieId-1));
   game.setState({...structuredClone(c.state),events:[]});
   return game;
 }

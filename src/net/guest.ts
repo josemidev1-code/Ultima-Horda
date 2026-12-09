@@ -59,7 +59,7 @@ export class GuestSession implements Session {
       }
       this.lastSnap = this.clock;
       this.lobbyReady = Array.isArray(m.lobby) ? m.lobby.filter(slot => slot === 0 || slot === 1) : null;
-      const next = unpackState(m.s,this.game.map);
+      const next = unpackState(m.s,this.game);
       // Reconciliar la posición predicha con la del anfitrión.
       const srv = next.players.find((p) => p.id === this.myId);
       // El anfitrión sigue emitiendo fotos de la sala tras liberar una plaza.

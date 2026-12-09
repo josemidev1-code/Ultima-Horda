@@ -1,5 +1,6 @@
 // Devuelve exclusivamente estado de laboratorio válido para el plano local de confianza.
 import { REBOTE, poseRebote, type Rebote } from './rebote';
+import type { GameConfig } from '../config';
 import type { YardMap } from './grid';
 import type { GameState, ZombieState } from './types';
 type Ensayo=NonNullable<GameState['ensayoRebote']>;
@@ -8,7 +9,7 @@ const obj=(v:unknown):v is Obj=>v!==null && typeof v==='object' && !Array.isArra
 const keys=(v:unknown,ks:string[]):v is Obj=>obj(v) && Object.keys(v).length===ks.length && ks.every(k=>Object.hasOwn(v,k));
 const number=(v:unknown):v is number=>typeof v==='number' && Number.isFinite(v);
 const integer=(v:unknown,min:number,max:number):v is number=>number(v) && Number.isInteger(v) && v>=min && v<=max;
-export function ensayoValido(v:unknown,map:YardMap,zombies:readonly Pick<ZombieState,'id'|'kind'|'x'|'y'>[],maxId=0x7fffffff):v is Ensayo {
+export function ensayoValido(v:unknown,{map,cfg}:{map:YardMap;cfg:GameConfig},phase:GameState['phase'],zombies:readonly Pick<ZombieState,'id'|'kind'|'x'|'y'>[],poseError:number,maxId=0x7fffffff):v is Ensayo {
   if(!keys(v,['arco','vidaLanzador','bobina']) || !number(v.vidaLanzador) || Math.abs(v.vidaLanzador)>1e12) return false;
   const a=v.arco;
   if(!keys(a,['fase','tick','origen','destino','lanzador','pasajero']) ||
@@ -27,9 +28,20 @@ export function ensayoValido(v:unknown,map:YardMap,zombies:readonly Pick<ZombieS
   if((l && l.kind!=='bruto') || (p && p.kind!=='comun' && p.kind!=='corredor') || (!l && f==='aviso') ||
     (!p && f!=='cancelado' && f!=='aterrizado')) return false;
   if(p && (f==='aviso' || f==='vuelo' || f==='retorno')){
+    if(phase!=='oleada') return false;
+    // Los extremos del arco no se cuantizan en la red. Igual que en Game,
+    // solo el solapamiento real del círculo y la casilla estática invalida la reserva.
+    const r=cfg.zombis[p.kind].radio;
+    for(const q of [o,d])
+      for(let cy=Math.floor(q.y-r);cy<=Math.floor(q.y+r);cy++)
+        for(let cx=Math.floor(q.x-r);cx<=Math.floor(q.x+r);cx++){
+          if(!map.staticBlocked(cx,cy)) continue;
+          const dx=Math.max(cx-q.x,0,q.x-cx-1),dy=Math.max(cy-q.y,0,q.y-cy-1);
+          if(Math.hypot(dx,dy)<r) return false;
+        }
     const pose=poseRebote({fase:f,tick:a.tick,origen:o,destino:d,lanzador:a.lanzador,pasajero:a.pasajero} satisfies Rebote);
     // Las posiciones del cuerpo se redondean a centésimas solo en la foto visual.
-    if(!number(p.x) || !number(p.y) || Math.abs(p.x-pose.x)>.005001 || Math.abs(p.y-pose.y)>.005001) return false;
+    if(!number(p.x) || !number(p.y) || Math.abs(p.x-pose.x)>poseError || Math.abs(p.y-pose.y)>poseError) return false;
   }
   const b=v.bobina;
   if(b===null) return true;

@@ -23,14 +23,14 @@ function setup(g:Game) {
 const step=(g:Game,n:number)=>{for(let i=0;i<n;i++)g.step(1/60,{});};
 it('campaña no envía ni restaura una clave experimental',()=>{
   const g=new Game();expect(packState(g.state)).not.toHaveProperty('rebote');
-  expect(unpackState(wire(packState(g.state)),g.map)).not.toHaveProperty('ensayoRebote');
+  expect(unpackState(wire(packState(g.state)),g)).not.toHaveProperty('ensayoRebote');
   expect(restaurarCheckpoint(wire(crearCheckpoint(g)),g.cfg).state).not.toHaveProperty('ensayoRebote');
 });
 it('la foto respeta pose, reservas y carga en todas las fases; el checkpoint continúa exactamente',()=>{
   const g=new Game();setup(g);const seen=new Set<string>();
   for(let i=0;i<140;i++){
     const e=g.state.ensayoRebote!;seen.add(e.arco.fase);
-    const copy=unpackState(wire(packState(g.state)),g.map).ensayoRebote!;
+    const copy=unpackState(wire(packState(g.state)),g).ensayoRebote!;
     expect(copy).toEqual(e);expect(poseRebote(copy.arco)).toEqual(poseRebote(e.arco));
     const h=restaurarCheckpoint(wire(crearCheckpoint(g)),g.cfg);
     step(h,1);step(g,1);expect(h.state).toEqual(g.state);
@@ -46,7 +46,7 @@ it('descarta únicamente el extra visual incoherente pero rechaza el checkpoint 
   ];
   for(const change of changes){
     const p=wire(packState(g.state));change(p.rebote!);
-    const s=unpackState(p,g.map);expect(s.ensayoRebote).toBeUndefined();expect(s.zombies.length).toBe(2);
+    const s=unpackState(p,g);expect(s.ensayoRebote).toBeUndefined();expect(s.zombies.length).toBe(2);
     const c=wire(crearCheckpoint(g));change(c.state.ensayoRebote!);expect(()=>restaurarCheckpoint(c,g.cfg)).toThrow();
   }
 });
@@ -81,10 +81,38 @@ it('una vez en vuelo la baja del lanzador no borra el arco; el estado terminal c
   const a=g.state.ensayoRebote!.arco;
   g.state.zombies=g.state.zombies.filter(z=>z.id!==a.lanzador);
   const p=wire(packState(g.state));
-  expect(unpackState(p,g.map).ensayoRebote?.arco.fase).toBe('vuelo');
+  expect(unpackState(p,g).ensayoRebote?.arco.fase).toBe('vuelo');
   p.z.find(z=>z[0]===a.pasajero)![2]+=1;
-  expect(unpackState(p,g.map).ensayoRebote).toBeUndefined();
+  expect(unpackState(p,g).ensayoRebote).toBeUndefined();
   step(g,33);expect(g.state.ensayoRebote?.arco.fase).toBe('aterrizado');
   g.state.zombies=g.state.zombies.filter(z=>z.id!==a.pasajero);
   expect(restaurarCheckpoint(wire(crearCheckpoint(g)),g.cfg).state.ensayoRebote?.arco).toEqual(g.state.ensayoRebote?.arco);
+});
+it('rechaza la huella contra muro adyacente aunque el centro del pasajero sea suelo',()=>{
+  const base=new Game();setup(base);
+  const a=base.state.ensayoRebote!.arco,x=Math.floor(a.origen.x),y=Math.floor(a.origen.y);
+  const cfg={...base.cfg,mapa:{...base.cfg.mapa,obstaculos:[...base.cfg.mapa.obstaculos,{x:x-1,y,ancho:1,alto:1}]}};
+  const g=new Game(cfg);g.setState(structuredClone(base.state));
+  const e=g.state.ensayoRebote!,pass=g.state.zombies.find(z=>z.id===e.arco.pasajero)!;
+  const set=(offset:number)=>{e.arco.origen.x=x+offset;pass.x=e.arco.origen.x;};
+  set(.01);expect(g.map.staticBlocked(x,y)).toBe(false);expect(g.map.staticBlocked(x-1,y)).toBe(true);
+  expect(unpackState(wire(packState(g.state)),g).ensayoRebote).toBeUndefined();
+  expect(()=>restaurarCheckpoint(wire(crearCheckpoint(g)),cfg)).toThrow();
+  set(cfg.zombis[pass.kind].radio+.000001);
+  expect(unpackState(wire(packState(g.state)),g).ensayoRebote).toBeDefined();
+  expect(restaurarCheckpoint(wire(crearCheckpoint(g)),cfg).state.ensayoRebote).toBeDefined();
+  pass.x+=.001;
+  expect(()=>restaurarCheckpoint(wire(crearCheckpoint(g)),cfg)).toThrow(); // pose exacta, no tolerancia visual
+});
+it('arco activo solo en oleada, pero un arco terminal puede pasar a preparación',()=>{
+  const g=new Game();setup(g);
+  for(const [ticks,expected] of [[0,'aviso'],[74,'vuelo'],[18,'retorno']] as const){
+    step(g,ticks);expect(g.state.ensayoRebote!.arco.fase).toBe(expected);
+    const photo=wire(packState(g.state)),c=wire(crearCheckpoint(g));
+    photo.ph='preparacion';c.state.phase='preparacion';
+    expect(unpackState(photo,g).ensayoRebote).toBeUndefined();expect(()=>restaurarCheckpoint(c,g.cfg)).toThrow();
+  }
+  step(g,100);g.state.phase='preparacion';expect(g.state.ensayoRebote!.arco.fase).toBe('cancelado');
+  expect(unpackState(wire(packState(g.state)),g).ensayoRebote).toBeDefined();
+  expect(restaurarCheckpoint(wire(crearCheckpoint(g)),g.cfg).state.ensayoRebote).toBeDefined();
 });

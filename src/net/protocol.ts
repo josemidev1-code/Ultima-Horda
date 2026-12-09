@@ -1,5 +1,5 @@
 // Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
-import type { PieceKind, WeaponKind, ZombieKind } from '../config';
+import type { GameConfig, PieceKind, WeaponKind, ZombieKind } from '../config';
 import type { Checkpoint } from '../sim/checkpoint';
 import type { Mandato, MarcaCheckpoint } from './relevo';
 import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
@@ -137,7 +137,7 @@ export function packState(s: GameState): PackedState {
 }
 
 /** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
-export function unpackState(p: PackedState,map?:YardMap): GameState {
+export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}): GameState {
   const pieces: GameState['pieces'] = {};
   for (const [cell,k,hp,owner,aim,author] of p.c) pieces[cell]={kind:PK[k],hp,owner,aim, builderId:typeof author==='number'?p.autores?.[author]:undefined};
   const state:GameState={
@@ -184,6 +184,6 @@ export function unpackState(p: PackedState,map?:YardMap): GameState {
     gridVersion: p.gv,
     events: [],
   };
-  if(map && p.rebote && ensayoValido(p.rebote,map,state.zombies)) state.ensayoRebote=structuredClone(p.rebote);
+  if(world && p.rebote && ensayoValido(p.rebote,world,state.phase,state.zombies,.005001)) state.ensayoRebote=structuredClone(p.rebote);
   return state;
 }
