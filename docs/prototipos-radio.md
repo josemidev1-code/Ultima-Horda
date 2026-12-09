@@ -29,3 +29,14 @@ Prueba del laboratorio: `npm test -- tests/rebote-lab.test.ts`. Está aislado de
 la campaña y no cambia oleadas. Antes de conectarlo al anfitrión hay que reservar
 ambos extremos y al pasajero, impedir que el zombi en vuelo ataque, y sincronizar
 la pose, el consumo y las reservas tras reconectar o ceder la sala.
+
+## Probar la mesa en el navegador
+
+Desde la rama del PR, ejecuta `npm ci` si te faltan dependencias y luego
+`npm run dev`. Abre `/herramientas/laboratorio-rebote/` en la URL local que muestra
+Vite. Inicia el ensayo sin intervenir para ver el aterrizaje. Repite disparando
+al lanzador durante el aviso y, una tercera vez, activa la bobina para ver el
+retorno. Se puede reducir el ritmo para distinguir el aviso del vuelo.
+
+La mesa usa el mismo módulo de simulación. No aparece en la compilación de
+producción, no crea una sala y no modifica las oleadas ni tu progreso.
