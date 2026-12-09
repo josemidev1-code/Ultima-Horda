@@ -77,3 +77,30 @@ it('si falta el director de la despedida DEV, no promueve al invitado como anfit
   }else send(ev,payload);};
   host.dispose();bus.flush();expect(adopted).toBe(0);expect(lost).toBe(1);guest.dispose();
 });
+it('una etiqueta terminal no adelanta el reto, ni sustituye una intercepción real por un disparo',async()=>{
+  const {bus,t,host,guest}=await room();
+  guest.comprarBobinaReto('sur');guest.send({t:'construir',slot:1,kind:'barricada',cx:9,cy:12});bus.flush();
+  host.send({t:'listo',slot:0});guest.send({t:'listo',slot:1});bus.flush();
+  const send=t.send.bind(t),seen=new Set<string>();
+  t.send=(ev,raw)=>{
+    if(ev==='foto'){
+      const m=raw as import('../src/net/protocol').MsgSnap,f=m.reto!.director;
+      const prev=guest.fotoReto, invalid=(change:Partial<typeof f>)=>{
+        const copie=structuredClone(m);Object.assign(copie.reto!.director,change);
+        send(ev,copie);bus.flush();expect(guest.fotoReto).toEqual(prev);
+      };
+      if(['aviso','vuelo','retorno','interceptado','aproximacion'].includes(f.resultado)){
+        invalid({resultado:'sinOcasion'});seen.add(f.resultado);
+      }
+      if(f.resultado==='retorno'||f.resultado==='interceptado'){
+        invalid({lanzador:f.lanzador+1});invalid({bobina:{x:11,y:8}});invalid({cuenta:0});
+      }
+      if(f.resultado==='interceptado')invalid({resultado:'interrumpido'});
+    }
+    send(ev,raw);
+  };
+  for(let i=0;i<240;i++){host.tick(1/60,idle);guest.tick(1/60,idle);bus.flush();}
+  expect([...seen]).toEqual(expect.arrayContaining(['aviso','vuelo','retorno','interceptado']));
+  expect(guest.fotoReto!.resultado).toBe('interceptado');
+  t.send=send;guest.dispose();bus.flush();host.dispose();
+});
