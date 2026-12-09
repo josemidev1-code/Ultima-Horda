@@ -18,8 +18,8 @@ const setText = (node: HTMLElement, value: string) => {
 };
 
 const pieceAction: Record<PieceKind, string> = {
-  barricada: 'Bloquea el paso', pinchos: 'Dañan al pisarlos',
-  ralentizador: 'Frena al pisarlo', torreta: 'Dispara sola',
+  barricada: 'Bloquea el paso', pinchos: 'Hacen más daño si el zombi aún lleva pegamento',
+  ralentizador: 'Frena al pisarlo. Coloca pinchos después para aprovechar el pegamento', torreta: 'Dispara sola',
 };
 export const PIECE_ORDER: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
 /** Teclas para elegir cada carta de mejora. */
