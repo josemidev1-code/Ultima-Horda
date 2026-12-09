@@ -174,7 +174,10 @@ export class Game {
     if (this.pieceAt(cx, cy)) return 'ocupado';
     const arco = s.ensayoRebote?.arco;
     if (arco && arco.fase !== 'cancelado' && arco.fase !== 'aterrizado' &&
-      [arco.origen, arco.destino].some(p => Math.floor(p.x) === cx && Math.floor(p.y) === cy)) return 'ocupado';
+      [arco.origen, arco.destino].some(p => {
+        const z=s.zombies.find(a=>a.id===arco.pasajero);
+        return !!z && circleHitsCell(p.x,p.y,this.cfg.zombis[z.kind].radio,cx,cy);
+      })) return 'ocupado';
     if (this.cfg.piezas[kind].bloquea) {
       for (const p of s.players) if (circleHitsCell(p.x, p.y, this.cfg.jugador.radio, cx, cy)) return 'ocupado';
       for (const z of s.zombies) if (circleHitsCell(z.x, z.y, this.cfg.zombis[z.kind].radio, cx, cy)) return 'ocupado';
@@ -309,6 +312,22 @@ export class Game {
     ocupado: (x: number,y: number) => !!this.pieceAt(x,y),
   });
 
+  private extremoLibre(p: {x:number;y:number}, id:number, radio:number) {
+    const {map,state:s}=this;
+    for(let y=Math.floor(p.y-radio);y<=Math.floor(p.y+radio);y++)
+      for(let x=Math.floor(p.x-radio);x<=Math.floor(p.x+radio);x++)
+        if ((map.staticBlocked(x,y)||this.pieceAt(x,y)) && circleHitsCell(p.x,p.y,radio,x,y)) return false;
+    const choca=(a:{x:number;y:number},r:number)=>Math.hypot(a.x-p.x,a.y-p.y)<r+radio;
+    if(s.players.some(a=>choca(a,this.cfg.jugador.radio)) ||
+      s.zombies.some(a=>a.id!==id && a.hp>0 && choca(a,this.cfg.zombis[a.kind].radio))) return false;
+    // Las apariciones normales no se pueden mover: no reservar sus huellas futuras.
+    const maxRadio=Math.max(...Object.values(this.cfg.zombis).map(z=>z.radio));
+    if(map.spawns.some(g=>choca({x:g.x+.5,y:g.y+.5},maxRadio))) return false;
+    // No reservar la aparición inamovible de un jugador que se incorpore.
+    const c=map.radioCenter;
+    return ![-2,2].some(dx=>choca({x:c.x+dx,y:c.y+2.5},this.cfg.jugador.radio));
+  }
+
   /** Una única activación por reset. El bruto ya existente actúa de suplente del
    * lanzador, sin ampliar el catálogo normal. Solo host, pasos fijos de 1/60 s. */
   iniciarEnsayoRebote(id: number, dx: number, dy: number, bobina?: {x: number;y: number}) {
@@ -322,6 +341,9 @@ export class Game {
       this.pieceAt(bobina.x,bobina.y))) return false;
     const arco = prepararRebote(this.campoEnsayo(),lanzador,s.zombies,dx,dy,new Set());
     if (!arco) return false;
+    const pasajero=s.zombies.find(z=>z.id===arco.pasajero)!;
+    const radio=this.cfg.zombis[pasajero.kind].radio;
+    if (![arco.origen,arco.destino].every(e=>this.extremoLibre(e,pasajero.id,radio))) return false;
     s.ensayoRebote = { arco, vidaLanzador: lanzador.hp,
       bobina: bobina ? {id:this.map.idx(bobina.x,bobina.y),x:bobina.x+.5,y:bobina.y+.5,cargada:true} : null };
     return true;
@@ -332,7 +354,9 @@ export class Game {
     const l = this.state.zombies.find(z => z.id === e.arco.lanzador);
     const p = this.state.zombies.find(z => z.id === e.arco.pasajero);
     const faseAnterior = e.arco.fase;
-    const paso = pasoRebote(e.arco,this.campoEnsayo(),!!l && l.hp > 0,!!p && p.hp > 0,
+    const campo = this.campoEnsayo();
+    if (p) campo.ocupado=(x,y)=>!this.extremoLibre({x:x+.5,y:y+.5},p.id,this.cfg.zombis[p.kind].radio);
+    const paso = pasoRebote(e.arco,campo,!!l && l.hp > 0,!!p && p.hp > 0,
       e.bobina?.cargada ? [e.bobina] : [], !!l && l.hp < e.vidaLanzador);
     e.arco = paso.estado;
     if (e.bobina && paso.consume === e.bobina.id) e.bobina.cargada = false;
@@ -365,10 +389,27 @@ export class Game {
       this.spawnTick(dt);
     }
 
+    // Reservas solo del laboratorio: si un intento de movimiento/acercamiento o
+    // empujón invadiría un extremo, se mantiene la última posición terrestre libre.
+    const pasajero=ensayoActivo ? s.zombies.find(z=>z.id===arco.pasajero) : undefined;
+    const reservas=pasajero && arco ? {
+      puntos:[arco.origen,arco.destino], radio:this.cfg.zombis[pasajero.kind].radio,
+      actores:[...s.players.map(a=>({a,r:this.cfg.jugador.radio})),
+        ...s.zombies.filter(a=>a.id!==pasajero.id).map(a=>({a,r:this.cfg.zombis[a.kind].radio}))]
+        .map(({a,r})=>({a,r,x:a.x,y:a.y}))
+    } : undefined;
+    const proteger=()=>{
+      if (!reservas) return;
+      for(const {a,r,x,y} of reservas.actores) {
+        if(reservas.puntos.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<reservas.radio+r)) {a.x=x;a.y=y;}
+      }
+    };
     this.movePlayers(dt, inputs, true);
+    if(reservas) proteger();
     this.updateRockets(dt);
     this.updateTurrets(dt);
     this.updateZombies(dt, ensayoActivo ? this.avanzarEnsayo() : undefined);
+    if(reservas) proteger();
 
     if (s.radioHp <= 0) {
       s.radioHp = 0;
