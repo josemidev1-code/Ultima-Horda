@@ -907,3 +907,18 @@ body {
   #hud:has(.touch-deck:not([hidden])) :is(.touch-stick, .touch-actions) { bottom: var(--touch-control-bottom); }
   #hud:has(.touch-deck:not([hidden])) #kit.field-kit { bottom: calc(var(--touch-control-bottom) + 104px); }
 }
+
+/* En vertical baja, apila el aviso de colocación y una ficha compacta por debajo de la mira. */
+@media (orientation: portrait) and (max-width: 760px) and (max-height: 700px) {
+  #hud:has(.touch-deck:not([hidden])) #kit.field-kit {
+    left: max(7px, env(safe-area-inset-left));
+    right: max(7px, env(safe-area-inset-right));
+    max-width: none; padding: 5px 8px; text-align: left;
+  }
+  #hud:has(.touch-deck:not([hidden])) #kitMode,
+  #hud:has(.touch-deck:not([hidden])) #kitName { display: inline; }
+  #hud:has(.touch-deck:not([hidden])) #kitName { margin-left: .5em; font-size: 15px; }
+  #hud:has(.touch-deck:not([hidden])) #kitInfo { margin-top: 2px; font-size: 11px; }
+  #hud:has(.touch-deck:not([hidden])) .tip.fps-tip { transform: translate(-50%, 17px); }
+  #hud:has(.touch-deck:not([hidden])) .banner { top: 43%; }
+}
