@@ -92,3 +92,21 @@ nuevos retienen a la horda más tiempo en esta muestra; agrupar barras no resuel
 el coste de sus mallas. El siguiente ensayo debe probar un nivel de detalle
 lejano preservando siluetas y animaciones cercanas. No se limitó la cantidad
 de enemigos ni se cambió la oleada para obtener un resultado favorable.
+
+### Nivel de detalle escalado: misma instantánea, mismo encuadre
+
+Las cuatro especies tienen ahora una malla lejana generada en Blender. No cambia
+el modelo cercano ni se retira ningún zombi. Cambia la geometría del mismo modelo
+animado: esqueleto, clips y pose se conservan; se recupera el detalle al acercar
+la cámara. Al medir el pico de Muelle con 123 vivos, se cargaron los 125 GLB y las
+cuatro mallas lejanas, sin recurrir al respaldo.
+
+| Vista | Llamadas antes → después | Triángulos antes → después | Zombis lejanos |
+| --- | ---: | ---: | ---: |
+| Primera persona | 152 → 132 | 317.944 → 199.384 | 40 de 123 |
+| Táctica | 218 → 198 | 467.290 → 174.216 | 123 de 123 |
+
+Añade `REQUIRE_LOD=1` al replay para exigir que las geometrías lejanas carguen.
+La matriz habitual de 16 perfiles también pasa. El pico táctico queda solo dos
+llamadas por debajo del techo; este resultado no cubre toda composición ni mide
+FPS en hardware físico. No se modificaron las reglas ni la cantidad de enemigos.

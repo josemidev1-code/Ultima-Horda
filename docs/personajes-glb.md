@@ -28,3 +28,13 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 - Empieza una oleada y contrasta la carrera del corredor con el andar del común y la preparación del bruto ante una barricada. Al impactar, el esqueleto pasa brevemente a Hit; si el enemigo muere, Die queda en su pose final antes de hundirse. Para el hinchado se conserva la explosión del juego en vez de dejar un cadáver.
 - En cooperativo, comprueba la marcha y la reacción al disparo del otro operador; la propia malla se oculta en primera persona. Reducir movimiento atenúa los clips vivos sin ocultar el estado de combate.
 - En la pestaña Red del navegador hay como máximo una petición GLB por tipo usado. En la galería se piden seis; la partida carga sólo los que hacen falta.
+
+## Geometría lejana
+
+Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
+a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
+reemplazos del GLB cercano. Sus triángulos son 844 (común), 890 (corredor), 1.066
+(bruto) y 918 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
+con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
+geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
+original cerca de la cámara; si algo no carga, hay respaldo al modelo original.
