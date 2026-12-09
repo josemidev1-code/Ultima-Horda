@@ -39,11 +39,13 @@ En Chromium/SwiftShader se simuló un fragmento de la oleada 30 con dos operador
 las dos vistas con los GLB cargados. En la Emisora con 44 zombis vivos, la vista
 más exigente pasó de 169 llamadas y 304.424 triángulos a 149 y 245.114. Otra
 muestra con 47 vivos bajó de 177 llamadas y 318.418 triángulos a 154 y 254.240.
+En Hospital con 45 vivos se pasó de 174 llamadas y 311.476 triángulos a 153 y 251.506.
 
 Se prioriza la sombra dinámica cerca del operador y de la radio, conservando el
 modelo, animaciones y posición de todos los zombis; con hasta 32 se mantienen
 todas las sombras. El control de 16 perfiles en cuatro mapas, con 32 zombis, dio
 máximos de 155 llamadas y 237.784 triángulos. Inyectar 71 actores en una de las
-escenas tardías lleva a 177 llamadas y 320.914 triángulos: la sobrecarga
-sintética no cumple ese límite y no equivale a una partida real. Estos números
+escenas tardías lleva a 177 llamadas y 320.914 triángulos; con 94 se alcanzan
+201 llamadas y 384.750 triángulos. La sobrecarga sintética no cumple el presupuesto
+y no equivale a una partida real. Estos números
 no cubren todas las distribuciones posibles ni miden FPS en hardware físico.
