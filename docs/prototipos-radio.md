@@ -56,3 +56,13 @@ y una barricada. Verifica que la huella de salida y llegada quede reservada y
 que el pasajero retorne si el destino se ocupa. Esta prueba no activa el nuevo
 zombi en oleadas, no carga la malla experimental y no incluye transporte entre
 clientes, relevo ni hitboxes tridimensionales.
+
+## Regla de eco aislada
+
+`npm test -- tests/eco-lab.test.ts`: el primer impacto de clavija marca al blanco
+vivo durante 120 pasos. Un segundo impacto directo confirmado, del mismo
+jugador o de su compañero, consume la marca y emite un único pulso. No renueva
+la marca en ese paso, no encadena efectos y no aplica daño de por sí. El anfitrión
+futuro debe agrupar los impactos confirmados por su paso original, sin dar una
+fecha nueva a una orden repetida. El arma todavía no se equipa ni aparece en
+la campaña.
