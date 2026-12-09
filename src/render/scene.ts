@@ -284,6 +284,7 @@ export class Renderer {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.pistolaDeCampo?.encuadrar(w,h);
     this.camera.aspect = w / h;
     this.tactical = frameYard(this.map.w, this.map.h, this.camera.aspect);
     this.camera.far = this.tactical.far;
@@ -343,6 +344,7 @@ export class Renderer {
     this.viewWeapon = kind;
     this.viewmodel.clear();
     this.pistolaDeCampo = kind === 'pistola' ? new PistolaDeCampo() : undefined;
+    this.pistolaDeCampo?.encuadrar(this.canvas.clientWidth,this.canvas.clientHeight);
     const w = this.pistolaDeCampo ?? makeWeapon(kind);
     w.traverse((o) => {
       // Que el arma no se meta dentro de las paredes cercanas.

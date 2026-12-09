@@ -40,6 +40,14 @@ export class PistolaDeCampo extends Group {
     cuerpo.castShadow=cuerpo.receiveShadow=this.aguja.castShadow=this.aguja.receiveShadow=false;
     this.actualizar(0,false);
   }
+  /** Margen cosmético para que la aguja no caiga bajo la ficha derecha y la
+   * barra inferior. Solo se calcula al equipar/redimensionar; no mueve la mira. */
+  encuadrar(ancho:number,alto:number){
+    const estrecho=Math.max(0,Math.min(1,(1.6-ancho/Math.max(1,alto))/.28));
+    const compacto=Math.max(0,Math.min(1,(940-ancho)/180));
+    const margen=Math.max(estrecho,compacto);
+    this.position.set(-.018-.067*margen,.012+.029*margen,0);
+  }
   confirmarPulso(){this.pulso=1;}
   actualizar(dt:number,reducido:boolean){
     this.pulso*=Math.exp(-8*Math.max(0,Math.min(dt,.1)));

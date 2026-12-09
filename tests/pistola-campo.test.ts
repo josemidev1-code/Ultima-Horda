@@ -19,3 +19,8 @@ it('la aguja solo responde al pulso, atenúa movimiento reducido y vuelve a repo
   for(let i=0;i<120;i++)a.actualizar(1/60,false);
   expect(aguja(a).rotation.y).toBeCloseTo(base,5);
 });
+it('reserva margen a la izquierda de la ficha en compacto y recupera el encuadre ancho al redimensionar',()=>{
+  const p=new PistolaDeCampo();p.encuadrar(960,640);const inicial=p.position.clone();
+  p.encuadrar(760,570);expect(p.position.x).toBeLessThan(inicial.x);expect(p.position.y).toBeGreaterThan(inicial.y);
+  p.encuadrar(960,640);expect(p.position.equals(inicial)).toBe(true);
+});
