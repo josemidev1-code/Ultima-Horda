@@ -79,3 +79,16 @@ la orden algunos planos que antes se descartaban en CPU (216.540 → 216.588
 triángulos). Todos los modelos y las barras de los heridos conservan su forma y
 posición. Es una comparación controlada del lote, no una medición de FPS físicos
 ni una promesa de coste idéntico con el nuevo plano del mapa.
+
+### Pico con el trazado nuevo de Muelle
+
+Se repitieron los 24 ensayos del generador en los mapas revisados. El máximo
+volvió a ser Muelle / Normal / semilla 3, ahora con **123 zombis** al cabo de
+20,68 s simulados (82 aún en cola). Es una muestra más densa, no una comparación
+controlada a igual cantidad. El replay, con 125 GLB y 16 defensas, dio **152
+llamadas / 317.944 triángulos** en primera persona y **218 / 467.290** en vista
+táctica. No hubo error WebGL: el código 1 procede de los límites. Los pasillos
+nuevos retienen a la horda más tiempo en esta muestra; agrupar barras no resuelve
+el coste de sus mallas. El siguiente ensayo debe probar un nivel de detalle
+lejano preservando siluetas y animaciones cercanas. No se limitó la cantidad
+de enemigos ni se cambió la oleada para obtener un resultado favorable.

@@ -11,7 +11,7 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R3 | Verificado | [Registro de decisiones](decisiones.md). Incluye física como capa separada. |
 | R4 | Verificado | CREDITOS.md, dependencias, procedencia de GLB, fuentes y sonidos. |
 | R5 | Verificado | `npm run captura` guarda la partida en `capturas/captura.png` desde Chromium/SwiftShader. |
-| R6 | Parcial | [Auditoría WebGL](auditoria-render.md): F3 funciona y los perfiles de 32–47 zombis probados pasan. En un pico simulado de 96 vivos de la oleada 30 en Muelle: FPS 126 llamadas / 216 540 triángulos; táctica 222 / 390 560, por encima de ambos límites. No certifica FPS en hardware físico. |
+| R6 | Parcial | [Auditoría WebGL](auditoria-render.md): los perfiles de 32–47 zombis probados pasan. En el diseño nuevo de Muelle, una oleada 30 simulada llegó a 123 vivos: FPS 152 llamadas / 317 944 triángulos; táctica 218 / 467 290. Hay que optimizar las hordas densas; no hay medición de FPS en hardware físico. |
 | R7 | Verificado | En la consola de una partida **local**, `window.ultimaSenal.adelantar(2)` ejecuta 120 pasos. El anfitrión de sala y el invitado lo rechazan. |
 | R8 | Parcial | Vestíbulo, interpolación y [reconexión tras corte del invitado y relevo por menú o cierre normal en Chromium](diseno.md#cómo-se-ve-una-sala-en-el-invitado-r8) probados; ranking visible y SQL RLS comprobado en PostgreSQL embebido. Pendientes: relevo garantizado tras corte abrupto y verificación con Supabase autorizado en dos equipos. |
 | R9 | Verificado en emulación | FOV, sensibilidad y volumen; menú, pausa, vestíbulo, ciclo de oleadas, mejoras y final. `tests/browser/r9_controls.py` prueba mando emulado, multitáctil y golpe en radio. Falta prueba en hardware físico. |
