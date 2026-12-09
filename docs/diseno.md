@@ -248,6 +248,21 @@ VITE_BALANCE_STUDY=patio-60 npm test -- --run tests/balance-estudio.test.ts --di
 
 La cabecera CSV identifica mapa, nivel, Hz, semilla, número de jugadores, estrategia, oleada alcanzada, fase final, vida de la radio y segundos simulados. Sin esas variables, `npm test` comprueba el presupuesto de oleada pero omite el estudio largo.
 
+#### Cuántos zombis coincidieron en la oleada 30
+
+Prueba de carga de la simulación, **no una campaña en la que se ganaron las 29 anteriores**. Se salta a la preparación final con la radio y los jugadores sin mejoras acumuladas. Dos bots con pistola defienden 16 piezas iniciales (cuatro de cada tipo, misma distribución de celdas que la auditoría gráfica). La cola de oleada se crea y libera normalmente: no se añaden enemigos a mano. Se cuentan los vivos después de **cada** paso de 1/60 s hasta victoria o derrota.
+
+| Mapa | Máximo simultáneo en Normal | Máximo simultáneo en Pesadilla |
+|---|---:|---:|
+| Patio | 88 | 81 |
+| Gasolinera | 88 | 87 |
+| Muelle | 96 | 94 |
+| Hospital | 89 | 75 |
+
+Máximo de tres semillas por celda. En los 24 ensayos cayó la radio antes de agotarse la cola: no es un límite teórico ni una estimación del FPS. La foto más densa fue **Muelle / Normal / semilla 3**, a **16,30 s**: 35 comunes, 16 corredores, 32 brutos y 13 hinchados; todavía quedaban 109 por entrar. La derrota llegó a los 16,47 s con 108 en cola.
+
+Repetir: `VITE_BALANCE_STUDY=pico-30 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false`. Cada línea `PICO30` da mapa, nivel, semilla, densidad y desenlace. Si se añade `VITE_PEAK_DUMP=1`, las líneas `FOTO30` incluyen el estado completo en el **primer** paso que alcanzó ese máximo; permiten reproducir su composición y posiciones en render sin inventar una horda.
+
 ### Disparo
 
 Las balas y los cohetes pasan por encima de las barricadas pero no atraviesan muros ni contenedores.

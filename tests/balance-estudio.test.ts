@@ -3,7 +3,7 @@ import { type PieceKind } from '../src/config';
 import { MAPAS, buildConfig } from '../src/maps';
 import { Game } from '../src/sim/game';
 import { waveDef } from '../src/sim/waves';
-import { EMBUDO, EXPANSION, playLong } from './bot';
+import { EMBUDO, EXPANSION, makeBot, playLong } from './bot';
 
 it('reparte exactamente el presupuesto de enemigos en las oleadas generadas de cada nivel', () => {
   for (const nivel of [1, 2, 3]) {
@@ -61,3 +61,50 @@ it.runIf(study === '1' || study === 'patio-60')('estudio reproducible por mapa, 
     }
   }
 }, 3_600_000);
+
+// Carga de diagnóstico, no campaña: se parte directamente de la preparación de la 30.
+// Las defensas reproducen la disposición de scripts/auditar-render.mjs; no se inyectan enemigos.
+it.runIf(study === 'pico-30')('mide todos los pasos hasta el fin de la última oleada a 60 Hz', () => {
+  const hz = 60;
+  const kinds: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
+  for (const map of MAPAS) for (const nivel of [2,3]) for (const seed of [1,2,3]) {
+    const g = new Game(buildConfig(map.id,nivel), seed), s = g.state;
+    const ids = ['a','b'];
+    ids.forEach((id,slot) => g.addPlayer(id,slot));
+    s.wave = g.cfg.oleadas.total - 1;
+    const cells: number[] = [];
+    for (let y=2;y<g.map.h-2;y++) for (let x=2;x<g.map.w-2;x++) {
+      const cell = g.map.idx(x,y);
+      if (g.map.buildable[cell] && !g.map.staticBlocked(x,y)) cells.push(cell);
+    }
+    for (let i=0;i<16;i++) {
+      const cell = cells[Math.floor((i+.25)*cells.length/16)], kind = kinds[i%4];
+      s.pieces[cell] = {kind,hp:g.cfg.piezas[kind].vida,owner:i%2,cd:.5,aim:i*.2};
+    }
+    expect(Object.keys(s.pieces)).toHaveLength(16);
+    s.gridVersion++;
+    ids.forEach((_,slot) => g.apply({t:'listo',slot}));
+    const bot = makeBot(seed);
+    let peak = 0, tick = 0, composition = {}, snapshot = '', queueAtPeak=0;
+    const dump = import.meta.env.VITE_PEAK_DUMP === '1';
+    for (let n=1;n<=hz*300;n++) {
+      g.step(1/hz,{a:bot(g,'a'),b:bot(g,'b')});
+      if (s.zombies.length > peak) {
+        peak=s.zombies.length;
+        tick=n;
+        queueAtPeak=s.spawnQueue.length;
+        const counts = {comun:0,corredor:0,bruto:0,hinchado:0};
+        for (const z of s.zombies) counts[z.kind]++;
+        composition=counts;
+        if (dump) snapshot=JSON.stringify(s);
+      }
+      if (s.phase==='derrota' || s.phase==='victoria') break;
+    }
+    expect(['derrota','victoria']).toContain(s.phase);
+    expect(peak).toBeGreaterThan(0);
+    const metrics = {map:map.id,nivel,seed,hz,peak,tick,seconds:tick/hz,composition,queueAtPeak,
+      end:s.phase,endSeconds:s.time,queueAtEnd:s.spawnQueue.length};
+    console.log('PICO30',JSON.stringify(metrics));
+    if (dump) console.log('FOTO30',JSON.stringify({metrics,state:JSON.parse(snapshot)}));
+  }
+}, 180000);
