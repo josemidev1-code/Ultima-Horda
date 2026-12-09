@@ -38,3 +38,16 @@ reemplazos del GLB cercano. Sus triángulos son 844 (común), 890 (corredor), 1.
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
 original cerca de la cámara; si algo no carga, hay respaldo al modelo original.
+
+### Bruto farero: lectura en combate
+
+El bruto lleva una lente turquesa salida del casco, con el pómulo contrario descubierto. La hombrera ámbar y el bastidor roto se distinguen desde arriba; la nariz, el pulgar y los nudillos separados se leen de cerca. **La lente identifica al enemigo, no aumenta el daño.** Escultura procedural original, sin recursos de terceros ni licencia de redistribución adicional (véase `CREDITOS.md`).
+
+| GLB | Triángulos antes → después | Bytes antes → después |
+| --- | ---: | ---: |
+| Cerca | 3.206 → 2.690 | 165.796 → 162.028 |
+| Lejos | 1.066 → 886 | 84.436 → 84.700 |
+
+Cada nivel conserva una malla y una primitiva. Las matrices de enlace y los datos de las seis animaciones son idénticos a los de `4320031`. Regenerar desde la raíz con `node scripts/characters/extract.mjs bruto` y `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** desde «Jugar en local» en Muelle, una escena de prueba coloca un bruto en (12,5; 11,5), rumbo 0,27 rad, y fija Idle al 30 %. Misma cámara, pose, FOV 72° e iluminación del mapa antes y después. Desde (14,68; 12,17), el cuadro FPS mantuvo 30 llamadas y pasó de 18.232 a 17.200 triángulos; la vista táctica estándar empleó el LOD lejano y mantuvo 37 llamadas (16.304 → 15.944 triángulos). Esto comprueba esa vista de un solo enemigo, no la tasa de FPS de un portátil ni el pico de la oleada 30.
