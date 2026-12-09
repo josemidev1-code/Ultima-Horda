@@ -6,6 +6,7 @@ import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
 import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
+import { mapTactics } from './ui/mapTactics';
 import { icon, mapIcons } from './ui/icons';
 import { Renderer } from './render/scene';
 import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
@@ -110,7 +111,7 @@ function showMenu(message = '') {
   setMenuBackground();
   const maps = MAPAS.map((m) => {
     const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
-    return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}">
+    return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}" aria-pressed="${m.id === sel.mapa}">
       <img src="${minimap(m.id)}" alt="" /><b class="glyph-label">${icon(mapIcons[m.id] ?? 'radio')} ${m.nombre}</b><small>${m.entradas.length} entradas · ${progress.starText(best)}</small></button>`;
   }).join('');
   const cur = MAPAS.find((m) => m.id === sel.mapa)!;
@@ -134,7 +135,7 @@ function showMenu(message = '') {
       <div class="sub">Defended la radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
       <div class="label">Mapa</div>
       <div class="maps">${maps}</div>
-      <div class="mapdesc">${cur.descripcion}</div>
+      <div class="mapdesc"><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
       <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
@@ -157,6 +158,7 @@ function showMenu(message = '') {
       sel.mapa = b.dataset.map!;
       saveSel();
       showMenu();
+      document.querySelector<HTMLButtonElement>('.mapcard[aria-pressed="true"]')?.focus({ preventScroll: true });
     });
   for (const b of s.querySelectorAll<HTMLElement>('.lvl'))
     b.addEventListener('click', () => {

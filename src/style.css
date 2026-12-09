@@ -891,3 +891,6 @@ body {
 .help .repair-help b { color: var(--signal); }
 .help .legend { flex-wrap: wrap; row-gap: 2px; }
 .help:focus-visible { outline: 2px solid #ffdc80; outline-offset: 2px; }
+
+.mapdesc p { margin: .35em 0 0; color: #e2f5ee; }
+.mapdesc strong { color: #91f3d9; }
