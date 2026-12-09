@@ -1,5 +1,6 @@
 // Modelado y partículas originales: solo primitivas de Three.js; sin texturas externas.
 import * as THREE from 'three';
+import { marquesinaRuta } from './marquesinaRuta';
 import { completarGrua, accesoUrgencias } from './hitosDeMapa';
 import type { MapDef } from '../config';
 
@@ -21,18 +22,17 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
       new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)) });
   }
   function viga(x: number, y: number, z: number, x2: number, y2: number, z2: number,
-                grosor: number, color: number) {
+                grosor: number, color: number, luz = false) {
     const d = new THREE.Vector3(x2 - x, y2 - y, z2 - z);
     const largo = d.length();
-    pieza((x+x2)/2, (y+y2)/2, (z+z2)/2, grosor, largo, grosor, color, false,
+    pieza((x+x2)/2, (y+y2)/2, (z+z2)/2, grosor, largo, grosor, color, luz,
       new THREE.Quaternion().setFromUnitVectors(arriba, d.normalize()));
   }
   const x = w * 0.52, z = -6;
   switch (mapa.id) {
     case 'gasolinera': {
       // La visera ribeteada y el tótem de precios se leen incluso a contraluz.
-      pieza(x, 3.8, z, 10.4, .55, 4.3, 0x914f37);
-      pieza(x, 3.92, z + 2.17, 10.4, .1, .06, 0xffc477, true);
+      marquesinaRuta(x,z,pieza,viga);
       for (const dx of [-3.6, 0, 3.6]) {
         pieza(x+dx, 1.8, z, .25, 3.6, .25, claro);
         pieza(x+dx, .64, z+.6, .78, 1.28, .52, 0xb05139);
