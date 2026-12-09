@@ -933,3 +933,22 @@ body {
   }
   #hud:has(.touch-deck:not([hidden])):has(.tip.fps-tip:not(.hidden)) #kit { display: none; }
 }
+
+/* Flechas dibujadas: no necesitan que la fuente del dispositivo incluya ◀/▶. */
+.touch-actions button:is([data-act=prev],[data-act=next]) { font-size: 0; }
+.touch-actions button:is([data-act=prev],[data-act=next])::before {
+  content: ''; display: inline-block; width: 10px; height: 10px;
+  border-top: 3px solid currentColor; border-right: 3px solid currentColor;
+  transform: rotate(45deg);
+}
+.touch-actions button[data-act=prev]::before { transform: rotate(-135deg); }
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 400px) {
+  #hud:has(.touch-deck:not([hidden])) .readout {
+    width: 47vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 2px 8px; padding: 5px 7px;
+  }
+  #hud:has(.touch-deck:not([hidden])) .readout > :is(.brand,.mission-actions,.wing,.bar) { grid-column: 1/-1; }
+  #hud:has(.touch-deck:not([hidden])) .readout .brand { display:flex; margin:0; }
+  #hud:has(.touch-deck:not([hidden])) .readout .row { margin: 0; }
+  #hud:has(.touch-deck:not([hidden])) .mission-actions .view-switch { margin:0; min-height:32px; }
+}
