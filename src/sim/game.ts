@@ -1,3 +1,4 @@
+import { prepararRebote, pasoRebote, poseRebote, REBOTE } from './rebote';
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
 import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
 import { hpMultiplier, isBossWave, waveBrief, waveInterval } from './waves';
@@ -171,6 +172,9 @@ export class Game {
     if (!this.isUnlocked(kind)) return 'bloqueada';
     if (!this.map.inside(cx, cy) || !this.map.buildable[this.map.idx(cx, cy)]) return 'fuera';
     if (this.pieceAt(cx, cy)) return 'ocupado';
+    const arco = s.ensayoRebote?.arco;
+    if (arco && arco.fase !== 'cancelado' && arco.fase !== 'aterrizado' &&
+      [arco.origen, arco.destino].some(p => Math.floor(p.x) === cx && Math.floor(p.y) === cy)) return 'ocupado';
     if (this.cfg.piezas[kind].bloquea) {
       for (const p of s.players) if (circleHitsCell(p.x, p.y, this.cfg.jugador.radio, cx, cy)) return 'ocupado';
       for (const z of s.zombies) if (circleHitsCell(z.x, z.y, this.cfg.zombis[z.kind].radio, cx, cy)) return 'ocupado';
@@ -298,10 +302,55 @@ export class Game {
     return out;
   }
 
+  // ---------- Encuentro optativo (no se llama desde campaña ni desde red) ----------
+  private campoEnsayo = () => ({
+    mapa: this.map,
+    barricada: (x: number,y: number) => this.pieceAt(x,y)?.kind === 'barricada',
+    ocupado: (x: number,y: number) => !!this.pieceAt(x,y),
+  });
+
+  /** Una única activación por reset. El bruto ya existente actúa de suplente del
+   * lanzador, sin ampliar el catálogo normal. Solo host, pasos fijos de 1/60 s. */
+  iniciarEnsayoRebote(id: number, dx: number, dy: number, bobina?: {x: number;y: number}) {
+    const s = this.state;
+    const lanzador = s.zombies.find(z => z.id === id && z.kind === 'bruto' && z.hp > 0);
+    if (!lanzador || s.ensayoRebote || s.phase !== 'oleada') return false;
+    const x = Math.floor(lanzador.x), y = Math.floor(lanzador.y);
+    if (this.pieceAt(x,y)) return false;
+    if (bobina && (!Number.isInteger(bobina.x) || !Number.isInteger(bobina.y) ||
+      !this.map.inside(bobina.x,bobina.y) || !this.map.buildable[this.map.idx(bobina.x,bobina.y)] ||
+      this.pieceAt(bobina.x,bobina.y))) return false;
+    const arco = prepararRebote(this.campoEnsayo(),lanzador,s.zombies,dx,dy,new Set());
+    if (!arco) return false;
+    s.ensayoRebote = { arco, vidaLanzador: lanzador.hp,
+      bobina: bobina ? {id:this.map.idx(bobina.x,bobina.y),x:bobina.x+.5,y:bobina.y+.5,cargada:true} : null };
+    return true;
+  }
+
+  private avanzarEnsayo() {
+    const e = this.state.ensayoRebote!;
+    const l = this.state.zombies.find(z => z.id === e.arco.lanzador);
+    const p = this.state.zombies.find(z => z.id === e.arco.pasajero);
+    const faseAnterior = e.arco.fase;
+    const paso = pasoRebote(e.arco,this.campoEnsayo(),!!l && l.hp > 0,!!p && p.hp > 0,
+      e.bobina?.cargada ? [e.bobina] : [], !!l && l.hp < e.vidaLanzador);
+    e.arco = paso.estado;
+    if (e.bobina && paso.consume === e.bobina.id) e.bobina.cargada = false;
+    if (l) e.vidaLanzador = l.hp;
+    if (p && p.hp > 0) {
+      const pose = poseRebote(e.arco); p.x = pose.x; p.y = pose.y; p.mode = 'andar';
+    }
+    // Incluso el tick terminal pertenece al arco; después vuelven las acciones de suelo.
+    return { pasajero: e.arco.pasajero, lanzador: faseAnterior === 'aviso' ? e.arco.lanzador : -1 };
+  }
+
   // ---------- Simulación ----------
 
   step(dt: number, inputs: Record<string, PlayerInput | undefined>) {
     const s = this.state;
+    const arco = s.ensayoRebote?.arco;
+    const ensayoActivo = arco && arco.fase !== 'aterrizado' && arco.fase !== 'cancelado';
+    if (ensayoActivo && Math.abs(dt - 1 / REBOTE.hz) > 1e-8) throw new RangeError('El ensayo requiere pasos de 1/60 s');
     s.events = [];
     s.time += dt;
     if (s.phase === 'victoria' || s.phase === 'derrota') {
@@ -319,11 +368,12 @@ export class Game {
     this.movePlayers(dt, inputs, true);
     this.updateRockets(dt);
     this.updateTurrets(dt);
-    this.updateZombies(dt);
+    this.updateZombies(dt, ensayoActivo ? this.avanzarEnsayo() : undefined);
 
     if (s.radioHp <= 0) {
       s.radioHp = 0;
       s.phase = 'derrota';
+      delete s.ensayoRebote;
       s.events.push({ t: 'fin', victoria: false });
       return;
     }
@@ -561,10 +611,11 @@ export class Game {
     }
   }
 
-  private updateZombies(dt: number) {
+  private updateZombies(dt: number, congelados?: { pasajero: number; lanzador: number }) {
     const s = this.state;
     const map = this.map;
-    for (const z of s.zombies) {
+    const zs = congelados ? s.zombies.filter(z => z.id !== congelados.pasajero && z.id !== congelados.lanzador) : s.zombies;
+    for (const z of zs) {
       const st = this.cfg.zombis[z.kind];
       const cx = Math.floor(z.x);
       const cy = Math.floor(z.y);
@@ -641,7 +692,6 @@ export class Game {
     }
 
     // Separación entre zombis para que no se apilen.
-    const zs = s.zombies;
     for (let i = 0; i < zs.length; i++) {
       for (let j = i + 1; j < zs.length; j++) {
         const a = zs[i];

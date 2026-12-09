@@ -71,6 +71,12 @@ export type GameEvent =
   | { t: 'fin'; victoria: boolean };
 
 export interface GameState {
+  /** Solo encuentro de laboratorio optativo; ausente en campaña. */
+  ensayoRebote?: {
+    arco: import('./rebote').Rebote;
+    vidaLanzador: number;
+    bobina: { id: number; x: number; y: number; cargada: boolean } | null;
+  };
   time: number;
   phase: Phase;
   phaseTimer: number;

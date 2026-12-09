@@ -1,4 +1,4 @@
-// Laboratorio, no conectado a Game ni a las oleadas. El host es el único escritor.
+// Laboratorio optativo de Game, no conectado a las oleadas. El host es el único escritor.
 // Un estado activo reserva su pasajero, el suelo de origen y el de destino: la integración deberá excluir
 // ese id de movimiento, empujones, ataques y activaciones de casilla hasta el final.
 // Los clientes dibujan poseRebote(snapshot); nunca vuelven a elegir el pasajero.
