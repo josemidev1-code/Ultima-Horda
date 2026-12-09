@@ -145,16 +145,24 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
       for(const x of [-.32,0,.32]) {
         s.box(iron,[x,.12,0],[.095,.055,.82]);
         for(const z of [-.29,0,.29]) {
-          const side=z<0?-1:1;
-          s.beam(0xb9cbd1,[x,.12,z],[x+.06,.43+(z===0?.12:0),z+side*.075],.094,0,5);
+          // Colmillos de cómic en dos tonos. La hilera central manda en la
+          // silueta y los exteriores abren el abanico sin salirse de la loseta.
+          const lado=Math.sign(x), frente=Math.sign(z), alto=z===0?.55:.41;
+          const medio:[number,number,number]=[x+lado*.026,.22,z+frente*.028];
+          s.beam(0x443f55,[x,.118,z],medio,.113,.083,4);
+          s.beam(0xf3e7c7,medio,[x+lado*.077,alto,z+frente*.080],.083,0,4);
         }
       }
       for(const x of [-.39,.39]) {
-        s.box(0xd98945,[x,.14,0],[.085,.04,.65]);
-        for(const z of [-.25,0,.25]) s.cylinder(0xe5ca86,[x,.171,z],.037,.041,.035,6);
+        s.box(0xde8746,[x,.14,0],[.085,.04,.65]);
+        for(const z of [-.23,.23]) s.box(0x50475a,[x,.166,z],[.078,.014,.072],[0,.32,0]);
       }
-      for(const z of [-.31,.31]) s.beam(0x648282,[-.41,.117,z],[.41,.117,z],.039);
-      s.box(0xa35a3c,[0,.135,.365],[.36,.055,.094]);
+      // Dos testeros con dientes de advertencia: el mismo dibujo desde ambos accesos.
+      for(const z of [-.365,.365]) {
+        s.box(0x715365,[0,.15,z],[.78,.105,.088]);
+        for(const x of [-.25,0,.25])
+          s.box(0xf2bc59,[x,.202,z],[.134,.024,.10],[0,-.35,0]);
+      }
     }));
   } else if (kind==='torreta') {
     g.add(bo('tripode-giratorio',s=>{
