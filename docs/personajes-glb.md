@@ -1,6 +1,6 @@
 # Reparto con esqueleto · Última Señal
 
-Los dos operadores y las cuatro especies conservan las esculturas y los colores originales del juego. No se descargan modelos, texturas ni animaciones de terceros. Los GLB se generan en Blender a partir de las piezas de `src/render/operators.ts`, `models.ts` y `zombieSculpt.ts`. Esta generación no cambia la licencia del arte existente.
+Los dos operadores y las cuatro especies usan esculturas originales del juego. No se descargan modelos, texturas ni animaciones de terceros. Los GLB se generan en Blender a partir de las piezas de `src/render/operators.ts`, `models.ts` y `zombieSculpt.ts`. Esta generación no cambia la licencia del arte existente.
 
 ## Reproducir los archivos
 
@@ -12,9 +12,9 @@ Los dos operadores y las cuatro especies conservan las esculturas y los colores 
 
 | GLB | Triángulos | Tamaño (bytes) |
 | --- | ---: | ---: |
-| comun.glb | 2 536 | 148 492 |
+| comun.glb | 1 968 | 133 992 |
 | corredor.glb | 2 660 | 149 576 |
-| bruto.glb | 3 206 | 165 796 |
+| bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 764 | 156 324 |
 | operador-0.glb | 5 448 | 258 036 |
 | operador-1.glb | 5 680 | 266 196 |
@@ -33,8 +33,8 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 844 (común), 890 (corredor), 1.066
-(bruto) y 918 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
+reemplazos del GLB cercano. Sus triángulos son 644 (común), 890 (corredor), 886 (bruto) y 918
+(hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
 original cerca de la cámara; si algo no carga, hay respaldo al modelo original.
@@ -51,3 +51,23 @@ El bruto lleva una lente turquesa salida del casco, con el pómulo contrario des
 Cada nivel conserva una malla y una primitiva. Las matrices de enlace y los datos de las seis animaciones son idénticos a los de `4320031`. Regenerar desde la raíz con `node scripts/characters/extract.mjs bruto` y `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
 
 **Control visual:** desde «Jugar en local» en Muelle, una escena de prueba coloca un bruto en (12,5; 11,5), rumbo 0,27 rad, y fija Idle al 30 %. Misma cámara, pose, FOV 72° e iluminación del mapa antes y después. Desde (14,68; 12,17), el cuadro FPS mantuvo 30 llamadas y pasó de 18.232 a 17.200 triángulos; la vista táctica estándar empleó el LOD lejano y mantuvo 37 llamadas (16.304 → 15.944 triángulos). Esto comprueba esa vista de un solo enemigo, no la tasa de FPS de un portátil ni el pico de la oleada 30.
+
+
+### Común operario: contraste con el farero
+
+El común muestra el rostro y el pelo: no repite el casco ni la luz del bruto.
+Un mono con un tirante caído, una manga de trabajo y otra rota, las manos
+abiertas y botas de suela plana le dan una silueta más humana. Son elementos
+de identificación, sin estadísticas, colisiones ni animaciones nuevas.
+
+El GLB cercano pasa de 2.536 a 1.968 triángulos y de 148.492 a 133.992 bytes;
+el lejano, de 844 a 644 triángulos (74.500 bytes finales). Ambos conservan la
+primitiva única, las matrices de enlace y los seis clips. Regenerar con
+`node scripts/characters/extract.mjs comun` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en una partida local de Muelle, con rumbo y fase Idle
+iguales, se mantuvieron 29 llamadas a 4,70 casillas (16.700 → 15.564
+triángulos del cuadro) y 37 en táctica (15.860 → 15.460). En vista táctica
+se reconocen la cabeza y la diferencia entre mangas; los detalles faciales
+finos son para objetivos cercanos en FPS.
