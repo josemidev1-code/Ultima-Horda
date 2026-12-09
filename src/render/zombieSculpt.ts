@@ -74,13 +74,17 @@ export function sculptBody(m: Sculpture, kind: ZombieKind) {
 
   switch(kind) {
     case 'comun':
-      // Operario de mantenimiento: capucha asimétrica y tiras fotoluminiscentes.
-      m.oval(0x25565e,[-.10,y*.87,z*.11],[.20,.20,z*.64],[0,0,-.2]);
-      m.beam(p.trim,[x*.36,y*.12,-z*.24],[x*.45,y*.77,-z*.34],.024,.033,6);
-      m.beam(p.trim,[x*.39,y*.36,z*.09],[x*.44,y*.42,z*.42],.03,.026,6);
-      m.box(0x275557,[x*.426,y*.55,z*.22],[.038,.12,.143],[.11,0,0]);
-      m.box(canvas,[x*.481,y*.70,z*.22],[.018,.034,.073]);
-      m.beam(0x2d515b,[-x*.30,y*.43,-z*.34],[-x*.35,y*.78,-z*.30],.022);
+      // Camiseta de algodón deslucida y peto que cuelga de un solo tirante.
+      // El mono se anuda en la cadera; sus dos faldones rompen el contorno trasero.
+      m.shape(shell([[.0,.03,.40,.41],[.26,.06,.47,.45],[.62,.06,.51,.51],[.92,-.06,.53,.50],[1,-.04,.28,.31]],.83,8),
+        0xb9a484,[.007,y*.39,0],[x*.98,y*.60,z*1.04],[.15,0,-.04]);
+      m.shape(shell([[-.10,.01,.46,.48],[.10,.02,.51,.51],[.34,.04,.47,.46],[.64,.06,.43,.42]],.74,7),
+        0x285e64,[.009,-.017,.008],[x,y,z],[.12,0,-.04]);
+      m.beam(0x39787b,[x*.48,y*.32,z*.06],[x*.39,y*.86,z*.35],.044,.037,5);
+      m.box(0xdac392,[x*.45,y*.63,z*.26],[.026,.047,.068],[.35,0,0]);
+      m.beam(0x355558,[-.04,.12,-.17],[.01,-.073,-.23],.071,.048,5);
+      m.beam(0x54968b,[.01,-.071,-.22],[.055,-.165,-.20],.049,.016,5);
+      m.beam(0x284e57,[-.04,.13,-.17],[-.115,-.074,-.20],.069,.026,5);
       break;
     case 'corredor':
       // Pecho triangular, dorsal inclinado y tela de la bufanda que queda atrás.
@@ -137,7 +141,7 @@ const headLines: Record<ZombieKind, Ring[]> = {
 export function sculptFace(m: Sculpture, kind: ZombieKind) {
   const p=zombieProfiles[kind], [x,y,z]=p.head, skin=zombieColors[kind];
   m.shape(shell(headLines[kind],p.square,12),skin,[0,0,0],p.head);
-  const brow=kind==='corredor'?0x994154:kind==='comun'?0x527f51:0x887444;
+  const brow=kind==='corredor'?0x994154:0x887444;
   if(kind==='bruto') {
     // Casco de farero partido en diagonal. Un único ojo, bajo una gran lente
     // de calibración inclinada hacia arriba, se lee desde el patio y desde FPS.
@@ -165,6 +169,28 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     }
     return;
   }
+  if(kind==='comun') {
+    // Pelo corto peinado hacia un lado, sien descubierta. Nariz larga, arco
+    // superciliar desigual y mandíbula de perfil: ningún casco ni ojo luminoso.
+    m.shape(shell([[0,-.10,.49,.48],[.18,-.13,.53,.49],[.56,-.19,.43,.41],[.75,-.18,.18,.23]],.84,8),
+      0x4c4941,[-x*.055,y*.27,z*.015],[x,y*.51,z],[.31,.04,-.20]);
+    m.beam(0x565248,[x*.30,y*.50,z*.35],[x*.40,y*.16,z*.39],.035,.023,5);
+    m.beam(0x51684f,[x*.48,y*.11,-z*.41],[x*.59,y*.135,-z*.07],.034,.024,6);
+    m.beam(0xb9ba91,[x*.57,y*.073,-z*.37],[x*.61,y*.083,-z*.11],.016,.012,5);
+    m.oval(0x485746,[x*.50,y*.16,z*.24],[.055,.084,.10],[-.20,.12,0]);
+    m.beam(0xe4d9aa,[x*.57,y*.15,z*.12],[x*.57,y*.18,z*.36],.021,.015,5);
+    m.oval(0x473f42,[x*.626,y*.159,z*.27],[.018,.027,.028]);
+    m.beam(0x829454,[x*.50,y*.112,-.004],[x*.655,-y*.05,-.015],.024,.033,6);
+    m.beam(0xa6ae73,[x*.60,-y*.053,-.012],[x*.685,-y*.097,-.026],.032,.027,6);
+    m.beam(0x5d7450,[x*.56,y*.20,z*.08],[x*.44,y*.31,z*.46],.028,.019,6);
+    m.oval(0x788963,[x*.32,-y*.08,z*.38],[.13,.075,.09],[.27,0,-.29]);
+    m.oval(0x34413b,[x*.51,-y*.32,.005],[.096,.093,.173],[.45,0,-.16]);
+    m.beam(0x949e70,[x*.42,-y*.25,-z*.36],[x*.57,-y*.53,z*.18],.040,.049,6);
+    m.box(0xdfc79a,[x*.635,-y*.27,-z*.13],[.019,.029,.045],[.20,0,-.12]);
+    m.box(0xdeca9e,[x*.626,-y*.236,z*.03],[.020,.021,.022],[.20,0,-.12]);
+    m.beam(0x988d71,[x*.08,-y*.02,-z*.48],[x*.01,-y*.18,-z*.53],.031,.02,6);
+    return;
+  }
   if(kind==='corredor') {
     // Conserva sus lentes saltones y su gesto de velocista.
     for(const side of [-1,1]) {
@@ -188,7 +214,7 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
       m.oval(sick?0x655638:0x35534b,[x*.439,dy-y*.032,dz],
         [x*.23,y*.29,z*.377],[tilt,side*.36,0]);
       const open=side<0?.115:.173;
-      m.oval(side<0&&kind==='comun'?0xd1d8a2:0xf2da7d,[x*.524,dy+y*.012,dz],
+      m.oval(0xf2da7d,[x*.524,dy+y*.012,dz],
         [x*.084,y*open,z*.216],[tilt,side*.28,0]);
       m.beam(brow,[x*.532,dy+y*.04,dz*.46],[x*.45,dy+y*(side>0?.20:.155),dz*1.57],
         y*.084,y*.055,6);
@@ -204,11 +230,7 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     m.beam(0xd3c495,[x*(jaw+.045),-y*.275,z*.19],[x*(jaw+.06),-y*.148,z*.162],
       z*.056,z*.017,5);
   }
-  if(kind==='comun') {
-    m.oval(0x325d63,[-x*.168,y*.44,-z*.06],[x*.87,y*.28,z*1.00],[.30,0,-.28]);
-    m.oval(0x549580,[x*.05,y*.46,-z*.16],[x*.62,y*.116,z*.66],[.28,0,-.21]);
-    m.box(p.trim,[x*.34,y*.387,-z*.195],[.018,.033,.039],[.25,.25,0]);
-  } else if(kind==='corredor') {
+  if(kind==='corredor') {
     m.beam(0x6a364b,[x*.30,y*.35,z*.39],[x*-.42,y*.44,z*.37],.027,.023,6);
     m.beam(0xffd98b,[x*.23,y*.49,-.01],[-x*.58,y*.76,-.028],.039,.012,5);
     m.beam(0xb74d4c,[x*.08,y*.50,.044],[-x*.55,y*.54,.047],.027,.01,5);
@@ -228,15 +250,41 @@ export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
   m.beam(p.pants,[kneeX,-length*.50,0],[-.009,-length*.88,0],width*.50,width*.31,7);
   m.oval(kind==='corredor'?p.trim:kind==='bruto'?0x695276:0x6b7896,[kneeX+width*.27,-length*.52,0],
     [width*.85,width*.99,width*.94]);
+  if(kind==='comun'){
+    // Borceguí de suela plana, caña gastada y puntera ancha: da peso a la
+    // figura incluso cuando los dedos y el rostro no se distinguen.
+    m.shape(shell([[0,.12,.43,.48],[.22,.21,.53,.52],[.62,.12,.49,.48],[1,-.15,.28,.40]],.72,7),
+      0x564f48,[width*.44,-length+.012,0],[width*1.95,.126,width*1.32]);
+    m.shape(shell([[0,.15,.48,.48],[1,.15,.52,.52]],.68,7),
+      0x353942,[width*.43,-length+.004,0],[width*1.94,.035,width*1.36]);
+    m.beam(0x48475a,[-.008,-length+.11,0],[-.008,-length+.168,0],width*.47,width*.41,7);
+    if(side>0)m.box(0x94886e,[width*.26,-length*.54,width*.38],[width*.4,.057,.024],[-.11,.05,.22]);
+    return;
+  }
   m.oval(p.shoes,[width*.42,-length+.068,0],[width*1.97*shoe,.116,width*1.28]);
   m.oval(ink,[width*.47,-length+.028,0],[width*2.02*shoe,.052,width*1.30]);
   m.beam(kind==='corredor'?canvas:0xa99291,[width*.45,-length+.113,-width*.30],[width*.52,-length+.113,width*.31],.014);
-  if(side>0 && kind==='comun') m.box(p.trim,[width*.25,-length*.66,width*.38],[width*.28,.048,.024]);
 }
 
 export function sculptArm(m: Sculpture, kind: ZombieKind, side:number) {
   const p=zombieProfiles[kind], [length,width]=p.arm, skin=zombieColors[kind];
   const elbow=-width*(kind==='corredor'?1.14:.62), end=elbow*.29;
+  if(kind==='comun') {
+    const sleeved=side>0, s=side;
+    // Un hombro caído sin manga, otro envuelto en algodón recogido hasta el
+    // codo. Son volúmenes del brazo, no una textura estampada.
+    m.beam(sleeved?0xc1aa88:0x859962,[.001,.012,0],[length*.46,elbow-(sleeved?0:.028),s*.013],
+      width*(sleeved?.99:.67),width*(sleeved?.73:.45),7);
+    if(sleeved)m.beam(0x9b866f,[length*.35,elbow+.008,s*.012],[length*.465,elbow-.006,s*.015],width*.86,width*.80,6);
+    m.beam(0x899969,[length*.44,elbow-(sleeved?0:.028),s*.014],[length*.81,end-.013,s*.030],width*.46,width*.28,6);
+    m.beam(0x9baa76,[length*.79,end-.010,s*.03],[length*.95,end-.033,s*.031],width*.33,width*.43,6);
+    for(const [j,lane] of [-.30,-.10,.12,.32].entries()) {
+      m.beam(0x9da978,[length*.92,end-.025,s*(.031+width*lane)],
+        [length*([1.075,1.10,1.075,1.035][j]),end-.047-j*.002,s*(.031+width*lane*1.26)],.013,.009,5);
+    }
+    m.beam(0x93a16e,[length*.86,end-.02,s*.047],[length*.93,end-.048,s*.088],.020,.012,5);
+    return;
+  }
   const heavy=kind==='bruto';
   m.beam(p.jacket,[.008,0,0],[length*.48,elbow,side*width*.09],width*.82,width*.55,7);
   m.oval(p.trim,[length*.26,width*.057,side*width*.43],[length*.38,width*.63,width*.57]);
