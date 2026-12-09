@@ -1,6 +1,7 @@
 // Señalización optativa del ensayo: no crea personajes, colisiones ni eventos.
 import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshBasicMaterial,
   Quaternion, Vector3, type Scene } from 'three';
+import { ModeloLanzador, type AnclaLanzador } from './reboteModelo';
 import { poseRebote, REBOTE } from '../sim/rebote';
 import type { GameState } from '../sim/types';
 
@@ -22,7 +23,9 @@ export class ReboteVisual {
   private count = 0;
   private disposed = false;
 
-  constructor(scene: Scene) {
+  private readonly lanzador?: ModeloLanzador;
+  constructor(scene: Scene, ancla?:AnclaLanzador) {
+    if(ancla)this.lanzador=new ModeloLanzador(ancla);
     this.mesh.name = 'ensayo-rebote-senales';
     this.mesh.count = 0; this.mesh.visible = false;
     // Un lote diminuto con bounds que cambian al reinstanciar un ensayo.
@@ -41,8 +44,9 @@ export class ReboteVisual {
   }
 
   /** Opciones de preparación: objetivo y bobina son índices de casilla (sin +.5). */
-  update(state: GameState, opciones?: { objetivo?: {x:number;y:number}; bobina?: {x:number;y:number}|null }) {
+  update(state: GameState, opciones?: { objetivo?: {x:number;y:number}; bobina?: {x:number;y:number}|null; lanzador?:number }) {
     if(this.disposed)return;
+    this.lanzador?.update(state,opciones?.lanzador);
     const e=state.ensayoRebote;
     this.count=0;
     const targetCell=opciones?.objetivo;
@@ -110,7 +114,7 @@ export class ReboteVisual {
 
   dispose() {
     if(this.disposed)return;
-    this.disposed=true;this.mesh.removeFromParent();this.mesh.dispose();
+    this.disposed=true;this.lanzador?.dispose();this.mesh.removeFromParent();this.mesh.dispose();
     this.mesh.geometry.dispose();this.mesh.material.dispose();
   }
 }
