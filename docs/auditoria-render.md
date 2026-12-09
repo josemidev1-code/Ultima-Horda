@@ -263,6 +263,10 @@ mismo servidor en otra pestaña, juega una oleada local con F3 y etiqueta esa
 medición como partida viva, no como réplica del pico. Cierra las pestañas y
 detén el servidor con Ctrl+C. El banco no forma parte de la build distribuida.
 
+F3 cuenta el cuadro vivo (hasta el siguiente refresco del panel); el auditor
+registra un cuadro solicitado por el script. Aun con la misma foto, tamaño de
+ventana y ciclo de render pueden cambiar las cifras: compáralas por separado.
+
 ### Barricada con tablón de aviso
 
 Las franjas se leen en ambas caras. En primera persona el tablón se
