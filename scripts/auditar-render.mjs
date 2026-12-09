@@ -35,9 +35,13 @@ function send(method,params={},sessionId){
 // Esta función se ejecuta en una pestaña efímera. Se usa el constructor y render reales del juego.
 async function escenario(id,cap,exigeGLB,probarRafaga){
   const f=()=>new Promise(r=>requestAnimationFrame(r));
-  const us=window.__us;
+  const us=window.__us, anterior=us.session;
   us.showMenu();document.querySelector('[data-map="'+id+'"]').click();document.querySelector('#local').click();
-  await f();await f();
+  // El clic carga Rapier de forma asíncrona; dos frames no garantizan la sesión.
+  const nueva=()=>us.session!==anterior && us.session?.game?.cfg?.mapa?.id===id;
+  const limite=performance.now()+20000;
+  while(!nueva() && performance.now()<limite)await f();
+  if(!nueva())throw Error('No arrancó una partida nueva en '+id+' (mapa observado: '+(us.session?.game?.cfg?.mapa?.id??'sin sesión')+').');
   const g=us.session.game, s=g.state, r=us.renderer;
   g.addPlayer('auditor-invitado',1); const kinds=['comun','corredor','bruto','hinchado'];
   const slots=['barricada','pinchos','ralentizador','torreta'];
