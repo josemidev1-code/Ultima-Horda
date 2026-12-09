@@ -224,7 +224,29 @@ Resultados del bot en **Normal**, semillas 1, 2 y 3. La cifra es la oleada **alc
 
 La pareja que ampliaba en el Hospital con semilla 2 llegó a la 30 tanto antes como después: antes ganó con 94 puntos de radio y ahora fue derrotada en la 30. En las otras 71 partidas el bot también fue derrotado; ninguna simulación agotó el tiempo. Se descartó un prototipo que reforzaba dos veces a los brutos en las oleadas de asedio. El bot emplea pistola, sigue al enemigo visible y no adapta su plan al aviso, de modo que estas tres semillas por escenario no estiman la tasa de victoria humana.
 
-**Reproducir:** `VITE_BALANCE_STUDY=1 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false`. Se imprimen mapa, semilla, número de jugadores, estrategia, oleada alcanzada, fase final y vida de la radio. El estudio largo es optativo; la prueba del presupuesto sí forma parte de `npm test`.
+**Los otros niveles.** Repetimos las mismas 18 combinaciones por mapa y nivel (tres semillas × uno/dos jugadores × tres estrategias). Cada celda muestra **máxima oleada alcanzada / victorias en 18 partidas**. Llegar a la 30 y perder no cuenta como victoria.
+
+| Mapa | Tranquilo | Pesadilla |
+| --- | ---: | ---: |
+| Patio | 30 / 1 | 23 / 0 |
+| Gasolinera | 30 / 1 | 25 / 0 |
+| Muelle | 5 / 0 | 2 / 0 |
+| Hospital | 30 / 3 | 25 / 0 |
+
+El bot acabó las 144 partidas: ganó cinco en Tranquilo, todas con expansión, y ninguna en Pesadilla. Sumadas a las 72 de Normal, las 216 ejecuciones cubren los cuatro mapas y los tres niveles. El plan fijo de puertas rindió especialmente mal en Muelle; esto indica dónde probar una estrategia diferente, no que un humano no pueda ganar ese mapa.
+
+**Paso de simulación.** Las comparaciones históricas del arnés usan pasos de 1/30 s por velocidad; la partida usa 1/60 s. Como control, repetimos solo Patio/Tranquilo/expansión con un bot a 60 Hz. Las semillas 1 y 2 ganaron con 700 y 196 puntos de radio (1 110,25 y 1 044,60 segundos **simulados**); la 3 perdió en la oleada 30 (1 105,32 s). No se mezclan estos tres resultados con los 216 anteriores: al cambiar el paso cambia también la frecuencia de decisión del bot. No son FPS ni minutos de una sesión humana.
+
+**Reproducir.** En la raíz:
+
+```sh
+# Normal a 30 Hz (histórico). Para Tranquilo y Pesadilla, añadir VITE_BALANCE_LEVELS=1,3.
+VITE_BALANCE_STUDY=1 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false
+# Control acotado a tres semillas a 60 Hz:
+VITE_BALANCE_STUDY=patio-60 npm test -- --run tests/balance-estudio.test.ts --disableConsoleIntercept --silent=false
+```
+
+La cabecera CSV identifica mapa, nivel, Hz, semilla, número de jugadores, estrategia, oleada alcanzada, fase final, vida de la radio y segundos simulados. Sin esas variables, `npm test` comprueba el presupuesto de oleada pero omite el estudio largo.
 
 ### Disparo
 
@@ -309,4 +331,4 @@ nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una config
 ★★★ aguantar las 30. *Normal* se desbloquea con 1 ★ en *Tranquilo* del mismo mapa, y *Pesadilla*
 con 2 ★ en *Normal*. Todos los mapas están abiertos desde el principio.
 
-El estudio del apartado **Equilibrio comprobado** cubre los cuatro mapas en Normal. No extrapolar sus cifras a Tranquilo o Pesadilla.
+El apartado **Equilibrio comprobado** separa las mediciones de los cuatro mapas por nivel.

@@ -40,15 +40,24 @@ function defenses(g: Game, expand: boolean): [PieceKind, number, number][] {
   return ordered;
 }
 
-it.runIf(import.meta.env.VITE_BALANCE_STUDY === '1')('estudio reproducible por mapa, estrategia y jugadores', () => {
-  for(const m of MAPAS) for(const seed of [1,2,3]) for(const count of [1,2]) {
-    const ids = ['a','b'].slice(0,count);
-    for(const mode of ['solo-disparos','embudo','expansion']) {
-      const game = new Game(buildConfig(m.id,2),seed);
-      ids.forEach((id,slot)=>game.addPlayer(id,slot));
-      const result = playLong(game,ids,mode==='solo-disparos'?[]:defenses(game,mode==='expansion'),seed);
-      console.log([m.id,seed,count,mode,result.wave+1,result.phase,result.radioHp].join(','));
-      expect(['derrota','victoria']).toContain(result.phase);
+const study = import.meta.env.VITE_BALANCE_STUDY;
+it.runIf(study === '1' || study === 'patio-60')('estudio reproducible por mapa, estrategia y jugadores', () => {
+  const control = study === 'patio-60';
+  const levels = control ? [1] : String(import.meta.env.VITE_BALANCE_LEVELS ?? '2').split(',').map(Number);
+  if (!levels.length || levels.some(n => ![1, 2, 3].includes(n)) || new Set(levels).size !== levels.length)
+    throw Error('VITE_BALANCE_LEVELS: usa 1, 2 o 3 sin repetir, separados por comas.');
+  const hz = control ? 60 : 30;
+  console.log('mapa,nivel,hz,semilla,jugadores,estrategia,oleada_alcanzada,fase,vida_radio,segundos_simulados');
+  for (const nivel of levels) for (const m of (control ? MAPAS.filter(m => m.id === 'emisora') : MAPAS)) {
+    for (const seed of [1,2,3]) for (const count of (control ? [1] : [1,2])) {
+      const ids = ['a','b'].slice(0,count);
+      for (const mode of (control ? ['expansion'] : ['solo-disparos','embudo','expansion'])) {
+        const game = new Game(buildConfig(m.id,nivel),seed);
+        ids.forEach((id,slot)=>game.addPlayer(id,slot));
+        const result = playLong(game,ids,mode==='solo-disparos'?[]:defenses(game,mode==='expansion'),seed,4000,hz);
+        console.log([m.id,nivel,hz,seed,count,mode,result.wave+1,result.phase,result.radioHp,result.time.toFixed(2)].join(','));
+        expect(['derrota','victoria']).toContain(result.phase);
+      }
     }
   }
 }, 3_600_000);
