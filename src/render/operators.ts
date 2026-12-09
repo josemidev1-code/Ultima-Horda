@@ -1,6 +1,6 @@
 import { SkeletalActor } from './skeletalActor';
 import { inkMaterial } from './cartoon';
-import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { batch, type Sculpture } from './modelBatch';
 
 const ink=0x29374d, steel=0x829bb6, rubber=0x3e4563, ivory=0xffe6c1;
@@ -12,7 +12,84 @@ const looks = [
 ] as const;
 type Look=(typeof looks)[number];
 
+// Aros horizontales: tela entallada y mandíbula, con normales continuas.
+// +X mira al frente, Y es altura y Z va de hombro a hombro.
+function perfil(filas:readonly (readonly [number,number,number,number])[], lados=9){
+  const pos:number[]=[],ix:number[]=[];
+  for(const [y,x,rx,rz] of filas)for(let k=0;k<lados;k++){
+    const t=k*Math.PI*2/lados;pos.push(x+rx*Math.cos(t),y,rz*Math.sin(t));
+  }
+  for(let n=0;n<filas.length-1;n++)for(let k=0;k<lados;k++){
+    const a=n*lados+k,b=n*lados+(k+1)%lados;ix.push(a,a+lados,b,b,a+lados,b+lados);
+  }
+  for(let k=1;k<lados-1;k++){const a=(filas.length-1)*lados;ix.push(0,k,k+1,a,a+k+1,a+k);}
+  const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();return g;
+}
+
+function chaquetaTecnico(m:Sculpture,v:Look){
+  // Chaqueta mandarina sobre camisa azul petróleo, cuello abierto y bajo de lona.
+  m.shape(perfil([[0,0,.148,.176],[.095,.008,.179,.221],[.19,.02,.192,.204],
+    [.33,.014,.196,.262],[.425,-.012,.158,.247],[.468,.012,.104,.167]]),
+    0xd78148,[0,.016,0],[1,1,1]);
+  m.shape(perfil([[0,.01,.155,.188],[.065,.017,.19,.228],[.125,.012,.18,.219]]),
+    0x375667,[0,.022,0],[1,1,1]);
+  m.beam(0x324d5f,[.186,.151,.006],[.192,.372,.006],.044,.047,5);
+  for(const lado of [-1,1]){
+    m.beam(0x4b6970,[.084,.461,lado*.151],[.181,.331,lado*.039],.041,.019,5);
+    // Canesú de lona clara: marca de equipo textil, nunca emisiva.
+    m.beam(0xf0cd91,[.117,.409,lado*.213],[.185,.376,lado*.083],.029,.022,5);
+    m.beam(0x596875,[-.139,.409,lado*.189],[-.038,.438,lado*.232],.032,.034,5);
+  }
+  m.oval(v.skin,[.093,.501,0],[.173,.132,.179]);
+  // Bobina de cable horizontal y soporte de espalda. Su rueda se ve de
+  // perfil; el arco de asa y la chaqueta siguen legibles desde la táctica.
+  m.box(0x3a5361,[-.174,.271,.012],[.147,.30,.34],[.02,0,-.08]);
+  m.beam(0x8a6c58,[-.258,.256,-.154],[-.258,.256,.154],.114,.114,10);
+  for(const z of [-.151,.151]){
+    m.beam(0x426876,[-.258,.256,z-.018],[-.258,.256,z+.018],.143,.143,10);
+    m.beam(0xcbb69a,[-.258,.256,z-.020],[-.258,.256,z+.020],.055,.052,8);
+  }
+  for(const z of [-.079,.012,.084])m.beam(0xb28e66,[-.258,.256,z-.012],[-.258,.256,z+.012],.121,.122,10);
+  m.beam(0x435562,[-.238,.37,-.102],[-.255,.477,-.095],.022,.022,6);
+  m.beam(0x435562,[-.255,.477,-.095],[-.255,.477,.086],.022,.022,6);
+  m.beam(0x435562,[-.255,.477,.086],[-.238,.37,.09],.022,.022,6);
+  // Radio de solapa con rejilla de tres nervios, no visor ni señal enemiga.
+  m.box(0x354956,[.13,.418,.188],[.084,.122,.103],[.18,.08,-.14]);
+  for(const h of [.407,.433])m.box(0x88a49f,[.171,h,.189],[.018,.012,.062],[.12,.08,-.14]);
+  m.beam(0x415364,[.109,.466,.217],[.093,.547,.22],.011,.008,5);
+  m.box(0x87644d,[.055,.115,-.207],[.156,.140,.101],[.02,-.04,-.23]);
+  for(const [x,h] of [[.031,.235],[.091,.211]])m.beam(0xc5c5a5,[x,.144,-.213],[x-.016,h,-.229],.014,.016,5);
+}
+function caraTecnico(m:Sculpture,v:Look){
+  m.shape(perfil([[-.177,.043,.071,.089],[-.131,.046,.124,.137],[-.052,.024,.149,.158],
+    [.043,.014,.154,.170],[.118,-.012,.143,.151],[.151,-.025,.105,.112]]),v.skin,[.02,0,0],[1,1,1]);
+  // Pelo cobrizo corto con raya lateral. El auricular queda en la nuca: cara sin casco.
+  m.shape(perfil([[0,-.028,.137,.157],[.053,-.038,.162,.169],[.111,-.046,.134,.149],[.144,-.059,.064,.083]]),
+    0x66473d,[-.002,.073,0],[1,1,1],[.14,0,-.09]);
+  m.beam(0x89553e,[.10,.160,-.107],[.148,.105,.061],.036,.025,6);
+  for(const side of [-1,1]){
+    m.oval(v.skin,[.012,-.015,side*.164],[.066,.092,.057]);
+    m.oval(0xc38b73,[.112,-.050,side*.113],[.097,.064,.068]);
+    const z=side*.073,y=side>0?.036:.030;
+    m.oval(0x775548,[.159,y,z],[.048,.060,.076],[side*.12,.08*side,0]);
+    m.oval(0xffe6c6,[.178,y,z],[.030,.043,.060]);
+    m.oval(0x3b5357,[.192,y+.001,z+.010],[.015,.035,.030]);
+    m.beam(0x684738,[.161,y+(side>0?.043:.036),z*.49],[.129,y+(side>0?.061:.037),z*1.50],.015,.012,6);
+  }
+  m.beam(0xd99872,[.154,.025,0],[.200,-.036,0],.024,.034,6);
+  m.oval(v.skin,[.205,-.038,.003],[.066,.059,.073]);
+  m.beam(0x805444,[.173,-.071,-.078],[.198,-.063,-.004],.017,.020,6);
+  m.beam(0x805444,[.198,-.063,.004],[.158,-.073,.087],.020,.012,6);
+  m.beam(0x84554f,[.172,-.110,-.053],[.178,-.102,.058],.014,.010,6);
+  m.beam(0xf6d8b8,[.184,-.106,-.034],[.186,-.101,.039],.006,.006,5);
+  m.beam(0x52636c,[-.053,.114,.133],[-.035,.007,.172],.019,.025,6);
+  m.oval(0x355261,[-.018,-.003,.178],[.099,.113,.055]);
+  m.beam(0x52636c,[.013,-.012,.190],[.134,-.072,.170],.010,.008,5);
+  m.oval(0x344956,[.139,-.075,.165],[.042,.031,.033]);
+}
+
 function paintTorso(m:Sculpture, v:Look, field:boolean) {
+  if(field){chaquetaTecnico(m,v);return;}
   const { chest:w }=v;
   // El bloque del torso es un chaleco sobre una chaqueta, con cabeza y mochila en planos distintos.
   m.oval(v.lining,[-.015,.104,0],[.372,.32,w*.83]);
@@ -31,16 +108,7 @@ function paintTorso(m:Sculpture, v:Look, field:boolean) {
   m.oval(ink,[.012,.067,0],[.389,.102,w*.86]);
   m.box(v.trim,[.21,.074,0],[.042,.061,.102]);
   m.oval(v.lining,[-.242,.265,0],[.308,.45,w*.72]);
-  if(field) {
-    // Mochila corta con dos cápsulas y un agarre muy reconocible desde arriba.
-    for(const z of [-.128,.128]){
-      m.beam(rubber,[-.304,.114,z],[-.304,.417,z],.102,.085,7);
-      m.beam(0xf1a563,[-.323,.21,z],[-.323,.291,z],.099,.098,7);
-      m.cylinder(steel,[-.302,.442,z],.073,.099,.063,8);
-    }
-    m.beam(ivory,[-.292,.486,-.083],[-.292,.486,.083],.029,.025,7);
-    m.box(0xd79c62,[.032,.128,-.209],[.194,.164,.13],[0,-.09,.22]);
-  }else{
+  {
     // El receptor blanco alto y las dos antenas distinguen a la técnica desde atrás.
     m.oval(0x2b4461,[-.261,.365,.071],[.252,.421,.281]);
     m.box(0x9bdacc,[-.37,.401,.090],[.10,.238,.215],[0,.14,-.12]);
@@ -55,6 +123,7 @@ function paintTorso(m:Sculpture, v:Look, field:boolean) {
 }
 
 function paintFace(m:Sculpture, v:Look, field:boolean) {
+  if(field){caraTecnico(m,v);return;}
   // Cada cara tiene mandíbula, nariz y cejas propias, no una esfera con visor.
   m.oval(v.hair,[-.048,.039,0],[.37,.343,field?.354:.341]);
   m.oval(v.skin,[.034,-.010,0],[.343,.326,v.face]);
@@ -74,21 +143,7 @@ function paintFace(m:Sculpture, v:Look, field:boolean) {
   m.oval(v.blush,[.206,-.078,.005],[.065,.031,.083],[.17,0,0]);
   m.oval(ink,[.182,-.104,.013],[.083,.050,.137],[field?.15:-.23,0,0]);
   m.oval(ivory,[.218,-.096,.013],[.025,.018,.097],[field?.15:-.23,0,0]);
-  if(field){
-    // Mecánico: casco naranja de ala grande, gafas encima y protectores laterales.
-    m.oval(v.shell,[-.025,.119,0],[.427,.267,.402]);
-    m.oval(0xfda658,[.088,.095,0],[.416,.060,.415]);
-    m.beam(v.trim,[-.14,.229,-.07],[.075,.25,-.074],.025,.014,7);
-    for(const z of [-.079,.079]){
-      m.oval(ink,[.152,.174,z],[.101,.086,.117]);
-      m.oval(0x79bdca,[.198,.18,z],[.044,.062,.083]);
-    }
-    m.oval(steel,[-.049,.012,.188],[.104,.123,.082]);
-    m.beam(ink,[-.015,.004,.215],[.145,-.057,.193],.017,.010,6);
-    m.oval(rubber,[.151,-.061,.189],[.065,.045,.054]);
-    m.oval(v.hair,[.151,-.066,+.062],[.116,.053,.111],[.17,0,0]);
-    m.oval(v.hair,[.163,-.069,-.051],[.095,.050,.108],[-.21,0,0]);
-  }else{
+  {
     // Técnica: rizos, gorro blando y auricular pequeño; se le ve la expresión.
     m.oval(v.shell,[-.074,.136,-.022],[.350,.245,.355],[.34,0,-.18]);
     m.beam(v.trim,[-.159,.157,-.13],[.108,.118,-.104],.027,.023,6);
@@ -106,7 +161,17 @@ function paintLeg(m:Sculpture,v:Look,side:number,field:boolean){
   const n=v.leg, boot=field?.20:.155;
   m.beam(v.suit,[0,-.03,0],[.022,-n*.54,0],field?.114:.091,.078,8);
   m.beam(v.suit,[.023,-n*.51,0],[-.013,-n*.89,0],.080,.072,8);
-  m.oval(field?0x655a80:0x5085ab,[.065,-n*.53,0],[.138,.161,.143]);
+  if(field){
+    m.beam(0x55606c,[.052,-n*.46,0],[.052,-n*.61,0],.083,.076,7);
+    m.shape(perfil([[0,.01,.111,.077],[.029,.022,.146,.087],[.079,.012,.136,.083],[.128,-.023,.085,.075],[.158,-.037,.067,.067]],8),
+      0x645650,[.047,-n+.008,0],[1,1,1]);
+    m.shape(perfil([[0,.018,.137,.085],[.026,.018,.145,.088]],8),
+      0x374855,[.049,-n+.003,0],[1,1,1]);
+    m.beam(0xb8ab94,[.071,-n+.114,-.048],[.096,-n+.112,.05],.012,.011,5);
+    if(side>0)m.box(0x777362,[-.016,-n*.33,.079],[.102,.108,.028],[.08,0,.09]);
+    return;
+  }
+  m.oval(0x5085ab,[.065,-n*.53,0],[.138,.161,.143]);
   m.oval(ink,[.065,-n+.029,0],[boot*1.56,.058,boot*.86]);
   m.oval(rubber,[.05,-n+.102,0],[boot*1.61,.156,boot*.86]);
   m.oval(field?0x977281:0x448c9a,[.142,-n+.103,0],[.137,.128,boot*.81]);
@@ -115,6 +180,15 @@ function paintLeg(m:Sculpture,v:Look,side:number,field:boolean){
 }
 
 function paintArm(m:Sculpture,v:Look,side:number){
+  if(v===looks[0]){
+    m.beam(0xd78148,[0,.008,0],[.151,-.109,-side*.03],.108,.074,7);
+    m.beam(0x465b68,[.114,-.079,-side*.017],[.166,-.108,-side*.038],.079,.072,7);
+    m.beam(0xad795c,[.154,-.109,-side*.03],[.286,-.110,-side*.096],.059,.047,7);
+    m.beam(0x3f515e,[.261,-.112,-side*.088],[.324,-.11,-side*.113],.059,.060,7);
+    m.oval(0x465766,[.351,-.113,-side*.124],[.136,.104,.118]);
+    for(const z of [-.031,0,.033])m.beam(0xa58c75,[.373,-.086,-side*.124+z],[.408,-.104,-side*.125+z],.015,.013,5);
+    return;
+  }
   m.beam(v.shell,[0,0,0],[.15,-.105,-side*.026],.105,.075,8);
   m.oval(v.fabric,[.135,-.083,-side*.004],[.179,.122,.181]);
   m.beam(v.trim,[.125,-.072,-side*.050],[.19,-.097,-side*.041],.036,.040,6);
