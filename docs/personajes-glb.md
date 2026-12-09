@@ -17,7 +17,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 516 | 150 580 |
 | operador-0.glb | 3 366 | 203 956 |
-| operador-1.glb | 5 680 | 266 196 |
+| operador-1.glb | 3 294 | 196 848 |
 
 Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto de once huesos y seis clips originales: **Idle, Walk, Run, Attack, Hit, Die**. El peso de los vértices se reparte entre los huesos proximales y distales en codos y rodillas. No hay texturas externas, desplazamiento de la raíz en los clips ni colisiones dependientes del modelo. El paso de 6–7 mallas corporales a una sola no equivale por sí mismo a un FPS garantizado: proyectar sombras, barras, accesorios y geometría del mundo tiene costes adicionales.
 
@@ -126,3 +126,21 @@ local y ve al anfitrión 0. La comparación fija el encuadre y la posición
 del aliado, con cámara en primera persona a 4,70 casillas y vista táctica.
 Se aprecia el carrete de perfil y la chaqueta desde arriba. La prueba
 local no certifica el proveedor remoto ni FPS en hardware físico.
+
+
+### Operadora 1: exploradora de rescate
+
+La parka bicolor, la capucha abatida, la trenza y la mochila con una manta
+enrollada forman un perfil propio. El color mate y el pañuelo no son
+emblemas reales ni cambian salud, controles o habilidades. El Operador 0
+conserva su modelo y comportamiento.
+
+El GLB tiene 3.294 triángulos y 196.848 bytes (antes: 5.680 y 266.196).
+Se conservan una primitiva, once articulaciones y seis clips con las
+mismas matrices de enlace, claves y tiempos. Para regenerarlo:
+`node scripts/characters/extract.mjs operador-1`.
+
+**Control visual cooperativo:** en sala local por código, el anfitrión 0
+observa el modelo de la invitada 1 en primera persona y táctica. La manta
+se lee de perfil y la parka desde ambos ángulos. La prueba no equivale a
+medir FPS en hardware físico ni a validar un servidor remoto.
