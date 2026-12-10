@@ -4,9 +4,9 @@ Ensayo de decisión, no una quinta especie de campaña. El Rebotador ya transpor
 
 Al inicio hay dos parapetos y un ralentizador en el ramal sur. Durante los primeros 90 ticks (1,5 s) quedan 15 de chatarra para cerrar una caída por el comando de construcción normal. El portador prefiere este y anuncia el destino final durante la carga ordinaria. Un impacto real en ese intervalo interrumpe el lanzamiento. Solo aparecen dos cuerpos, el portador (bruto suplente) y el corredor que ya cuenta contra el presupuesto. La selección exige suelo construible y delega huellas, reserva, bloqueo de radio y trayectoria en el simulador normal.
 
-Para repetir: `npm test -- tests/conmutador-lab.test.ts`. Un tick es 1/60 s; la llegada es el primer ataque del corredor a la radio desde el inicio del ensayo, no una predicción de ruta.
+Para repetir: `npm test -- tests/conmutador-lab.test.ts`. Un tick es 1/60 s; la llegada es el primer tick con el corredor en modo `radio` desde el inicio del ensayo. La prueba no observa el primer evento de daño ni predice la ruta.
 
-| Decisión inicial | Destino | Primer ataque | Chatarra restante |
+| Decisión inicial | Destino | Llegada al alcance | Chatarra restante |
 | --- | --- | ---: | ---: |
 | Guardar chatarra, no disparar | Este | tick 268 | 15 |
 | Cerrar el este | Sur, a través del ralentizador | tick 385 | 0 |
