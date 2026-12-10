@@ -185,10 +185,23 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
     }));
     const head=new THREE.Group(); head.name='cabeza'; head.position.y=.73;
     head.add(bo('carcasa-direccional',s=>{
-      s.oval(0x76848d,[0,0,0],[.57,.32,.44]);
-      s.box(PALETTE.peligro,[-.08,.145,0],[.17,.025,.27]);
-      for(const z of [-.121,0,.121]) s.box(0x3c5961,[-.102,.165,z],[.28,.031,.038]);
-      s.oval(0xb6b8a2,[-.24,.063,0],[.17,.19,.29]);
+      // Radio de sobremesa recuperada: esquinas recortadas, asa abierta y un
+      // dial fijo en ambos costados. Todo pertenece al mismo lote/pivote.
+      const perfil=new THREE.Shape();
+      perfil.moveTo(-.31,-.08); perfil.lineTo(-.24,-.15); perfil.lineTo(.18,-.15);
+      perfil.lineTo(.25,-.08); perfil.lineTo(.25,.095); perfil.lineTo(.17,.17);
+      perfil.lineTo(-.23,.17); perfil.lineTo(-.31,.10); perfil.closePath();
+      s.shape(new THREE.ExtrudeGeometry(perfil,{depth:.38,bevelEnabled:false}),
+        0x318e92,[0,0,-.19],[1,1,1]);
+      for(const cara of [-1,1]) {
+        const z=cara*.195;
+        s.box(0xf1dfae,[-.04,.012,z],[.405,.16,.018]);
+        s.box(0x334955,[-.04,.024,z+cara*.014],[.31,.078,.016]);
+        s.box(0xffbe61,[-.003,.026,z+cara*.028],[.023,.074,.016],[0,0,-.32]);
+      }
+      for(const x of [-.199,.099])
+        s.box(0x354858,[x,.215,0],[.055,.15,.08],[0,0,x<0?-.15:.15]);
+      s.box(0xe4b66e,[-.05,.282,0],[.36,.055,.091]);
       for(const z of [-.095,.095]) s.beam(0x46525b,[.15,.02,z],[.51,.02,z],.05,.047,8);
       s.oval(PALETTE.senal,[.19,.095,.13],[.13,.09,.10]);
     }));g.add(head);
