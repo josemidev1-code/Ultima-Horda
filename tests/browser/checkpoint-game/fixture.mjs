@@ -23,17 +23,19 @@ function nueva(g=origen()){
   for(let i=0;i<tickCorte;i++)paso(g,i);
   return {g,celda};
 }
-export async function guardar(nombre){
+export async function guardar(nombre,propietario='doc-a',inicial='doc-b',suplente=inicial){
   const g=origen(),reg=await abrirRegistro(nombre);
   try{
-    const base=await reg.iniciar('ABCDE','partida-1','doc-a','doc-b',crearCheckpoint(g));
+    const base=await reg.iniciar('ABCDE','partida-1',propietario,inicial,crearCheckpoint(g));
     if(!base)throw Error('Registro preexistente');
     const {celda}=nueva(g);
     if(g.state.phase!=='oleada'||g.state.spawnQueue.length===0||g.state.zombies.length===0)throw Error('Fixture sin oleada activa');
     const confirmado=crearCheckpoint(g);
-    if(!await reg.confirmar(base,'doc-b',confirmado))throw Error('Checkpoint no confirmado');
+    const actual=await reg.confirmar(base,suplente,confirmado);
+    if(!actual)throw Error('Checkpoint no confirmado');
     const saldo=g.state.scrap,extra=construir(g);
-    return {celda,extra,saldo,provisional:g.state.scrap,cola:g.state.spawnQueue.length};
+    const sello=({sala,partida,propietario,epoca,revision})=>({sala,partida,propietario,epoca,revision});
+    return {celda,extra,saldo,provisional:g.state.scrap,cola:g.state.spawnQueue.length,base:sello(base),actual:sello(actual)};
   }finally{reg.cerrar();}
 }
 async function leerDesdeDisco(nombre){
@@ -44,7 +46,10 @@ async function leerDesdeDisco(nombre){
   });}finally{db.close();}
 }
 export async function continuar(nombre,extra){
-  const cp=await leerDesdeDisco(nombre), recuperada=restaurarCheckpoint(cp,CONFIG),{g:referencia,celda}=nueva();
+  return continuarPunto(await leerDesdeDisco(nombre),extra);
+}
+export function continuarPunto(cp,extra){
+  const recuperada=restaurarCheckpoint(cp,CONFIG),{g:referencia,celda}=nueva();
   const comparar=(i,incluirEventos)=>{
     const a=crearCheckpoint(recuperada),b=crearCheckpoint(referencia);
     for(const k of Object.keys(b.state)){

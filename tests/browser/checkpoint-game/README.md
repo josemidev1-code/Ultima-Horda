@@ -6,10 +6,21 @@ Desde la raíz, con las dependencias y Chromium de Playwright instalados:
 npx playwright test -c tests/browser/checkpoint-game/playwright.config.mjs
 ```
 
-El ensayo arranca Vite solo en loopback. Puede indicarse un Chromium existente con `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. No carga la pantalla de juego ni Supabase. Usa el registro de laboratorio de `../mandato`, pero no ejecuta su prueba de elección: aquí la única pregunta es si una simulación real de campaña puede **continuar** a partir de un checkpoint confirmado.
+El ensayo arranca Vite solo en loopback. Puede indicarse un Chromium existente con `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. No carga la pantalla de juego ni Supabase. El primer caso aísla la restauración de una simulación real de campaña desde un checkpoint confirmado.
 
 1. Un documento crea una partida de semilla fija, confirma el estado inicial en IndexedDB, construye una barricada e inicia la oleada. Tras 60 pasos de 1/60 s confirma una nueva revisión, con saldo reducido, inventario, posiciones, zombis vivos, cola pendiente y estado de RNG.
 2. En la misma instancia, otra compra legítima reduce el saldo y crea otra pieza, **sin guardar**. CDP provoca la caída real del renderer (`Page.crash`); la prueba exige el evento de caída antes de cerrar esa pestaña descartable. El siguiente documento abre IndexedDB de nuevo; no recibe el checkpoint ni el juego por parámetros.
 3. La restauración conserva saldo y propietario de la primera pieza, descarta el gasto y la pieza provisionales y no reproduce eventos anteriores. Una referencia reconstruida por separado desde la semilla y las órdenes sirve de oráculo. Se comparan todos los campos del checkpoint y los eventos nuevos en cada uno de los 300 pasos siguientes, comprobando además que el RNG ha avanzado.
 
-Esto no prueba autoridad, exactly-once de mensajes, transición de host, almacenamiento tras pérdida de alimentación, Rapier/renderer, director DEV ni la última acción que la interfaz dijo haber aceptado. No se conectó el laboratorio a la campaña: aquí solo se lee el registro para validar la simulación. El [ensayo separado de mandato](../mandato/mandato.lab.mjs) comprueba que épocas/revisiones obsoletas no pueden confirmar ni reclamar; este ensayo no concede un mandato. Un cambio futuro que confirme compras antes del commit seguiría permitiendo perderlas: la barrera durable debe preceder a esa confirmación.
+El primer caso no prueba autoridad, exactly-once de mensajes, transición de host, almacenamiento tras pérdida de alimentación, Rapier/renderer, director DEV ni la última acción que la interfaz dijo haber aceptado. No se conectó el laboratorio a la campaña: aquí solo se lee el registro para validar la simulación. El [ensayo separado de mandato](../mandato/mandato.lab.mjs) comprueba que épocas/revisiones obsoletas no pueden confirmar ni reclamar; este ensayo no concede un mandato. Un cambio futuro que confirme compras antes del commit seguiría permitiendo perderlas: la barrera durable debe preceder a esa confirmación.
+
+El segundo caso combina el registro y ese mismo Game en tres documentos del mismo origen.
+A designa inicialmente a B y confirma el punto de la oleada cambiando el suplente a C.
+Mientras A vive, C no obtiene el Web Lock. Tras `Page.crash`, B sí lo obtiene, pero
+IndexedDB rechaza tanto su revisión antigua como su identidad en la vigente. C reclama
+bajo el lock desde dos conexiones concurrentes: solo una transacción devuelve el punto;
+la época del escritor anterior ya no permite escribir. El nuevo titular restaura **ese**
+punto, conserva una sola compra y pasa la comparación de 300 pasos. El checkpoint no
+circula por Playwright. Probar este orden de operaciones local no añade promoción
+automática al juego, recibos de red idempotentes, validación de WAN ni recuperación
+tras un apagón del equipo.
