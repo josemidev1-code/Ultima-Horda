@@ -1,6 +1,6 @@
 # Relevo local resistente: diseño y prueba de una primitiva
 
-**No está implementada la recuperación automática de una partida.** En campaña y en el reto DEV se mantiene el comportamiento verificado: al salir ordenadamente puede cederse la partida; si el renderer anfitrión muere sin despedida, el invitado vuelve al menú. El ensayo sintético de este documento no importa código de producción, no pulsa controles del juego y no usa Supabase. Un [segundo laboratorio](../tests/browser/checkpoint-game/README.md) verifica por separado la restauración de un `Game` real y 300 pasos de continuación tras una caída, pero no concede autoridad ni conecta una sesión.
+**No está implementada la recuperación automática de una partida.** En campaña y en el reto DEV se mantiene el comportamiento verificado: al salir ordenadamente puede cederse la partida; si el renderer anfitrión muere sin despedida, el invitado vuelve al menú. El ensayo sintético de este documento no importa código de producción, no pulsa controles del juego y no usa Supabase. El [laboratorio de Game](../tests/browser/checkpoint-game/README.md) usa un checkpoint real y un mandato de prueba entre tres pestañas del mismo origen. Solo el suplente vigente lo reclama tras caer el dueño y continúa 300 pasos sin divergencias. No concede autoridad en la campaña ni conecta una sesión.
 
 ## Qué puede decidirse con dos pestañas
 

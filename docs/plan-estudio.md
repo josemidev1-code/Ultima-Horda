@@ -29,6 +29,8 @@ Objetivo: que los enemigos, el escenario y las trampas se entiendan de un vistaz
 
 ## Cómo probarlo
 
+Tras desbloquear la torreta, colócala cerca de un giro y observa en primera persona cómo el receptor con asa sigue al objetivo. El dial es parte de la carcasa, no un indicador de alcance; no cambia lo que hace la torreta.
+
 En móvil horizontal, coloca una defensa y luego repite una compra sin saldo: el aviso breve no queda debajo de la ficha y la ficha vuelve con el mismo equipo. En primera persona, compara una barricada intacta con otra dañada: el tablón de aviso se inclina con el desgaste; el hueco visual no cambia el paso ni el alcance.
 
 En preparación, coloca pinchos junto a la bobina: la placa baja tiene dientes facetados en abanico; a vista de mapa completa el detalle sigue siendo discreto. Gasta chatarra hasta que no alcance para otra defensa: la barra dice «Faltan N» sin depender del color. Al recuperar chatarra suficiente, vuelve a mostrar el precio.

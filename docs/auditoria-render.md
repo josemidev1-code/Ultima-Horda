@@ -276,3 +276,13 @@ ni reglas. El modelo ahorra 104 triángulos por barricada sin sumar
 llamadas. El mismo pico simulado (123 zombis, 16 defensas, 125 GLB)
 da **131 llamadas / 169.198 triángulos** en primera persona y
 **192 / 143.106** en táctica, sin errores ni respaldo.
+
+### Torreta de taller
+
+La carcasa procedural con asa y dial se distingue mejor de lado en
+primera persona. El trípode, la huella y el giro no cambian. Las
+comparativas en dos orientaciones y en táctica mantuvieron las mismas
+llamadas y redujeron 144 triángulos por encuadre con una torreta. En el
+pico de Muelle (123 zombis, 16 defensas, 125 GLB), el replay estricto dio
+**131 llamadas / 168.910 triángulos** en primera persona y
+**192 / 142.530** en táctica, sin errores ni respaldo.
