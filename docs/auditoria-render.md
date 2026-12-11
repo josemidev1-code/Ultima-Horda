@@ -286,3 +286,12 @@ llamadas y redujeron 144 triángulos por encuadre con una torreta. En el
 pico de Muelle (123 zombis, 16 defensas, 125 GLB), el replay estricto dio
 **131 llamadas / 168.910 triángulos** en primera persona y
 **192 / 142.530** en táctica, sin errores ni respaldo.
+
+### Modelo de escopeta en primera persona
+
+El modelo original con asa y dos bandas no cambia el arma en táctica,
+la mira ni las reglas. Se encuadró a 760×570 y 960×660; el pico de
+referencia con la pistola equipada mantiene 131 llamadas / 168.910
+triángulos en FPS y 192 / 142.530 en táctica. La variante que equipa
+la escopeta en la misma foto da **131 / 168.738** y **192 / 142.634**,
+sin errores WebGL ni respaldo. No son mediciones de FPS físicos.

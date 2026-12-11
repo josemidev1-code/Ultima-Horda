@@ -9,7 +9,7 @@
 | Avatares GLB y clips | Modelos originales de `public/models/`, generados en Blender con `scripts/characters/extract.mjs` y `scripts/characters/rig.py`. Ver `docs/personajes-glb.md`. | Activos propios, sin modelos o texturas externas. Blender se usa como herramienta y no se distribuye con el juego. |
 | Playwright | Pruebas y captura Chromium en herramientas de desarrollo. | Apache-2.0. |
 | TypeScript | Microsoft y colaboradores. | Apache-2.0. |
-| Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. Carcasa de la torreta de taller en `src/render/models.ts`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |
+| Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. Carcasa de la torreta de taller en `src/render/models.ts` y modelo de escopeta en primera persona en `src/render/maletaDeGuardia.ts`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |
 | Sonidos | Síntesis procedural con Web Audio en `src/audio.ts`. | No se incluyen grabaciones, música ni muestras de terceros. |
 | Tipografía | Familias del sistema del dispositivo definidas en `src/style.css`, con alternativas genéricas. | No se empaquetan ni redistribuyen archivos de fuente. |
 

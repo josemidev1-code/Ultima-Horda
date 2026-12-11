@@ -21,6 +21,8 @@ referencia, no este juego. Repite la verificación después de integrar nuevos c
 | R13 | Verificado | Rapier en `src/fisica/`, cápsula solo en local/anfitrión; pruebas WASM y cámara en `tests/browser/r13_capsule.py`. |
 | R14 | Verificado | [Generación y clips](personajes-glb.md): seis GLB originales de Blender, mallas con huesos, mezcladores y fundidos por estado, clonación de esqueletos. |
 
+[Demostración en una ventana](defensa-clase.md#alternativa-en-solitario-una-ventana-del-patio-al-reinicio): se comprobaron muro con Rapier, compra, animación y reinicio tras derrota simulada con el avance R7. No sustituye una campaña jugada de principio a fin.
+
 ## Referencias de los hitos
 
 El historial original ya identifica estos tres hitos. Las referencias de la tabla son commits, no etiquetas publicadas:

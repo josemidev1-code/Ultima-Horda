@@ -24,10 +24,12 @@ Arranca la misma compilación indicada arriba, pero abre **una sola ventana**. E
 
 | Paso | Qué hacer | Qué observar |
 |---|---|---|
-| 1. Pared | Acércate con **WASD** a una pared sólida, lejos del hueco de la puerta. Sigue empujando hacia ella y luego muévete de lado. | La cápsula se detiene contra el muro y puede desplazarse en paralelo. Mirar un muro de cerca, sin intentar cruzarlo, no demuestra la colisión. |
-| 2. Barricada | En preparación, usa **C** para obtener la vista táctica. Pulsa **4** y haz clic en una casilla libre cerca del personaje, sin cerrar todas las entradas. | La vista previa se convierte en una pieza; baja la chatarra y aparece la confirmación. **Q** devuelve el arma. |
+| 1. Pared | Pulsa **C** y acércate con **WASD** a una pared sólida, lejos del hueco de la puerta. Sigue empujando hacia ella y luego muévete de lado. | La cápsula se detiene contra el muro y puede desplazarse en paralelo. Mirar un muro de cerca, sin intentar cruzarlo, no demuestra la colisión. |
+| 2. Barricada | Sigue en vista táctica durante la preparación. Pulsa **4** y haz clic en una casilla libre cerca del personaje, sin cerrar todas las entradas. | La vista previa se convierte en una pieza; baja la chatarra y aparece la confirmación. **Q** devuelve el arma. |
 | 3. Zombi | Pulsa **Enter** para iniciar la oleada. Sigue a un mismo zombi unos instantes sin disparar. | Distingue el desplazamiento del cuerpo de la animación: las piernas alternan al caminar. Una sola captura de su posición no muestra el movimiento. |
 | 4. Final y vuelta | Deja de defender la radio hasta que llegue a cero. En la pantalla de derrota, pulsa **Reiniciar partida**. | Debe volver a preparación, con la radio restaurada y sin la barricada anterior. No basta con volver al menú. |
+
+**Comprobado en Chromium local:** en la revisión `ae8c60b`, la cápsula quedó detenida ante el muro con Rapier activo. La barricada redujo la chatarra de 150 a 135, se observó el movimiento de los huesos del mismo zombi y la radio cayó a 0 tras el avance diagnóstico R7. **Reiniciar partida** devolvió la radio a 400, la chatarra a 150 y la fase de preparación.
 
 **Si acortas la espera:** solo en partida local, abre la consola y ejecuta `window.ultimaSenal.adelantar(2)`. Lee `segundosAvanzados` antes de repetir: un límite de tiempo puede acortar el bloque. Anótalo como «ataque simulado con avance R7», no como minutos de juego manual. No fija la vida de la radio ni fuerza una derrota. Para enseñar la animación, deja correr el juego **sin** adelantar.
 
