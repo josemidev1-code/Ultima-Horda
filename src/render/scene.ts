@@ -1,3 +1,4 @@
+import { maletaDeGuardia } from './maletaDeGuardia';
 import { PistolaDeCampo } from './pistolaDeCampo';
 import { BarrasZombis } from './barrasZombis';
 import { sombrasDeHorda } from './sombrasDeHorda';
@@ -345,7 +346,7 @@ export class Renderer {
     this.viewmodel.clear();
     this.pistolaDeCampo = kind === 'pistola' ? new PistolaDeCampo() : undefined;
     this.pistolaDeCampo?.encuadrar(this.canvas.clientWidth,this.canvas.clientHeight);
-    const w = this.pistolaDeCampo ?? makeWeapon(kind);
+    const w = this.pistolaDeCampo ?? (kind === 'escopeta' ? maletaDeGuardia() : makeWeapon(kind));
     w.traverse((o) => {
       // Que el arma no se meta dentro de las paredes cercanas.
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
