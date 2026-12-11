@@ -17,3 +17,18 @@
 - **¿De qué decisión puedes hablar en primera persona?** Escoge una que realmente tomaste o pediste. Para los cambios del estudio di «el proyecto usa…» o «la prueba registró…». Si repetiste la demostración, cuenta qué observaste tú.
 
 **Qué no presentar como resuelto.** Siguen pendientes verificar Supabase con dos equipos autorizados, recuperar la partida tras un corte abrupto del anfitrión (en local se comprobó el retorno con aviso, no la herencia), el mando y el tacto físicos, y el rendimiento en un portátil real. El ranking no necesita demostrarse con datos inventados. La [tabla de verificación](verificacion.md) separa las pruebas locales de lo pendiente; el [plan de estudio](plan-estudio.md) explica las prioridades.
+
+### Alternativa en solitario: una ventana, del Patio al reinicio
+
+Arranca la misma compilación indicada arriba, pero abre **una sola ventana**. Elige **Patio de la emisora → Tranquilo → Jugar en local**. No crees una sala ni introduzcas un código.
+
+| Paso | Qué hacer | Qué observar |
+|---|---|---|
+| 1. Pared | Acércate con **WASD** a una pared sólida, lejos del hueco de la puerta. Sigue empujando hacia ella y luego muévete de lado. | La cápsula se detiene contra el muro y puede desplazarse en paralelo. Mirar un muro de cerca, sin intentar cruzarlo, no demuestra la colisión. |
+| 2. Barricada | En preparación, usa **C** para obtener la vista táctica. Pulsa **4** y haz clic en una casilla libre cerca del personaje, sin cerrar todas las entradas. | La vista previa se convierte en una pieza; baja la chatarra y aparece la confirmación. **Q** devuelve el arma. |
+| 3. Zombi | Pulsa **Enter** para iniciar la oleada. Sigue a un mismo zombi unos instantes sin disparar. | Distingue el desplazamiento del cuerpo de la animación: las piernas alternan al caminar. Una sola captura de su posición no muestra el movimiento. |
+| 4. Final y vuelta | Deja de defender la radio hasta que llegue a cero. En la pantalla de derrota, pulsa **Reiniciar partida**. | Debe volver a preparación, con la radio restaurada y sin la barricada anterior. No basta con volver al menú. |
+
+**Si acortas la espera:** solo en partida local, abre la consola y ejecuta `window.ultimaSenal.adelantar(2)`. Lee `segundosAvanzados` antes de repetir: un límite de tiempo puede acortar el bloque. Anótalo como «ataque simulado con avance R7», no como minutos de juego manual. No fija la vida de la radio ni fuerza una derrota. Para enseñar la animación, deja correr el juego **sin** adelantar.
+
+**Qué no demuestra esta ruta:** en [la prueba «se gana al superar la oleada 30»](../tests/partida.test.ts) se prepara un estado cerca del final y se comprueba la transición a victoria. No es una persona jugando las treinta oleadas. La demo de arriba muestra otra cosa: una derrota y el retorno a una partida jugable.
