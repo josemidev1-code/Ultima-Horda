@@ -38,7 +38,7 @@ export async function guardar(nombre,propietario='doc-a',inicial='doc-b',suplent
     return {celda,extra,saldo,provisional:g.state.scrap,cola:g.state.spawnQueue.length,base:sello(base),actual:sello(actual)};
   }finally{reg.cerrar();}
 }
-async function leerDesdeDisco(nombre){
+export async function leerDesdeDisco(nombre){
   const db=await new Promise((ok,no)=>{const q=indexedDB.open(nombre,1);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
   try{return await new Promise((ok,no)=>{
     const tx=db.transaction('mandatos','readonly'),q=tx.objectStore('mandatos').get('ABCDE');

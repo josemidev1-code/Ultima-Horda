@@ -24,3 +24,27 @@ punto, conserva una sola compra y pasa la comparación de 300 pasos. El checkpoi
 circula por Playwright. Probar este orden de operaciones local no añade promoción
 automática al juego, recibos de red idempotentes, validación de WAN ni recuperación
 tras un apagón del equipo.
+
+### ¿Cada cuánto guardar? Diagnóstico optativo, no política de juego
+
+```sh
+MEDIR_PERSISTENCIA=1 npx playwright test -c tests/browser/checkpoint-game/playwright.config.mjs -g 'coste local'
+```
+
+Usa el JSON exacto publicado de Muelle (tick 1241, 123 enemigos), comprueba su
+hash y lo restaura con las reglas locales de Muelle/Normal. Repite el mismo
+estado congelado sin render, IA ni tráfico. Imprime bytes de JSON UTF‑8 (no
+bytes físicos en disco), 30 conversiones JSON y, para 1, 5 y 20 Hz, 12
+mediciones por frecuencia de creación del checkpoint y del CAS de IndexedDB
+con durabilidad strict, hasta `oncomplete`. Las escrituras no se solapan.
+Da mediana y máximo observados, frecuencia efectiva, retraso de arranque y
+cuántos commits terminaron pasada la fecha de la muestra siguiente. Verifica
+que el último registro en disco restaura el estado completo. No se fija un
+umbral: pestaña, equipo, caché y almacenamiento afectan al resultado.
+
+Los intervalos nominales entre puntos son 1000, 200 y 50 ms respectivamente.
+Si un commit tarda o falla, el retroceso posible supera ese intervalo. Para
+una compra no basta con subir los Hz: confirmar al jugador **después** del
+commit atómico de recibo y efecto, y reconocer reintentos sin volver a cobrar.
+Este diagnóstico no implementa esos recibos, recuperación de host ni red, no
+simula un apagón y no estima el coste de un portátil en una partida real.
