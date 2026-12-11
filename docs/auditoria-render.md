@@ -290,8 +290,10 @@ pico de Muelle (123 zombis, 16 defensas, 125 GLB), el replay estricto dio
 ### Modelo de escopeta en primera persona
 
 El modelo original con asa y dos bandas no cambia el arma en táctica,
-la mira ni las reglas. Se encuadró a 760×570 y 960×660; el pico de
-referencia con la pistola equipada mantiene 131 llamadas / 168.910
-triángulos en FPS y 192 / 142.530 en táctica. La variante que equipa
-la escopeta en la misma foto da **131 / 168.738** y **192 / 142.634**,
-sin errores WebGL ni respaldo. No son mediciones de FPS físicos.
+la mira ni las reglas. Se encuadró a 760×570 y 960×660. En dos
+mediciones con la pistola equipada, el pico de referencia dio
+131–132 llamadas y 168.910–168.990 triángulos en primera persona;
+192 / 142.530 en táctica. Con la escopeta en la misma escena, dio
+**131–132 llamadas / 168.738–168.818 triángulos** en primera persona
+y **192 / 142.634** en táctica, sin errores WebGL ni respaldo. Los
+cuadros pueden variar ligeramente; no son mediciones de FPS físicos.
