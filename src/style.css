@@ -1005,3 +1005,54 @@ body {
   .slot .key { left: 0; padding: 0 1px; }
   .slot .budget-badge { padding: 0 1px; font-size: 9px; }
 }
+
+/* Mesa de emisión: metal tintado, pilotos de estado y teclas de baquelita.
+   Las piezas pequeñas del HUD conservan su caja y sus zonas de toque. */
+#hud {
+  --mesa-tinta: #111b26; --mesa-acero: #23414b; --mesa-canto: #53747c;
+  --mesa-papel: #fff3d4; --mesa-piloto: #79ebce; --mesa-tecla: #ffd788;
+  --mesa-perfil: inset 0 1px 0 #ffffff17, 0 3px 0 #080f18;
+}
+#hud[data-state="derrota"] { --mesa-piloto: #ff9a88; }
+#hud[data-state="mejora"], #hud[data-state="pausa"] { --mesa-piloto: #ffd788; }
+#hud .screen .card {
+  border-color: var(--mesa-canto); border-top-color:var(--mesa-piloto);
+  background: linear-gradient(115deg,#203944 0%,#152832 45%,#10212c 100%);
+  box-shadow: inset 0 0 0 3px #ffffff09,0 5px 0 #09151b,0 14px 40px #030a11aa;
+}
+#hud .card :is(h1,h2) {color:var(--mesa-papel);text-wrap:balance;}
+#hud .card h1 span {color:var(--mesa-piloto);}
+#hud .mission-menu::before,#hud .mission-result::before {color:var(--mesa-piloto);}
+#hud .card .panel-tag,.mission-menu::before,.mission-result::before {
+  padding: .3em .6em; border-block: 1px solid #76939873;
+  background: repeating-linear-gradient(90deg,transparent 0 8px,#92b7b71c 8px 9px) left bottom / 100% 4px no-repeat;
+}
+#hud .card .btn:not(.alt) {
+  color:var(--mesa-tinta); background:var(--mesa-tecla);
+  border:1px solid #ffe4a8; box-shadow:inset 0 -3px 0 #a8713f,0 2px 0 #08151c;
+}
+#hud .card .btn.alt {background:#162e39;border-color:var(--mesa-canto);color:#e5f1ee;box-shadow:var(--mesa-perfil);}
+#hud .card .btn:not(:disabled):active {box-shadow:inset 0 2px 0 #14232b55;}
+#hud :is(button,input,summary,[tabindex="0"]):focus-visible {
+  outline:3px solid #ffe19a;outline-offset:2px;box-shadow:0 0 0 5px #132630;
+}
+#hud .mapcard.on,#hud .lvl.on {
+  background:linear-gradient(145deg,#244e4c,#1a3539);border-color:var(--mesa-piloto);
+  box-shadow:inset 0 -3px 0 var(--mesa-piloto);
+}
+#hud .mapdesc {
+  border-left:3px solid var(--mesa-piloto);padding:.5em .7em;background:#10262d;
+  color:#c6d9d9;
+}
+#hud .lobby-meta [data-room] {display:inline-block;padding:.12em .3em;background:#0b1c25;border:1px dashed #82959c;border-radius:4px;}
+#hud .lobby-roster [data-presence] {border:1px solid currentColor;border-radius:3px;padding:.14em .35em;}
+#hud .lobby-roster [data-status="Sin conectar"] {border-left-style:dashed;background:#172b35;}
+#hud .lobby-roster [data-status="Listo"] {background:#1b423c;color:#b9ffde;}
+#hud :is(.readout,.phase,.offer,.field-kit) {
+  background-color:#172b35f5;border-color:#516e76;box-shadow:var(--mesa-perfil);
+}
+#hud .phase {border-top-color:var(--mesa-piloto);}
+#hud .upg {background:linear-gradient(160deg,#2c4144,#162c34);border-color:#7b8d84;box-shadow:inset 0 3px 0 #d9b677,0 2px 0 #08151c;}
+#hud .upg b {color:var(--mesa-papel);}
+#hud .upg .upgrade-step {color:#ffd789;}
+#hud .mission-result .stats,#hud .mission-break .panel-lead {padding:.6em;border-block:1px solid #536a71;background:#0f232d;}
