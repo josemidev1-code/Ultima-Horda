@@ -60,7 +60,8 @@ function vistaRebote():ReboteVista|null {
 }
 let visualRebote: ReboteVisual | null = null;
 const sfx = new Sfx();
-for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sfx.unlock());
+for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, (e) => { if (e.isTrusted) sfx.unlock(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) sfx.musica(null); });
 let selected: PieceKind | 'desmontar' | null = null;
 let weapon: WeaponKind = 'pistola';
 const primary = new FirstClickGate();
@@ -546,6 +547,9 @@ let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  const preferences = readPreferences();
+  sfx.setVolume(preferences.volume);
+  sfx.musica(paused || waitingLobby || document.hidden || session?.lobby ? null : session?.game.state.phase ?? null);
 
   if (session) {
     const activeSession=session;
@@ -612,7 +616,6 @@ function frame(now: number) {
         selected = null;
       } else selected = k as PieceKind;
     };
-    const preferences = readPreferences();
     input.setPlaying(!ended);
     input.sampleDevices(dt,view==='fps',preferences.sensitivity);
     for (const k of input.pressed) {
@@ -773,7 +776,6 @@ function frame(now: number) {
     renderer.updateRoutes(routes, showRoutes && (st.phase === 'preparacion' || !!selected), `${st.gridVersion}-${Object.keys(st.pieces).length}`);
 
     renderer.handleEvents(events);
-    sfx.setVolume(preferences.volume);
     const presentationYaw = fps ? yaw : TACTICAL_FORWARD;
     sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
     renderer.sync(retoActual?st:(session.visualState?.() ?? st), dt, retoActual?1:session.smooth);

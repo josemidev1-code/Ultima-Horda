@@ -2,6 +2,7 @@
 // Los sonidos del mundo bajan de volumen con la distancia al jugador local.
 import type { GameEvent, GameState } from './sim/types';
 import type { WeaponKind } from './config';
+import { BandaDeGuardia } from './musica';
 
 type Pos = { x: number; y: number };
 
@@ -16,6 +17,7 @@ export function spatialPan(at: Pos, me: Pos | undefined, yaw: number) {
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private banda?: BandaDeGuardia;
   private buses: StereoPannerNode[] = [];
   private output!: AudioNode;
   private level = 1;
@@ -27,6 +29,7 @@ export class Sfx {
     if (next === this.level) return;
     this.level = next;
     this.applyVolume();
+    if (!next) this.banda?.actualizar(null);
   }
 
   private applyVolume() {
@@ -40,7 +43,7 @@ export class Sfx {
   /** El navegador solo deja crear audio tras un gesto del usuario. */
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
       return;
     }
     try {
@@ -51,6 +54,7 @@ export class Sfx {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.level * 0.55;
     this.output = this.master;
+    this.banda = new BandaDeGuardia(this.ctx, this.master);
     // Cinco buses fijos para toda la horda: no se crean nodos de panorama por impacto.
     if (this.ctx.createStereoPanner) {
       for (const pan of [-0.8, -0.4, 0, 0.4, 0.8]) {
@@ -71,7 +75,14 @@ export class Sfx {
   toggleMute() {
     this.muted = !this.muted;
     this.applyVolume();
+    if (this.muted) this.banda?.actualizar(null);
     return this.muted;
+  }
+
+  musica(fase: GameState['phase'] | null) {
+    if (this.ctx?.state === 'running' && !this.muted && this.level && (fase === 'preparacion' || fase === 'oleada')) {
+      this.banda?.actualizar(fase);
+    } else this.banda?.actualizar(null);
   }
 
   // ---------- Piezas básicas ----------
@@ -188,10 +199,12 @@ export class Sfx {
       const pan = at ? spatialPan(at, me, yaw) : 0;
       this.output = this.buses[Math.round(pan / 0.4) + 2] ?? this.master;
     };
+    let prioridadMusical = 0;
     for (const ev of events) {
       place(); // Los avisos y los sonidos del jugador local se oyen en el centro.
       switch (ev.t) {
         case 'disparo':
+          if (ev.slot === mySlot) prioridadMusical = Math.max(prioridadMusical, 0.17);
           if (ev.slot !== mySlot) place({ x: ev.x1, y: ev.y1 });
           this.shot(ev.weapon, ev.slot === mySlot ? 1 : this.att({ x: ev.x1, y: ev.y1 }, me) * 0.7);
           if (ev.hit) {
@@ -206,6 +219,7 @@ export class Sfx {
           this.tone(0.12 * this.att({ x: ev.x1, y: ev.y1 }, me), 'square', 900, 300, 0.04);
           break;
         case 'explosion':
+          prioridadMusical = Math.max(prioridadMusical, 0.40);
           place(ev);
           this.explosion(this.att(ev, me));
           break;
@@ -220,6 +234,7 @@ export class Sfx {
           break;
         case 'golpe':
           if (ev.target === 'radio') {
+            prioridadMusical = Math.max(prioridadMusical, 0.45);
             this.tone(0.3, 'square', 1200, 600, 0.08);
             this.burst(0.35, 0.12, 'bandpass', 1400, 3);
           } else {
@@ -238,6 +253,7 @@ export class Sfx {
           }
           break;
         case 'oleada':
+          prioridadMusical = Math.max(prioridadMusical, ev.jefe ? 1.8 : 1.2);
           // Sirena: grave y larga en las hordas.
           for (let i = 0; i < (ev.jefe ? 3 : 2); i++) {
             this.tone(0.22, 'sawtooth', 220, ev.jefe ? 160 : 330, 0.55, i * 0.6, 0.15);
@@ -251,11 +267,13 @@ export class Sfx {
           if (ev.slot === mySlot) this.tone(0.2, 'square', 300, 280, 0.04);
           break;
         case 'fin':
+          this.banda?.actualizar(null);
           if (ev.victoria) [392, 523, 659, 784].forEach((f, i) => this.tone(0.2, 'triangle', f, f, 0.5, i * 0.18));
           else [330, 262, 196, 131].forEach((f, i) => this.tone(0.22, 'sawtooth', f, f * 0.97, 0.5, i * 0.25));
           break;
       }
     }
+    if (prioridadMusical) this.banda?.cede(prioridadMusical);
     // Gemidos de fondo mientras hay zombis cerca.
     if (st.phase === 'oleada' && st.zombies.length) {
       this.groanTimer -= dt;

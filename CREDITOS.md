@@ -39,3 +39,5 @@ Bobina ralentizadora: volumen de carrete original generado por Three.js en `src/
 - Plato esmaltado de la antena de la estación: geometría procedural y colores originales del proyecto en `makeRadio`; sin texturas, marcas ni modelos de terceros.
 
 Mochila con eslinga de la operadora de rescate: escultura original en `src/render/operators.ts`, exportada con el mismo guion de Blender y sin texturas ajenas.
+
+Señal de guardia: motivo, acompañamiento y síntesis Web Audio originales en `src/musica.ts`, sin grabaciones ni muestras externas.
