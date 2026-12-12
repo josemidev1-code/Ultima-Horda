@@ -16,6 +16,8 @@
 
 El uso de una referencia de diseño no concede ni requiere por sí solo incorporar sus assets. Si se añade un GLB u otro recurso externo, registrar ruta, autor, origen y licencia antes de integrarlo.
 
+Subestación (ensayo DEV): pórtico, aisladores, transformadores y señal propios de `src/render/subestacion.ts`, generados sin recursos de terceros.
+
 Camillas de San Telmo: bastidor, ruedas y textiles originales generados en `src/render/camillaSanTelmo.ts`, sin recursos externos.
 
 Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
