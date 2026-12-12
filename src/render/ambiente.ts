@@ -1,6 +1,7 @@
 // Modelado y partículas originales: solo primitivas de Three.js; sin texturas externas.
 import * as THREE from 'three';
 import { marquesinaRuta } from './marquesinaRuta';
+import { faroDeHielo } from './faroDeHielo';
 import { completarGrua, accesoUrgencias, agujaDeGuardia } from './hitosDeMapa';
 import type { MapDef } from '../config';
 
@@ -57,6 +58,7 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
       pieza(x+1.6,5.96,z,.045,2.85,.045,sombra);
       pieza(x+1.6,4.52,z,.29,.12,.17,0xfab765,true);
       completarGrua(x,z,pieza,viga);
+      faroDeHielo(w*.147,h+8.5,pieza);
       for (let i=0;i<5;i++) {
         const xx = w*.30+(i%3)*3.95, yy = i<3 ? .85 : 2.53;
         pieza(xx,yy,h+4.4,3.8,1.67,1.75,mapa.tema.contenedores[i%mapa.tema.contenedores.length]);
