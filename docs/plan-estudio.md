@@ -42,3 +42,10 @@ En preparación, coloca pinchos junto a la bobina: la placa baja tiene dientes f
 5. Para la verificación automatizada, usa `npm test`, `npm run build`, `npm run test:e2e` y la [auditoría WebGL](auditoria-render.md). El mando y el toque emulados y las dos ventanas en el mismo ordenador no sustituyen pruebas en hardware físico ni en dos equipos sobre Supabase.
 
 En el Patio, mira el mástil de la radio desde un lateral del recinto y cambia de vista con **C**. El plato de antena con borde esmaltado y costillas reemplaza el rastrillo pequeño para que el objetivo se pueda localizar de un vistazo. El cambio no afecta rutas, colisión ni la vida de la radio.
+
+## Dirección de la tanda de Subestación
+
+- **Orquestación:** define hitos, da un encargo concreto a cada autor y revisa arte, mezcla y riesgos al integrar. No sustituye a la revisión técnica.
+- **Dirección musical:** [Señal de guardia](musica.md), un motivo original que añade pulso en oleada y cede ante disparos y avisos. Prueba señal, mezcla, volumen, pausa y vuelta al menú.
+- **Programación, arte y UI:** [Subestación, efectos y recompensas](plan-mapas-y-efectos.md), con rutas y partida separadas de la campaña, modelos y señales a distancia de juego y albaranes de lo que se recibió.
+- **QA independiente:** comprueba el SHA candidato, Web Audio tras un gesto, flujo de sala y build. El trabajo no se aprueba en nombre del propietario.
