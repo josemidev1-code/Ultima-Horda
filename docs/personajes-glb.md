@@ -13,7 +13,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | GLB | Triángulos | Tamaño (bytes) |
 | --- | ---: | ---: |
 | comun.glb | 2 048 | 148 976 |
-| corredor.glb | 2 152 | 149 220 |
+| corredor.glb | 2 032 | 140 212 |
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 516 | 150 580 |
 | operador-0.glb | 3 830 | 256 916 |
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 685 (común), 700 (corredor), 886 (bruto) y 828
+reemplazos del GLB cercano. Sus triángulos son 685 (común), 660 (corredor), 886 (bruto) y 828
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -86,17 +86,21 @@ Bandolera, bolsa con sobre, pelo barrido, dedos largos y calzado desigual
 forman un perfil delgado y adelantado, distinto del común y del farero.
 El aspecto no modifica el alcance, la velocidad ni los ataques.
 
-El GLB cercano pasa de 2.660 a 2.152 triángulos y de 149.576 a 149.220 bytes.
-El lejano pasa de 890 a 700 triángulos, pero el fichero sube de 78.780 a
-81.340 bytes. Ambos mantienen una primitiva, once huesos e idéntico enlace
-y animaciones originales. Regenerar con
-`node scripts/characters/extract.mjs corredor` y
+El tronco inclinado escondía la cara al correr. Se corrigió la inclinación
+de la escultura sobre el pivote, no el esqueleto: las pupilas oscuras sobre
+ámbar, la sonrisa ladeada y el mechón barrido acompañan el avance.
+
+El GLB cercano baja de 2.152 a 2.032 triángulos y de 149.220 a 140.212
+bytes; el lejano, de 700 a 660 triángulos y de 81.340 a 77.628 bytes.
+Se mantienen una primitiva, once huesos e idénticas matrices y animaciones.
+Regenerar con `node scripts/characters/extract.mjs corredor` y
 `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
 
-**Control visual:** en el Muelle, con la misma orientación de perfil, cámara
-y fase de Run al 30 %, se mantuvieron 29 llamadas en FPS (16.948 → 15.932
-triángulos del cuadro) y 37 en táctica (15.952 → 15.572). A 4,70 casillas se
-distingue la postura y desde arriba destacan la bolsa y el calzado.
+**Control visual:** en el Muelle, (12,5; 11,5), rumbo −0,20 rad y Run al
+30 %, se compararon las dos mallas sobre el mismo esqueleto. En primera
+persona a 4,70 casillas, FOV 72°, 34 llamadas (19.412 → 19.172 triángulos);
+en táctica, 43 llamadas (23.608 → 23.528 triángulos). Es una toma con un solo
+zombi; no mide una partida completa.
 
 
 ### Hinchado evacuado: volumen y señal desde arriba

@@ -197,7 +197,11 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
   const first=m.parts.length;
   const p=zombieProfiles[kind], [x,y,z]=p.head, skin=zombieColors[kind];
   m.shape(shell(headLines[kind],p.square,kind==='comun'?10:12),skin,[0,0,0],p.head);
-  const brow=kind==='corredor'?0x994154:0x887444;
+  // Una curva de pocos aros sirve para párpados, pupilas y mentón; los
+  // contornos están esculpidos, no requieren un material ni textura extra.
+  const soft = (c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
+    m.shape(shell([[-.48,0,.23,.23],[0,0,.51,.51],[.48,0,.24,.24]],.91,sides),
+      c,at,size,angle);
   if(kind==='bruto') {
     // Casco de farero partido en diagonal. Un único ojo, bajo una gran lente
     // de calibración inclinada hacia arriba, se lee desde el patio y desde FPS.
@@ -227,11 +231,6 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
   }
   if(kind==='comun') {
     // El operario mira de reojo: las cuencas siguen el giro de las sienes.
-    // Una curva de pocos aros sirve para párpados, pupilas y mentón; los
-    // contornos están esculpidos, no requieren un material ni textura extra.
-    const soft = (c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
-      m.shape(shell([[-.48,0,.23,.23],[0,0,.51,.51],[.48,0,.24,.24]],.91,sides),
-        c,at,size,angle);
     const hair=0x393042;
     m.shape(shell([[0,-.10,.49,.48],[.18,-.13,.53,.49],[.56,-.19,.43,.41],[.75,-.18,.18,.23]],.84,8),
       hair,[-x*.055,y*.27,z*.015],[x,y*.51,z],[.31,.04,-.20]);
@@ -262,25 +261,24 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     return;
   }
   if(kind==='corredor') {
-    // Cara estrecha y despejada. Pelo barrido hacia atrás y sienes rasuradas;
-    // la expresión no depende de gafas gigantes ni de un visor luminoso.
+    // El mensajero mira al frente aun cuando corre con el tronco vencido.
+    // La mirada oblicua y el flequillo siguen la diagonal de la bandolera.
     m.shape(shell([[0,-.08,.45,.44],[.28,-.20,.53,.45],[.70,-.34,.40,.32],[.92,-.44,.15,.13]],.82,8),
-      0x563647,[-x*.08,y*.18,0],[x*1.04,y*.43,z*1.10],[.09,0,-.17]);
+      0x4c263f,[-x*.08,y*.18,0],[x*1.04,y*.43,z*1.10],[.09,0,-.17]);
     for(const side of [-1,1]){
-      const zz=z*.24*side;
-      m.beam(0x6a4148,[-x*.35,y*.29,z*.38*side],[x*.21,y*.19,z*.47*side],.047,.031,6);
-      m.beam(0x915c56,[x*.14,y*.135,z*.47*side],[x*.019,-y*.07,z*.51*side],.023,.018,5);
-      m.oval(0xc4856d,[-x*.07,y*.03,z*.48*side],[.069,.081,.037],[side*.21,0,-.15]);
-      m.oval(0x784954,[x*.44,y*.085,zz],[.073,.068,.107],[side*.12,side*.26,0]);
-      m.beam(0xffdb9c,[x*.55,y*.08,zz*.55],[x*.52,y*.12,zz*1.42],.015,.019,5);
-      m.beam(brow,[x*.55,y*.11,zz*.45],[x*.44,y*.22,zz*1.5],.022,.028,5);
-      m.beam(0xbb7868,[x*.32,-y*.05,zz*1.8],[x*.56,-y*.13,zz*.87],.025,.018,6);
+      const zz=z*.25*side;
+      m.beam(0x653247,[-x*.35,y*.29,z*.38*side],[x*.21,y*.19,z*.47*side],.047,.031,5);
+      soft(0xd07158,[-.021,.001,.131*side],[.061,.086,.041],[.3*side,0,-.3],5);
+      soft(0x482337,[.137,.023,zz],[.11,.117,.146],[-side*.47,-side*.27,.04]);
+      soft(0xffde86,[.165,.025,zz],[.089,.075,.123],[-side*.48,-side*.27,.04]);
+      soft(0x392136,[.204,.023,zz*.91],[.034,.058,.031],[-side*.14,0,.15],5);
+      m.beam(0x62223a,[.171,.051,zz*.33],[.121,.099,zz*1.99],.022,.013,5);
     }
-    m.beam(0xd99575,[x*.45,y*.13,-.004],[x*.68,-y*.07,.003],.022,.028,6);
-    m.shape(shell([[0,.16,.34,.37],[.36,.18,.55,.49],[.80,.01,.48,.40],[1,-.23,.29,.26]],.77,7),
-      0xc48171,[x*.48,-y*.46,.004],[x*.55,y*.27,z*.83],[.07,0,.14]);
-    m.beam(0x4c3542,[x*.63,-y*.22,-z*.28],[x*.72,-y*.31,z*.24],.018,.032,5);
-    m.box(0xf4d4a0,[x*.72,-y*.25,.008],[.024,.018,.062],[.17,0,.14]);
+    soft(0xf38161,[.179,-.013,.002],[.117,.102,.069],[.12,.08,-.41],6);
+    soft(0xd56952,[.154,-.108,.008],[.166,.107,.232],[-.12,.14,.12]);
+    soft(0x452236,[.184,-.081,.002],[.115,.077,.201],[-.21,0,.08]);
+    m.beam(0xffdc9e,[.231,-.083,-.059],[.235,-.064,.057],.011,.016,5);
+    m.beam(0xffe6b2,[.23,-.051,.045],[.235,-.089,.049],.014,.003,4);
   }else{
     // Mejillas infladas desiguales y labios fruncidos: la expresión se lee
     // como aire contenido, sin gore, accesorios médicos ni ojos luminosos.
@@ -300,8 +298,8 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
   }
   if(kind==='corredor') {
     // Mechones largos agrupan el contrapeso visual de la cara adelantada.
-    m.beam(0x643749,[-x*.01,y*.48,z*.07],[-x*.53,y*.57,z*.12],.049,.030,5);
-    m.beam(0x783c4a,[-x*.50,y*.56,z*.12],[-x*.86,y*.44,z*.15],.030,.006,5);
+    m.beam(0x87314b,[x*.26,y*.32,z*.07],[-x*.52,y*.68,z*.06],.067,.044,6);
+    m.beam(0xc14b50,[-x*.50,y*.68,z*.06],[-x*1.03,y*.51,z*.05],.044,.003,5);
   } else {
     // Un mechón de náufrago cae por una sien, no un casco ni una corona.
     m.oval(0x776a4b,[-x*.19,y*.34,z*.16],[x*.68,y*.24,z*.73],[.34,0,-.22]);
@@ -310,7 +308,7 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
   }
   // Reducir el volumen del cráneo, no el pivote: deja leerse el cuello y los
   // hombros en plena carrera sin cambiar huesos, tiempos ni anclajes.
-  if(kind==='corredor')for(const geo of m.parts.slice(first))geo.scale(.88,.82,.92);
+  if(kind==='corredor')for(const geo of m.parts.slice(first))geo.scale(.88,.82,.92).rotateZ(.36);
 
 }
 
