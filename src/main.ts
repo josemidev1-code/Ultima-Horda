@@ -137,7 +137,8 @@ function showMenu(message = '') {
   paused = false;
   waitingLobby = false;
   input.unlock();
-  if (!progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
+  if (!MAPAS.some(m => m.id === sel.mapa)) sel.mapa = MAPAS[0].id;
+  if (!NIVELES.some(l => l.n === sel.nivel) || !progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
   setMenuBackground();
   const maps = MAPAS.map((m) => {
     const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
@@ -206,6 +207,7 @@ function showMenu(message = '') {
       sel.nivel = Number(b.dataset.lvl);
       saveSel();
       showMenu();
+      document.querySelector<HTMLButtonElement>('.lvl[aria-pressed="true"]')?.focus({ preventScroll: true });
     });
   const msg = s.querySelector<HTMLElement>('#msg')!;
   const code = s.querySelector<HTMLInputElement>('#code')!;

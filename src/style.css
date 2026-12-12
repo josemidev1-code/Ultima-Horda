@@ -1079,3 +1079,5 @@ body {
 @media (min-width:540px) and (max-width:760px) {
   .mission-menu .maps {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
+
+.mission-menu .mapcard { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; }
