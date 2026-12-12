@@ -149,7 +149,7 @@ function showMenu(message = '') {
     const rec = progress.get(cur.id, l.n);
     const st = progress.stars(cur.id, l.n);
     const sub = !open
-      ? `Consigue ${progress.NEEDED[l.n]} ★ en ${NIVELES[l.n - 2].nombre}`
+      ? `Consigue ${progress.NEEDED[l.n]} ${progress.NEEDED[l.n] === 1 ? 'estrella' : 'estrellas'} en ${NIVELES[l.n - 2].nombre}`
       : rec.win
         ? '¡Superado! 30/30'
         : rec.best
@@ -167,7 +167,7 @@ function showMenu(message = '') {
       <div class="mapdesc"><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
-      <div class="stars-help">★ oleada 10 · ★★ oleada 20 · ★★★ las 30. Las estrellas desbloquean el siguiente nivel.</div>
+      <div class="stars-help">1 estrella: oleada 10 · 2: oleada 20 · 3: las 30. Las estrellas desbloquean el siguiente nivel.</div>
       <button class="btn" id="local">Jugar en local</button>
       ${import.meta.env.DEV ? reboteMenu() : ''}
       <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
