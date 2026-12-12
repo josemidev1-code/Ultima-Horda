@@ -31,3 +31,15 @@ Para promover alguna novedad a campaña, medir rutas, coste de oportunidad,
 equilibrio y estado compartido por código. No confundir un ensayo local con
 Supabase entre equipos. Mantener R6 (200 llamadas / 300.000 triángulos),
 probar el HUD estrecho con teclado/toque e integrar solo con QA independiente.
+
+## Cómo probar el primer lote
+
+1. Abre menú, vestíbulo, HUD, mejora, pausa y final. Los niveles bloqueados
+   explican su requisito con texto; en construcción, compara las siete
+   siluetas de la barra y el aviso de saldo.
+2. En [Estación de bombeo](estacion-bombeo.md), alterna ambas cámaras y defiende
+   la radio central mirando a los dos accesos enfrentados.
+3. En el [banco de Guardaagujas](../herramientas/laboratorio-agujas/README.md)
+   compara no intervenir, cortar ambas señales gratis y comprar la Baliza
+   por 15 una sola vez. La demora medida es la llegada inicial, no una
+   victoria ni un efecto de daño. El señalero es un personaje fijo del banco.
