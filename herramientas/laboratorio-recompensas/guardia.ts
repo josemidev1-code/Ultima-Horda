@@ -17,7 +17,7 @@ const cfg:GameConfig={...CONFIG,
     {grupos:[{tipo:'comun',cantidad:2},{tipo:'corredor',cantidad:2}],intervalo:.7},
     {grupos:[{tipo:'comun',cantidad:2},{tipo:'bruto',cantidad:1},{tipo:'corredor',cantidad:2}],intervalo:.6},
   ]}};
-export interface Guardia { game:Game; pendiente:number|null; ultimo:{oleada:number;opcion:Opcion}|null; arrancada:boolean }
+export interface Guardia { game:Game; pendiente:number|null; ultimo:{oleada:number;opcion:Opcion|'cedida'}|null; arrancada:boolean }
 export function crearGuardia():Guardia{
   const game=new Game(cfg,42);game.addPlayer('guardia',0);
   game.state.radioHp=game.state.radioMax-60; // puesto averiado al iniciar el escenario
@@ -39,7 +39,8 @@ export function ganancias(e:Guardia){
   const s=e.game.state,a=s.players[0].ammo;
   return {cartuchos:Math.max(0,Math.min(VALOR.cartuchos,TOPES.cartuchos-a.escopeta)),
     cohetes:Math.max(0,Math.min(VALOR.cohetes,TOPES.cohetes-a.bazuca)),
-    radio:Math.max(0,Math.min(VALOR.radio,s.radioMax-s.radioHp)),chatarra:VALOR.chatarra};
+    radio:Math.max(0,Math.min(VALOR.radio,s.radioMax-s.radioHp)),
+    chatarra:s.scrap<PUESTOS.filter(c=>!e.game.pieceAt(c.x,c.y)).length*e.game.cfg.piezas.pinchos.coste?VALOR.chatarra:0};
 }
 export function cobrarAlijo(e:Guardia,oleada:number,opcion:Opcion){
   const s=e.game.state;
@@ -48,7 +49,7 @@ export function cobrarAlijo(e:Guardia,oleada:number,opcion:Opcion){
   switch(opcion){
     case 'municion':if(!g.cartuchos&&!g.cohetes)return false;a.escopeta+=g.cartuchos;a.bazuca+=g.cohetes;break;
     case 'reparacion':if(!g.radio)return false;s.radioHp+=g.radio;break;
-    case 'chatarra':s.scrap+=g.chatarra;break;
+    case 'chatarra':if(!g.chatarra)return false;s.scrap+=g.chatarra;break;
     default:return false;
   }
   e.pendiente=null;e.ultimo={oleada,opcion};return true;
@@ -58,4 +59,11 @@ export function montarPinchos(e:Guardia){
   if(e.pendiente!==null||e.arrancada||e.game.state.phase!=='preparacion')return false;
   const p=PUESTOS.find(c=>!e.game.pieceAt(c.x,c.y));
   return !!p&&e.game.apply({t:'construir',slot:0,kind:'pinchos',cx:p.x,cy:p.y}).ok;
+}
+
+// Sin canje disponible no se inventa una cuarta recompensa ni se bloquea la siguiente ronda.
+export function cederSinBeneficio(e:Guardia,n:number){
+  if(e.pendiente!==n||e.game.state.wave!==n||e.game.state.phase!=='preparacion')return false;
+  const g=ganancias(e);if(g.cartuchos||g.cohetes||g.radio||g.chatarra)return false;
+  e.pendiente=null;e.ultimo={oleada:n,opcion:'cedida'};return true;
 }

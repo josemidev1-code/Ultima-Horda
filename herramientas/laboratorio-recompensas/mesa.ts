@@ -1,4 +1,4 @@
-import {crearGuardia,avanzarGuardia,iniciarOleada,cobrarAlijo,ganancias,montarPinchos,PUESTOS,type Opcion} from './guardia';
+import {crearGuardia,avanzarGuardia,iniciarOleada,cobrarAlijo,cederSinBeneficio,ganancias,montarPinchos,PUESTOS,type Opcion} from './guardia';
 import type {WeaponKind} from '../../src/config';
 if(!import.meta.env.DEV)throw Error('Solo disponible en desarrollo');
 const el=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
@@ -32,10 +32,12 @@ function dibujar(){
   if(mostrado>0){
     soltar();const n=mostrado,b=ganancias(e);el('titulo-alijo').textContent='Alijo ganado · oleada '+n;
     el('opciones').replaceChildren();const opciones:[Opcion,string,string,boolean][]=[
-      ['municion','Munición','+'+b.cartuchos+' cartuchos · +'+b.cohetes+' cohetes',!!(b.cartuchos||b.cohetes)],
-      ['reparacion','Soldadura','+'+b.radio+' de radio',b.radio>0],['chatarra','Chatarra','+'+b.chatarra+' · dos filas de pinchos',true]];
+      ['municion','Munición','+'+b.cartuchos+' cartuchos · +'+b.cohetes+(b.cohetes===1?' cohete':' cohetes'),!!(b.cartuchos||b.cohetes)],
+      ['reparacion','Soldadura','+'+b.radio+' de radio',b.radio>0],['chatarra','Chatarra','+'+b.chatarra+' · pinchos a 25',b.chatarra>0]];
     for(const [id,nombre,sub,activo] of opciones){const b=document.createElement('button');b.type='button';b.disabled=!activo;b.textContent=nombre;const nota=document.createElement('small');nota.textContent=activo?sub:'Sin beneficio: completo';b.append(nota);b.onclick=()=>{if(cobrarAlijo(e,n,id)){avisar('Entrega recibida: '+nombre+'. Prepara la siguiente oleada.');dibujar();btn('inicio').focus();}};el('opciones').append(b);}
-    el('titulo-alijo').focus();avisar('Has ganado una entrega. Elige antes de continuar.');
+    const llena=opciones.every(o=>!o[3]);
+    if(llena){const c=document.createElement('button');c.textContent='Continuar sin entrega';c.onclick=()=>{if(cederSinBeneficio(e,n)){avisar('Puesto abastecido. Entrega cedida.');dibujar();btn('inicio').focus();}};el('opciones').append(c);}
+    el('titulo-alijo').focus();avisar(llena?'Puesto completamente abastecido. Puedes continuar sin entrega.':'Has ganado una entrega. Elige antes de continuar.');
   }
  }
  if(fin){btn('inicio').disabled=true;soltar();}

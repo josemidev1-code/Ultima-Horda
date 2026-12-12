@@ -6,7 +6,7 @@ Al despejar las oleadas 1 y 2, el puesto recibe **una sola entrega para la sigui
 
 - **Munición:** hasta 6 cartuchos y 1 cohete, con capacidad de ensayo de 12 cartuchos / 2 cohetes. No sustituye la pistola infinita; se usa directamente en las armas de Game. Aquí no se regala munición automática al pasar de ronda.
 - **Soldadura:** recupera hasta 80 puntos sin sobrepasar el máximo. El puesto comienza con 60 de daño, así que el beneficio real se ve ya en la primera elección.
-- **Chatarra:** 50 al fondo de la guardia. Se pueden invertir en dos filas de pinchos reales, a 25 cada una, o reservarlas para el siguiente descanso.
+- **Chatarra:** 50 al fondo de la guardia. Se pueden invertir en dos filas de pinchos reales, a 25 cada una, o reservarlas para el siguiente descanso. Si ya puedes pagar todos los puestos libres o ambos están construidos, no se ofrece más chatarra.
 
 La pantalla muestra la ganancia efectiva y desactiva paquetes que no aportan nada. El autor local de la partida solo consume el alijo activo con el número de la oleada que se acaba de superar. Los intentos repetidos o de una oleada anterior no pagan nada. Son valores de **prototipo**, no la economía de campaña. No se ha implementado persistencia, autoridad distribuida ni entrega garantizada tras desconexión.
 
