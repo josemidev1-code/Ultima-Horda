@@ -99,7 +99,7 @@ test('la partida solo inicia audio con gesto y la música sigue pausa, mute y sa
   await page.locator('#resume').click();
   await expect.poll(audio).toBeGreaterThan(0.001);
   await page.locator('#pauseSwitch').click();
-  await page.getByRole('button', { name: 'Menú principal' }).click();
+  await page.locator('#leaveMatch').click();
   await expect(page.getByRole('button', { name: 'Jugar en local' })).toBeVisible();
   await comprobarSilencio();
   expect(errors).toEqual([]);
