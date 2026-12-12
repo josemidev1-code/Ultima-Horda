@@ -212,20 +212,34 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
         const x=.38*Math.cos(a),z=.38*Math.sin(a);
         s.box(iron,[x,.085,z],[.16,.13,.16],[0,a,0]);
       }
-      // Carrete cerámico entre dos bridas: un perfil de bobina, sin puntas.
-      s.cylinder(0x608193,[0,.215,0],.17,.23,.26,8);
-      s.cylinder(0xe4c695,[0,.31,0],.26,.21,.08,8);
-      s.cylinder(0x33465a,[0,.359,0],.15,.18,.035,8);
+      // Carrete de la emisora: los dos brazos de latón abrazan las bridas
+      // pero dejan despejado el devanado. La loseta sigue siendo transitable.
+      // Aislante mate y rebordes duros. Las bridas cierran el núcleo:
+      // no se dibujan las dos tapas ocultas detrás del metal.
+      s.shape(new THREE.CylinderGeometry(.166,.183,.196,6,1,true),0x182439,[0,.222,0],[1,1,1]);
+      s.cylinder(0x8498ad,[0,.139,0],.245,.264,.05,8);
+      s.cylinder(0xc3d7e3,[0,.315,0],.249,.217,.047,8);
+      s.cylinder(0x202e3d,[0,.344,0],.187,.209,.029,8);
       for(const lado of [-1,1]) {
-        s.box(0xd7b781,[lado*.28,.135,0],[.12,.13,.18],[0,0,-lado*.38]);
-        s.box(iron,[lado*.115,.33,0],[.075,.13,.095]);
+        s.box(0xc76331,[lado*.326,.213,0],[.102,.277,.167],[0,0,-lado*.21]);
+        s.box(0xefaa49,[lado*.3,.341,0],[.192,.076,.184],[0,0,-lado*.12]);
+        // Tornillo hexagonal con ranura oscura, visible también desde arriba.
+        s.cylinder(0xd5dfe6,[lado*.323,.38,0],.052,.057,.024,6);
+        s.box(0x213040,[lado*.323,.393,0],[.073,.003,.018],[0,lado*.42,0]);
       }
     }),bo('anillos-de-induccion',s=>{
-      // El anillo exterior sigue marcando la placa en planta. Las vueltas
-      // elevadas dan una firma continua también cuando se mira a ras del suelo.
-      s.ring(0x69acff,[0,.128,0],.305,.03);
-      for(const [radio,y] of [[.205,.18],[.183,.245]])
-        s.cylinder(0x76caff,[0,y,0],radio,radio+.01,.034,10);
+      // El mismo lote luminoso marca la base y dibuja un único cable continuo,
+      // que termina en una espiral sobre la tapa.
+      s.shape(new THREE.TorusGeometry(.305,.032,3,12),0x579eff,[0,.128,0],[1,1,1],[Math.PI/2,0,0]);
+      const puntos:THREE.Vector3[]=[];
+      for(let i=0;i<=24;i++) {
+        const a=i*Math.PI/4, t=Math.max(0,(i-16)/8);
+        const r=i<14 ? .203 : i<=16 ? .251 : .205-.16*t;
+        const y=i<14 ? .18+.0078*i : i<16 ? .283+.045*(i-14) : .374;
+        puntos.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+      }
+      const cable=new THREE.CatmullRomCurve3(puntos);
+      s.shape(new THREE.TubeGeometry(cable,24,.023,3,false),0x68ebff,[0,0,0],[1,1,1]);
     },true));
   }
   return g;
