@@ -5,7 +5,7 @@ import {CONFIG} from '../../../src/config.ts';
 import {crearCheckpoint,restaurarCheckpoint} from '../../../src/sim/checkpoint.ts';
 import {abrirRegistro} from '../mandato/registro.mjs';
 
-const sala='ABCDE', partida='recibo-game-v1', ids=['jugador-A','jugador-B'];
+const sala='ABCDE', ids=['jugador-A','jugador-B'];
 const entero=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exacto=(o,ks)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
 const clk=(g,i)=>g.step(1/60,{[ids[0]]:{mx:i%120<60?1:-1,my:0,aim:(i%90)/30,shoot:i%10<3,weapon:'pistola'}});
@@ -35,7 +35,7 @@ async function registroActual(dbname){
   try{return await new Promise((ok,no)=>{const tx=db.transaction('mandatos','readonly'),r=tx.objectStore('mandatos').get(sala);
     tx.oncomplete=()=>ok(r.result);tx.onabort=()=>no(tx.error);});}finally{db.close();}
 }
-export async function conAutoridad(nombre,id,fn){
+export async function conAutoridad(nombre,id,fn,partida='recibo-game-v1'){
   return navigator.locks.request(nombre,{ifAvailable:true},async lock=>{
     if(!lock)return {error:'ocupada'};
     const reg=await abrirRegistro(nombre);
@@ -46,7 +46,7 @@ export async function conAutoridad(nombre,id,fn){
         return r;
       };
       return await fn({
-        iniciar:()=>reg.iniciar(sala,partida,id,'doc-B',{v:1,juego:crearCheckpoint(inicio()),ultimos:[null,null]}),
+        iniciar:(suplente='doc-B')=>reg.iniciar(sala,partida,id,suplente,{v:1,juego:crearCheckpoint(inicio()),ultimos:[null,null]}),
         reclamar:async()=>{const r=await registroActual(nombre);return r?.partida===partida&&!!await reg.reclamar(r,id);},
         compra:async(emisor,q,corte)=>{
           const slot=ids.indexOf(emisor);if(slot<0||!validarOrden(q))return {error:'orden'};

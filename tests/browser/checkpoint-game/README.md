@@ -82,3 +82,26 @@ Esto no implementa recibos en el protocolo de campaña, no autentica clientes
 remotos, no sustituye al servidor ni demuestra recuperación tras corte eléctrico
 o pérdida del perfil. Sigue siendo un ensayo del mismo origen con dos identidades
 conocidas, no una garantía de entrega exactamente una vez por WAN.
+
+### Reintento por canal local al faltar el acuse
+
+Ejecuta la orden inicial con `-g BroadcastTransport`. En dos pestañas del mismo
+perfil, Playwright solo reparte el nombre de una sala de prueba. El invitado
+se presenta con un UUID de documento; el titular lo designa en IndexedDB
+antes de enviar la bienvenida con el UUID de partida. Tanto el saludo como
+la orden de construir viajan por el `BroadcastTransport` de la aplicación,
+en un canal separado. El titular cae una vez confirmado el gasto pero
+antes de enviar su respuesta.
+
+La pestaña invitada no puede reclamar mientras la primera conserve el lock.
+Tras la caída real, la prueba solicita explícitamente el relevo. La pestaña
+superviviente abre otro extremo del canal bajo el nuevo mandato y reenvía
+su orden pendiente. El recibo recuperado es del jugador B: 105 de chatarra,
+una barricada y ninguna escritura extra. Se inyectan una orden y un acuse
+de la época anterior, un acuse de otra partida y otro de distinta celda;
+el cliente tampoco aplica dos veces una respuesta válida duplicada.
+
+Es un adaptador de ensayo con dos documentos de confianza y un único pedido,
+no una sesión jugable ni detección automática de caídas. Después del corte
+los dos extremos residen en la misma pestaña. No se prueba autenticación,
+la pérdida de la pestaña invitada, una red entre equipos ni Supabase.
