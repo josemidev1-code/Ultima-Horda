@@ -22,3 +22,5 @@ Rebotador experimental: escultura, máscara y arnés originales generados en Ble
 Pistola de campo en primera persona: geometría original y dial en `src/render/pistolaDeCampo.ts`, sin imágenes ni modelos de terceros. Solo cambia la representación, no la simulación.
 
 Bobina ralentizadora: volumen de carrete original generado por Three.js en `src/render/models.ts`; conserva los lotes y el fantasma de colocación. Sin texturas ni mallas de terceros.
+
+- Plato esmaltado de la antena de la estación: geometría procedural y colores originales del proyecto en `makeRadio`; sin texturas, marcas ni modelos de terceros.

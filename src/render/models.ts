@@ -310,10 +310,42 @@ export function makeRadio() {
       s.beam(0xb0a197,[x,1.28,z],[-.40,3.55,-.39],.022,.018,5);
     }
     s.beam(steel,[-.4,4.28,-.38],[-.4,5.22,-.38],.051,.023);
-    // Rastrillo apuntando en diagonal: forma de flecha legible en la cubierta.
-    s.beam(copper,[-.78,4.53,-.70],[.07,4.68,.04],.046);
-    for(const [x,y,z,l] of [[-.67,4.55,-.60,.31],[-.46,4.60,-.42,.23],[-.23,4.64,-.22,.16]])
-      s.beam(steel,[x-l,y,z+l],[x+l,y,z-l],.036);
+    // Plato esmaltado de campaña: dos caras opacas y un borde continuo, en
+    // el lote ya existente. El envés tiene gajos azulados y tres nervaduras.
+    type Punto=[number,number,number];
+    const n=12, centro:Punto=[-.37,3.98,-.28];
+    const punto=(r:number,t:number,d:number):Punto=>{
+      const u=r*Math.cos(t),v=r*Math.sin(t);
+      return [centro[0]+u*.8-v*.27+d*.5367,centro[1]+v*.893+d*.45,
+        centro[2]-u*.6-v*.36+d*.7156];
+    };
+    const vert:number[]=[],tri=(a:Punto,b:Punto,c:Punto)=>vert.push(...a,...b,...c);
+    const capas=[[.09,.025],[.36,.063],[.64,.177]] as const;
+    for(const espalda of [false,true]) {
+      for(let i=0;i<n;i++){
+        const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;
+        const h=espalda?-.046:0;
+        const cara=(a:Punto,b:Punto,c:Punto)=>espalda?tri(a,c,b):tri(a,b,c);
+        cara(punto(0,t,h),punto(.09,t,.025+h),punto(.09,q,.025+h));
+        for(let j=1;j<capas.length;j++){
+          const [r,d]=capas[j-1],[R,D]=capas[j];
+          const a=punto(r,t,d+h),b=punto(R,t,D+h),c=punto(R,q,D+h),e=punto(r,q,d+h);
+          cara(a,b,c);cara(a,c,e);
+        }
+        if(espalda){
+          const a=punto(.64,t,.131),b=punto(.64,q,.131),c=punto(.64,q,.177),e=punto(.64,t,.177);
+          tri(a,b,c);tri(a,c,e);
+        }
+      }
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vert,3));
+      g.computeVertexNormals();s.shape(g,espalda?0x527b81:0xf2d597,[0,0,0],[1,1,1]);vert.length=0;
+    }
+    for(const t of [.5,2.6,4.7]){
+      s.beam(deep,punto(.07,t,-.03),punto(.58,t,.095),.030,.020,5);
+      s.beam(0xb67848,punto(.54,t,.144),punto(.04,t,.47),.019,.016,5);
+    }
+    s.beam(0x466573,punto(0,0,.427),punto(0,0,.535),.065,.084,8);
+
   }));
   const panel=batch('pantallas-de-emision',s=>{
     s.box(0x81edcf,[.89,.79,-.41],[.045,.24,.38]);
