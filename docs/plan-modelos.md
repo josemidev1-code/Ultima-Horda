@@ -2,6 +2,8 @@
 
 **Dirección:** cartoon propio de la emisora y sus alrededores. Primero una silueta que se lea al jugar; después dos o tres detalles grandes que expliquen quién es el personaje o para qué sirve el objeto. Un elemento demasiado pequeño para distinguirlo a distancia no cuenta como mejora. No se aumenta el recuento de armas, defensas o enemigos por cambiar sus modelos.
 
+**Acabado:** cartoon sin aspecto de plastilina. La ropa tiene paneles, pliegues y costuras legibles; el metal, cantos y desgaste localizado; la goma, un perfil mate diferenciado. En caras, partir de planos del rostro y párpados integrados en vez de superponer bolitas. No añadir piezas por rellenar: comparar desde cámara de juego y quitar cualquier detalle que solo se vea en un acercamiento extremo.
+
 | Familia de campaña | Piezas por revisar | Qué debe poder leerse jugando |
 | --- | --- | --- |
 | Zombis | Común, corredor, bruto, hinchado | Identidad por postura y silueta, cara expresiva sin depender del color, estados claros al correr, atacar y caer. |
