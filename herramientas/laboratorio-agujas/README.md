@@ -7,3 +7,7 @@ Cada tanda arranca de una copia independiente del mismo trazado, con exactamente
 Prueba: `npm test -- tests/guardaagujas.test.ts`. A 60 Hz en este trazado, la vía directa tarda 538 ticks (8,97 s) y la larga 753 (12,55 s): 3,58 s adicionales hasta el primer contacto. Cortar ambos avisos conserva los 15 de chatarra; la compra temprana obtiene el mismo tiempo sin temporizar el segundo corte. El saldo sobrante no otorga premios en este banco. Los tiempos no son medidas de dificultad humana ni balance de campaña.
 
 Dibujo SVG, interfaz y señalero originales, sin imágenes ni audio externos.
+
+**Maqueta 3D opcional.** El botón situado sobre el esquema alterna la vista sin reiniciar la tanda. El brazo y la palanca distinguen aviso y corte; la baliza se ve al pie de la señal. Ambos comunes muestran las posiciones de Game. Si WebGL no está disponible o se pierde, el turno sigue en el esquema 2D con los mismos botones. El cambio no afecta las dos rutas, su coste ni sus tiempos.
+
+Comprobación de navegador con Chromium instalado: `node tests/browser/maqueta/smoke.mjs` desde la raíz, sin servidor previo. Acepta `PLAYWRIGHT_CHROMIUM_EXECUTABLE` y la carpeta opcional `MAQUETA_CAPTURAS`; abre un servidor local en 4234 solo durante la prueba.
