@@ -14,6 +14,9 @@ la entrega automática de chatarra por una elección entre **abastecer armas**,
 gana antes de elegir. Se entrega una sola opción, no se puede cobrar dos veces
 y perder no da premio. Los valores del ensayo no son balance de campaña.
 
+[Abrir el laboratorio local y ver cómo probarlo](../herramientas/laboratorio-recompensas/README.md).
+Es un puesto de tres oleadas abreviadas que usa `Game`, no la campaña.
+
 Una vez probado que las tres opciones resultan útiles en situaciones distintas,
 se evaluará un premio especial al superar un asedio. No se premiará repetir
 oleadas ni se añadirán cajas aleatorias, compras o monedas permanentes.
@@ -29,6 +32,8 @@ silueta, el sonido y el efecto jugable, no solo en el color:
 | Escopeta de guardia | Control de un paso estrecho y combate cercano; no es la opción para el otro extremo del mapa. |
 | Modelo III | Respuesta contra un grupo; la munición escasa hace que importe cuándo usarla. |
 | Clavadora Eco, concepto en laboratorio | Una herramienta ficticia de control de un carril. El disparo inicial y su efecto posterior deben leerse por separado. |
+
+**Modelo III:** pulsa **3** en primera persona. La ventanilla indica **III** con reserva, **!** con la última carga y **×** al agotarse. El HUD sigue mostrando la cantidad exacta. No cambia el daño, las reservas ni la vista táctica.
 
 Primero, comprobar que los distintos efectos son legibles en una oleada real.
 Después, si Eco aporta una decisión que no existe ya, medir el efecto en el
