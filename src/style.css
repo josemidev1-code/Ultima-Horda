@@ -1001,3 +1001,7 @@ body {
 @media (min-width: 761px) and (min-height: 431px) {
   .field-kit { bottom: 112px; }
 }
+@media (max-width: 380px) {
+  .slot .key { left: 0; padding: 0 1px; }
+  .slot .budget-badge { padding: 0 1px; font-size: 9px; }
+}
