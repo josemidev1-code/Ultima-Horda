@@ -43,3 +43,5 @@ Bobina ralentizadora: volumen de carrete original generado por Three.js en `src/
 Mochila con eslinga de la operadora de rescate: escultura original en `src/render/operators.ts`, exportada con el mismo guion de Blender y sin texturas ajenas.
 
 Señal de guardia: motivo, acompañamiento y síntesis Web Audio originales en `src/musica.ts`, sin grabaciones ni muestras externas.
+
+Postales vectoriales de los cuatro mapas: ilustración original del proyecto, trazados SVG en `src/ui/postalMapa.ts`, sin recursos externos. El Guardaagujas de la maqueta DEV se compone de geometría procedural original en el laboratorio de agujas.

@@ -43,3 +43,17 @@ probar el HUD estrecho con teclado/toque e integrar solo con QA independiente.
    compara no intervenir, cortar ambas señales gratis y comprar la Baliza
    por 15 una sola vez. La demora medida es la llegada inicial, no una
    victoria ni un efecto de daño. El señalero es un personaje fijo del banco.
+
+## Segunda pasada: postales y maqueta
+
+En el menú, las cuatro postales son ilustraciones de orientación, no el mapa
+jugable. Seleccionar una tarjeta muestra el plano real y el resumen
+de mapa/nivel junto a **Jugar en local** y **Crear sala**. En el vestíbulo se
+puede copiar el código sin cambiar de pantalla; anfitrión e invitado conservan
+los mismos controles.
+
+En el banco DEV de [Guardaagujas](../herramientas/laboratorio-agujas/README.md)
+se puede alternar entre **Esquema 2D** y **Maqueta 3D**. Ambos observan el mismo
+turno: la luz y la palanca comunican el aviso, y las figuras siguen la ruta
+que ya mueve el simulador. La maqueta no crea enemigos, no cambia el coste de
+la Baliza ni reinicia el reloj. Si no hay WebGL, permanece disponible el esquema.
