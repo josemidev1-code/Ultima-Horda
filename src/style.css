@@ -699,8 +699,18 @@ body {
 .upgrade-step { display: block; color: var(--sodium); margin-top: 8px; }
 .hitmark {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  color: #ffdd82; font: 700 29px/1 var(--mono); text-shadow: 0 1px 3px #101016;
+  width: 34px; height: 34px; font-size: 0; pointer-events: none;
+  color: #ffdf83;
 }
+/* Dos pares de trazos opuestos: sin depender de un glifo ni cubrir el centro. */
+.hitmark::before, .hitmark::after {
+  content: ''; position: absolute; left: 0; top: 15.5px;
+  width: 8px; height: 3px; border-radius: 1px;
+  background: currentColor;
+  box-shadow: 26px 0 currentColor, 0 0 0 1px #171522, 26px 0 0 1px #171522;
+  transform-origin: 17px 50%; transform: rotate(45deg);
+}
+.hitmark::after { transform: rotate(-45deg); }
 #hud:has(.offer:not(.hidden)) .field-kit { display: none; }
 .help { bottom: 88px; max-height: 66vh; overflow: auto; }
 .screen { place-items: safe center; }
