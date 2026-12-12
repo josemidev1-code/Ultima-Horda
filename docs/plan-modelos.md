@@ -20,3 +20,10 @@ El Rebotador y el Conmutador se revisan aparte si avanzan hacia campaña. Los mo
 2. **Animación y uso:** comprobar el objeto o personaje en juego, no solo en el visor. En personajes, comprobar movimiento, giro, reacción, muerte y cambio de LOD; en defensas, comparar previsión, colocación y uso.
 3. **Presupuesto:** comparar bytes, triángulos y llamadas, y repetir el pico de Muelle con 123 zombis y los GLB activos después de integrar. Los umbrales de R6 son 200 llamadas y 300.000 triángulos. Chromium software no acredita FPS físicos.
 4. **Entrega:** fuente reproducible y licencia en `CREDITOS.md`; cambios en rama aislada, `npm test`, `npm run build` y revisión independiente antes de publicar en el PR. Arte no cambia reglas, rutas, colisión ni autoridad del anfitrión.
+
+## Comprobar la segunda pasada
+
+- En **Muelle**, observa al común en primera persona a dos distancias: peto de taller, hebilla, bolsillo y botas diferenciadas. Compara los rostros del corredor, hinchado y bruto mientras sus poses conservan su función. En cooperativo, mira la mochila con cuerda de la rescatista y el arnés del técnico de frente y por detrás.
+- Equipa la **bazuca** con **3** y compara ambas cámaras con **C**. Coloca una bobina con **6**: cable, aislante, tornillos y bridas son visuales; no cambian su efecto, coste ni área.
+- En **Gasolinera** y **Hospital** revisa el cupé y las camillas desde el carril. Conservan los límites físicos; la línea de visión de construcción solo cambia donde cruza la silueta visual dentro del volumen ya ocupado. El barrido de autor no encontró falsos bloqueos fuera de ese volumen.
+- Esta pasada no certifica el acabado final de todos los props. Sigue pendiente revisar las defensas, armas y decorados que no cambiaron, y probar rendimiento en hardware físico.
