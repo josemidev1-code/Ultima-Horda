@@ -379,20 +379,38 @@ export function makeWeapon(kind: import('../config').WeaponKind) {
       s.box(goma,[0,.003,-.014],[.112,.105,.18]);
       for(const z of [-.26,-.33,-.40]) s.box(metal,[0,.038,z],[.132,.064,.023],[-.15,0,0]);
     } else {
-      // Tambor grande y bandas de taller: lectura de masas, no de componentes.
-      s.oval(0x738a65,[0,.033,-.18],[.237,.235,.96]);
-      s.oval(0x9c9b73,[0,.045,-.53],[.214,.22,.33]);
-      for(const z of [-.46,-.08,.17])
-        s.cylinder(z===-.46?0xcbb273:goma,[0,.036,z],.117,.117,.045,10,[Math.PI/2,0,0]);
+      // Magnetófono III: esmalte de la emisora, asa abierta y bobina de cinta.
+      // El distintivo queda en el extremo visible, no debajo de la ficha del HUD.
+      const petroleo=0x224656, esmalte=0x32908b, coral=0xf47b49, crema=0xffdf9a;
+      s.oval(esmalte,[0,.033,-.18],[.237,.235,.96]);
+      s.oval(petroleo,[0,.045,-.53],[.214,.22,.33]);
+      for(const z of [-.54,-.22,.17])
+        s.cylinder(z===-.54?coral:petroleo,[0,.036,z],.117,.117,.045,10,[Math.PI/2,0,0]);
       s.oval(goma,[0,-.09,.025],[.078,.17,.13],[-.17,0,0]);
-      s.box(0x545e68,[0,.145,-.12],[.095,.025,.155]);
+      s.box(petroleo,[0,.14,-.383],[.118,.029,.204]);
+      s.beam(coral,[-.061,.026,-.57],[-.174,.135,-.54],.018);
+      s.beam(coral,[-.174,.135,-.54],[-.174,.135,-.307],.018);
+      s.beam(coral,[-.174,.135,-.307],[-.078,.048,-.247],.018);
+      // Carrete decorativo de tres calados; sin lectura de munición ni animación.
+      const lado:[number,number,number]=[0,0,Math.PI/2];
+      s.cylinder(petroleo,[-.12,.057,-.411],.083,.083,.045,12,lado);
+      s.cylinder(crema,[-.145,.057,-.411],.069,.069,.009,12,lado);
+      for(let i=0;i<3;i++){
+        const a=i*2*Math.PI/3;
+        s.cylinder(petroleo,[-.151,.057+Math.cos(a)*.038,-.411+Math.sin(a)*.038],.017,.017,.007,6,lado);
+      }
+      s.cylinder(coral,[-.154,.057,-.411],.012,.012,.014,6,lado);
     }
   });
   const marks=batch('distintivo-'+kind,s=>{
     // Una, dos o tres bandas también comunican el hueco de inventario sin depender del tono.
     const count=kind==='pistola'?1:kind==='escopeta'?2:3;
-    const c=count===1?0xffc886:count===2?0xa4ddd4:0xd9c38b;
-    const y=count===1?.079:count===2?.069:.16;
+    if(count===3) {
+      for(const z of [-.315,-.383,-.451])s.box(0xffdf9a,[0,.159,z],[.087,.006,.020],[0,.32,0]);
+      return;
+    }
+    const c=count===1?0xffc886:0xa4ddd4;
+    const y=count===1?.079:.069;
     for(let i=0;i<count;i++)s.box(c,[0,y,-.09-i*.041],[.053,.009,.017],[0,-.27,0]);
   },undefined,true);
   main.castShadow=marks.castShadow=false; g.add(main,marks);

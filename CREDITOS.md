@@ -21,6 +21,8 @@ Rostro del común: volúmenes, mechones y expresión originales de `src/render/z
 
 Rebotador experimental: escultura, máscara y arnés originales generados en Blender con `scripts/characters/rebotador.py`, sin recursos externos. Los GLB y la hoja de poses están fuera de la compilación.
 
+Magnetófono III del tercer hueco: carcasa y carrete decorativo originales en `makeWeapon` de `src/render/models.ts` para primera persona y táctica. Geometría procedural sin archivos externos.
+
 Pistola de campo en primera persona: geometría original y dial en `src/render/pistolaDeCampo.ts`, sin imágenes ni modelos de terceros. Solo cambia la representación, no la simulación.
 
 Faro del espigón sur del Muelle: diseño y geometría procedurales originales en `src/render/faroDeHielo.ts`, sin recursos de terceros.
