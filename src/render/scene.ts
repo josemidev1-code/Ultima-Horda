@@ -1,3 +1,4 @@
+import { reservaDeCinta } from './reservaDeCinta';
 import { maletaDeGuardia } from './maletaDeGuardia';
 import { PistolaDeCampo } from './pistolaDeCampo';
 import { BarrasZombis } from './barrasZombis';
@@ -87,6 +88,7 @@ export class Renderer {
   private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0, fov: 72 };
   private viewmodel = new THREE.Group();
   private viewWeapon: WeaponKind | null = null;
+  private lecturaDeCinta?: (municion:number)=>void;
   private pistolaDeCampo?: PistolaDeCampo;
   private feel = new FirstPersonFeel();
   private systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -355,6 +357,7 @@ export class Renderer {
       }
     });
     w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
+    this.lecturaDeCinta=kind==='bazuca' ? reservaDeCinta(w) : undefined;
     if (kind === 'bazuca') w.position.set(0.06, -0.02, 0.05);
     this.viewmodel.add(w);
   }
@@ -448,6 +451,7 @@ export class Renderer {
       if (mine) {
         this.setViewWeapon(p.weapon);
         this.feel.observeWeapon(p.weapon, p.ammo[p.weapon]);
+        this.lecturaDeCinta?.(p.ammo.bazuca);
       }
     }
     for (const [id, obj] of this.players) if (!seenP.has(id)) (this.scene.remove(obj), this.players.delete(id));
