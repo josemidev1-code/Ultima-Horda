@@ -20,7 +20,7 @@ export function lobbyStatus(s: LobbyView) {
   const local = s.players.find(p => p.slot === s.mySlot);
   if (!local) return 'Conectando tu puesto…';
   const other = s.players.find(p => p.slot === 1 - s.mySlot);
-  if (!other) return s.mySlot === 0 ? 'Comparte el código con tu compañero.' : 'Esperando conexión con el anfitrión.';
+  if (!other) return s.mySlot === 0 ? 'Comparte el código: tu compañero debe escribirlo en el menú y pulsar «Unirse».' : 'Esperando conexión con el anfitrión.';
   if (local.ready && other.ready) return 'Equipo listo. Esperando el inicio de la misión.';
   if (local.ready) return 'Listo. Falta la confirmación del ' + (other.slot === 0 ? 'anfitrión.' : 'invitado.');
   return 'Confirma cuando estés listo para defender la radio.';

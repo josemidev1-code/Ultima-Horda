@@ -1061,3 +1061,21 @@ body {
 #hud .lvl.locked { opacity:1; background:#162b34; border-color:#415963; }
 #hud .lvl.locked b { color:#a0b2b9; }
 #hud .lvl.locked small { color:#c1ced1; }
+
+/* Reunión de salida: elegir misión no debe alejar el acceso local ni la entrada por código. */
+.mission-launch {margin:.8rem 0;text-align:left;padding:.6rem .7rem;border:1px solid var(--mesa-canto);border-radius:8px;background:#0f252d;}
+.selection-summary {margin:0 0 .4rem;color:#c1d5d5;font:12px/1.35 var(--sans);}
+.selection-summary strong {color:var(--mesa-papel);}
+.launch-buttons {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.mission-launch .btn {margin:0;min-height:42px;padding:7px 10px;}
+.mission-launch .join input {min-height:40px;padding:6px 10px;}
+.mission-launch #msg:empty {display:none;}
+.mapcard .postal-mapa {display:block;width:100%;height:auto;aspect-ratio:2/1;border-radius:4px;margin-bottom:5px;overflow:hidden;}
+.mission-brief {display:grid;grid-template-columns:minmax(65px,18%) 1fr;align-items:center;gap:9px;}
+.mission-brief figure {margin:0;text-align:center;}
+.mission-brief img {display:block;width:100%;max-height:85px;object-fit:contain;background:#101d24;image-rendering:pixelated;}
+.mission-brief figcaption {color:#b7c9cd;font-size:10px;}
+.lobby-meta [data-room] {user-select:all;cursor:text;}
+@media (min-width:540px) and (max-width:760px) {
+  .mission-menu .maps {grid-template-columns:repeat(4,minmax(0,1fr));}
+}

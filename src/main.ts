@@ -7,6 +7,7 @@ import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
 import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
 import { mapTactics } from './ui/mapTactics';
+import { postalMapa } from './ui/postalMapa';
 import { icon, mapIcons } from './ui/icons';
 import { Renderer } from './render/scene';
 import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
@@ -141,7 +142,7 @@ function showMenu(message = '') {
   const maps = MAPAS.map((m) => {
     const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
     return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}" aria-pressed="${m.id === sel.mapa}">
-      <img src="${minimap(m.id)}" alt="" /><b class="glyph-label">${icon(mapIcons[m.id] ?? 'radio')} ${m.nombre}</b><small>${m.entradas.length} entradas · ${progress.starText(best)}</small></button>`;
+      ${postalMapa(m.id)}<b class="glyph-label">${icon(mapIcons[m.id] ?? 'radio')} ${m.nombre}</b><small>${m.entradas.length} entradas${best ? " · " + best + "/3 estrellas" : ""}</small></button>`;
   }).join('');
   const cur = MAPAS.find((m) => m.id === sel.mapa)!;
   const levels = NIVELES.map((l) => {
@@ -155,28 +156,27 @@ function showMenu(message = '') {
         : rec.best
           ? `Récord: oleada ${rec.best}`
           : l.descripcion;
-    return `<button class="lvl ${l.n === sel.nivel ? 'on' : ''} ${open ? '' : 'locked'}" data-lvl="${l.n}" ${open ? '' : 'disabled'}>
+    return `<button class="lvl ${l.n === sel.nivel ? 'on' : ''} ${open ? '' : 'locked'}" data-lvl="${l.n}" aria-pressed="${l.n === sel.nivel}" ${open ? '' : 'disabled'}>
       <b class="glyph-label">${icon(open ? 'escudo' : 'candado')} ${l.nombre}</b><span class="stars">${progress.starText(st)}</span><small>${sub}</small></button>`;
   }).join('');
   const s = hud.screen(`
     <div class="card panel wide">
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
       <div class="sub">Defended la radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
-      <div class="label">Mapa</div>
+      <section class="mission-launch" aria-label="Entrada a la misión">
+        <p class="selection-summary">Misión seleccionada: <strong>${cur.nombre}</strong> · ${NIVELES[sel.nivel-1].nombre}</p>
+        <div class="launch-buttons"><button class="btn" id="local">Jugar en local</button><button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button></div>
+        <div class="join"><input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" /><button class="btn alt" id="join">Unirse</button></div>
+        <div class="note" id="msg" role="status" style="color:var(--danger)"></div>
+      </section>
+      <div class="label">Elegir mapa</div>
       <div class="maps">${maps}</div>
-      <div class="mapdesc"><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p></div>
+      <div class="mapdesc mission-brief"><figure><img src="${minimap(cur.id)}" alt="Plano del terreno: las puertas aparecen en rojo y la radio en turquesa."/><figcaption>Plano del terreno</figcaption></figure>
+        <div><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p></div></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
       <div class="stars-help">1 estrella: oleada 10 · 2: oleada 20 · 3: las 30. Las estrellas desbloquean el siguiente nivel.</div>
-      <button class="btn" id="local">Jugar en local</button>
       ${import.meta.env.DEV ? reboteMenu() : ''}
-      <div class="label" style="margin:18px 0 6px">Cooperativo para dos</div>
-      <button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button>
-      <div class="join">
-        <input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
-        <button class="btn alt" id="join">Unirse</button>
-      </div>
-      <div class="note" id="msg" style="color:var(--danger)"></div>
       <div class="note">${
         online
           ? 'Conexión online mediante Supabase Realtime.'
