@@ -1,5 +1,6 @@
 // Cada lote se ajusta al rectángulo de la simulación. No añade colisiones ni caminos.
 import type { MapDef } from '../config';
+import { cupeRuta } from './cupeRuta';
 import {batch, type Sculpture} from './modelBatch';
 
 const metal=0x9ca8a7, steel=0x4e5e62, dark=0x353c3e;
@@ -31,13 +32,7 @@ export function obstaculoVisual(map:MapDef,i:number) {
           s.beam(dark,[x+.13,.98,.17],[x+.175,.43,.22],.026);
           s.beam(dark,[x+.175,.43,.22],[x+.11,.60,.25],.026);
         }break;
-      case 'coche':
-        s.oval(c,[0,.43,0],[.94,.55,.80]);
-        s.oval(0x5e7d82,[-.07,.72,0],[.54,.55,.66]);
-        s.box(0xadb3a7,[-.07,.969,0],[.23,.035,.28]);
-        for(const x of [-.27,.26])for(const z of [-.345,.345])
-          s.cylinder(dark,[x,.26,z],.128,.128,.10,8,[Math.PI/2,0,0]);
-        break;
+      case 'coche': cupeRuta(s); break;
       case 'tienda':
         s.box(0xb6a38b,[0,.56,0],[.87,.88,.77]);
         s.box(c,[0,1.10,-.04],[.92,.17,.76],[-.09,0,0]);

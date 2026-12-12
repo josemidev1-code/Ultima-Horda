@@ -23,6 +23,8 @@ Rebotador experimental: escultura, máscara y arnés originales generados en Ble
 
 Magnetófono III del tercer hueco: carcasa y carrete decorativo originales en `makeWeapon` de `src/render/models.ts` para primera persona y táctica. Geometría procedural sin archivos externos.
 
+Cupé de la nacional: carrocería de secciones biseladas y piezas procedurales originales en `src/render/cupeRuta.ts`, sin recursos externos.
+
 Pistola de campo en primera persona: geometría original y dial en `src/render/pistolaDeCampo.ts`, sin imágenes ni modelos de terceros. Solo cambia la representación, no la simulación.
 
 Faro del espigón sur del Muelle: diseño y geometría procedurales originales en `src/render/faroDeHielo.ts`, sin recursos de terceros.
