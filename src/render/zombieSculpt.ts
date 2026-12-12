@@ -208,24 +208,33 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     const helmet:Ring[]=[[-.10,.01,.51,.58],[.18,-.03,.62,.62],[.49,-.13,.58,.58],[.70,-.19,.40,.39],[.76,-.22,.23,.22]];
     m.shape(shell(helmet,.84,9),0x293d4d,[-x*.05,y*.17,-z*.035],[x,y,z],[.16,-.02,-.08]);
     m.beam(0xc78349,[x*.44,y*.30,-z*.52],[-x*.40,y*.61,-z*.44],.043,.051,5);
-    // El lado descubierto conserva un pómulo violeta y un ojo entrecerrado.
-    m.oval(0x522e51,[x*.46,y*.04,-z*.31],[.091,.108,.16],[-.27,.10,0]);
-    m.beam(0xffc15e,[x*.57,y*.045,-z*.44],[x*.59,y*.085,-z*.18],.016,.025,5);
-    m.beam(0x96517a,[x*.29,-y*.12,-z*.52],[x*.62,-y*.25,-z*.31],.052,.066,6);
-    // Une lentille à quatre couches comme un œil de phare avec une pupille en fente.
-    m.beam(0x343448,[x*.34,y*.26,z*.08],[x*.65,y*.52,z*.23],.145,.147,8);
-    m.beam(0xe4b270,[x*.65,y*.52,z*.23],[x*.715,y*.59,z*.26],.145,.133,8);
+    // Mirada bajo la visera y pómulo alto. El otro lado sigue dominado por
+    // el faro, de forma que la asimetría sobreviva al cambio de distancia.
+    const facet=(c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
+      m.shape(shell([[-.49,0,.24,.25],[0,0,.51,.51],[.46,0,.27,.25]],.77,sides),
+        c,at,size,angle);
+    facet(0x43213f,[.194,.036,-.129],[.133,.158,.217],[.28,.16,0]);
+    facet(0xffcd6c,[.222,.032,-.137],[.114,.106,.157],[.31,.24,0]);
+    facet(0x45223c,[.27,.032,-.132],[.034,.072,.037],[.18,.12,0],5);
+    m.beam(0x542646,[.234,.067,-.045],[.168,.126,-.23],.038,.017,5);
+    m.beam(0x9f4f83,[x*.29,-y*.12,-z*.52],[x*.62,-y*.25,-z*.31],.052,.066,6);
+    // El bisel se estrecha en tres pasos. Un iris oscuro y un reflejo
+    // desplazado hacen que la lente se lea como cristal, no como una diana.
+    m.beam(0x252b46,[x*.34,y*.26,z*.08],[x*.65,y*.52,z*.23],.145,.147,8);
+    m.beam(0xffb443,[x*.65,y*.52,z*.23],[x*.715,y*.59,z*.26],.145,.133,8);
     m.beam(0x24465c,[x*.715,y*.59,z*.26],[x*.737,y*.61,z*.27],.120,.121,8);
-    m.beam(0x72e7cf,[x*.737,y*.61,z*.27],[x*.77,y*.64,z*.285],.102,.088,8);
-    m.beam(0xe7fff1,[x*.786,y*.663,z*.29],[x*.794,y*.665,z*.30],.047,.042,6);
-    // Nariz rota en dos planos y labio caído: queda una cara reconocible, no
-    // solo una cámara montada sobre la mandíbula.
-    m.beam(0xb8758d,[x*.48,y*.095,-z*.08],[x*.69,-y*.07,-z*.105],.041,.055,6);
-    m.oval(0xbc829a,[x*.68,-y*.09,-z*.11],[.085,.06,.105],[.15,0,-.17]);
-    m.oval(0x815077,[x*.52,-y*.36,-z*.025],[.258,.143,.397],[-.15,0,-.16]);
-    m.oval(0x362b40,[x*.75,-y*.25,0],[.072,.080,.289],[.08,.02,-.12]);
+    m.beam(0x51e6d3,[x*.737,y*.61,z*.27],[x*.77,y*.64,z*.285],.102,.088,8);
+    m.beam(0x123958,[.334,.24,.13],[.342,.246,.134],.057,.05,7);
+    m.beam(0xd0fff2,[.326,.272,.146],[.337,.28,.151],.027,.023,6);
+    // Nariz achatada, mentón torcido y colmillos de dos tramos. El esmalte
+    // asoma por la comisura y no atraviesa la nariz al girar la cabeza.
+    facet(0xc86594,[.264,-.032,-.046],[.15,.122,.151],[.14,.19,-.24]);
+    facet(0x75376a,[.223,-.147,.004],[.26,.17,.412],[-.10,0,-.16],8);
+    facet(0x361d37,[.306,-.106,.004],[.107,.097,.30],[-.13,.02,-.10]);
     for(const side of [-1,1]) {
-      m.beam(0xf0cd91,[x*.73,-y*.36,side*z*.29],[x*.85,-y*.18,side*z*.28],.036,.015,5);
+      const t=side>0?.06:.085;
+      m.beam(0xd49868,[.299,-.143,side*.112],[.358,-.11,side*.131],.038,.032,5);
+      m.beam(0xffdea0,[.358,-.11,side*.131],[.36,-.11+t,side*.12],.033,.004,5);
     }
     return;
   }

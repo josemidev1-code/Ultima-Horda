@@ -14,7 +14,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | --- | ---: | ---: |
 | comun.glb | 2 048 | 148 976 |
 | corredor.glb | 2 032 | 140 212 |
-| bruto.glb | 2 690 | 162 028 |
+| bruto.glb | 2 660 | 162 688 |
 | hinchado.glb | 2 382 | 144 792 |
 | operador-0.glb | 3 830 | 256 916 |
 | operador-1.glb | 3 688 | 219 652 |
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 685 (común), 660 (corredor), 886 (bruto) y 782
+reemplazos del GLB cercano. Sus triángulos son 685 (común), 660 (corredor), 876 (bruto) y 782
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -45,12 +45,14 @@ El bruto lleva una lente turquesa salida del casco, con el pómulo contrario des
 
 | GLB | Triángulos antes → después | Bytes antes → después |
 | --- | ---: | ---: |
-| Cerca | 3.206 → 2.690 | 165.796 → 162.028 |
-| Lejos | 1.066 → 886 | 84.436 → 84.700 |
+| Cerca | 2.690 → 2.660 | 162.028 → 162.688 |
+| Lejos | 886 → 876 | 84.700 → 85.256 |
 
 Cada nivel conserva una malla y una primitiva. Las matrices de enlace y los datos de las seis animaciones son idénticos a los de `4320031`. Regenerar desde la raíz con `node scripts/characters/extract.mjs bruto` y `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
 
-**Control visual:** desde «Jugar en local» en Muelle, una escena de prueba coloca un bruto en (12,5; 11,5), rumbo 0,27 rad, y fija Idle al 30 %. Misma cámara, pose, FOV 72° e iluminación del mapa antes y después. Desde (14,68; 12,17), el cuadro FPS mantuvo 30 llamadas y pasó de 18.232 a 17.200 triángulos; la vista táctica estándar empleó el LOD lejano y mantuvo 37 llamadas (16.304 → 15.944 triángulos). Esto comprueba esa vista de un solo enemigo, no la tasa de FPS de un portátil ni el pico de la oleada 30.
+El ojo ámbar y los colmillos curvos sobresalen de una mandíbula facetada. La lente tiene iris y reflejo propios, sin un material nuevo.
+
+**Control visual:** en el Muelle, bruto en (12,5; 11,5), rumbo −0,20 rad e Idle al 30 %. Misma pose, cámara, FOV 72° e iluminación. A 4,70 casillas se mantuvieron 35 llamadas (20.568 → 20.508 triángulos); en táctica, con el LOD lejano, 43 llamadas (23.980 → 23.960). No mide la tasa de FPS de una horda completa.
 
 
 ### Común operario: contraste con el farero
