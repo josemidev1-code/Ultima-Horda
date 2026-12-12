@@ -7,6 +7,7 @@
 | Vite y Vitest | Herramientas de desarrollo y pruebas. | MIT. |
 | Rapier 3D | @dimforge/rapier3d-compat, física de cápsula y escena para la autoridad de partida. | Apache-2.0. |
 | Avatares GLB y clips | Modelos originales de `public/models/`, generados en Blender con `scripts/characters/extract.mjs` y `scripts/characters/rig.py`. Ver `docs/personajes-glb.md`. | Activos propios, sin modelos o texturas externas. Blender se usa como herramienta y no se distribuye con el juego. |
+| Técnico de la emisora (operador 0) | Diadema, cara y carrete originales de `src/render/operators.ts`; exportados a GLB con Blender. | Arte propio del proyecto, sin texturas ni modelos externos. |
 | Playwright | Pruebas y captura Chromium en herramientas de desarrollo. | Apache-2.0. |
 | TypeScript | Microsoft y colaboradores. | Apache-2.0. |
 | Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. Carcasa de la torreta de taller en `src/render/models.ts` y modelo de escopeta en primera persona en `src/render/maletaDeGuardia.ts`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |

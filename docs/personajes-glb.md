@@ -16,7 +16,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | corredor.glb | 2 152 | 149 220 |
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 516 | 150 580 |
-| operador-0.glb | 3 366 | 203 956 |
+| operador-0.glb | 3 830 | 256 916 |
 | operador-1.glb | 3 294 | 196 848 |
 
 Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto de once huesos y seis clips originales: **Idle, Walk, Run, Attack, Hit, Die**. El peso de los vértices se reparte entre los huesos proximales y distales en codos y rodillas. No hay texturas externas, desplazamiento de la raíz en los clips ni colisiones dependientes del modelo. El paso de 6–7 mallas corporales a una sola no equivale por sí mismo a un FPS garantizado: proyectar sombras, barras, accesorios y geometría del mundo tiene costes adicionales.
@@ -117,11 +117,12 @@ A 4,70 casillas se identifica por el volumen; la expresión se lee de cerca.
 
 ### Operador 0: técnico de la emisora
 
-La chaqueta mandarina sobre camisa azul, la radio de hombro y el carrete
-trasero identifican al técnico de frente y de perfil. El personaje conserva
-todos sus controles e interacciones; el Operador 1 no cambia.
+La diadema azul con auriculares desiguales, el tupé, el bigote y el micrófono
+distinguen al técnico de frente. Por detrás se ven el carrete de cable naranja
+con discos azules y el asa clara. Una cincha plana con ribetes y hebillas
+acompaña la chaqueta. Estos detalles no dan ventajas de juego.
 
-El GLB tiene 3.366 triángulos y 203.956 bytes (antes: 5.448 y 258.036).
+El GLB tiene 3.830 triángulos y 256.916 bytes (antes: 3.366 y 203.956).
 Se conservan la primitiva única, once huesos y seis clips con el mismo
 enlace, claves y tiempos. Para regenerarlo:
 `node scripts/characters/extract.mjs operador-0`.
