@@ -17,6 +17,8 @@ El uso de una referencia de diseño no concede ni requiere por sí solo incorpor
 
 Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
 
+Rostro del común: volúmenes, mechones y expresión originales de `src/render/zombieSculpt.ts`, exportados con el mismo guion de Blender. Sin texturas externas ni recursos de terceros.
+
 Rebotador experimental: escultura, máscara y arnés originales generados en Blender con `scripts/characters/rebotador.py`, sin recursos externos. Los GLB y la hoja de poses están fuera de la compilación.
 
 Pistola de campo en primera persona: geometría original y dial en `src/render/pistolaDeCampo.ts`, sin imágenes ni modelos de terceros. Solo cambia la representación, no la simulación.

@@ -164,7 +164,7 @@ const headLines: Record<ZombieKind, Ring[]> = {
 export function sculptFace(m: Sculpture, kind: ZombieKind) {
   const first=m.parts.length;
   const p=zombieProfiles[kind], [x,y,z]=p.head, skin=zombieColors[kind];
-  m.shape(shell(headLines[kind],p.square,12),skin,[0,0,0],p.head);
+  m.shape(shell(headLines[kind],p.square,kind==='comun'?10:12),skin,[0,0,0],p.head);
   const brow=kind==='corredor'?0x994154:0x887444;
   if(kind==='bruto') {
     // Casco de farero partido en diagonal. Un único ojo, bajo una gran lente
@@ -194,25 +194,34 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     return;
   }
   if(kind==='comun') {
-    // Pelo corto peinado hacia un lado, sien descubierta. Nariz larga, arco
-    // superciliar desigual y mandíbula de perfil: ningún casco ni ojo luminoso.
+    // El operario mira de reojo: las cuencas siguen el giro de las sienes.
+    // Una curva de pocos aros sirve para párpados, pupilas y mentón; los
+    // contornos están esculpidos, no requieren un material ni textura extra.
+    const soft = (c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
+      m.shape(shell([[-.48,0,.23,.23],[0,0,.51,.51],[.48,0,.24,.24]],.91,sides),
+        c,at,size,angle);
+    const hair=0x393042;
     m.shape(shell([[0,-.10,.49,.48],[.18,-.13,.53,.49],[.56,-.19,.43,.41],[.75,-.18,.18,.23]],.84,8),
-      0x4c4941,[-x*.055,y*.27,z*.015],[x,y*.51,z],[.31,.04,-.20]);
-    m.beam(0x565248,[x*.30,y*.50,z*.35],[x*.40,y*.16,z*.39],.035,.023,5);
-    m.beam(0x51684f,[x*.48,y*.11,-z*.41],[x*.59,y*.135,-z*.07],.034,.024,6);
-    m.beam(0xb9ba91,[x*.57,y*.073,-z*.37],[x*.61,y*.083,-z*.11],.016,.012,5);
-    m.oval(0x485746,[x*.50,y*.16,z*.24],[.055,.084,.10],[-.20,.12,0]);
-    m.beam(0xe4d9aa,[x*.57,y*.15,z*.12],[x*.57,y*.18,z*.36],.021,.015,5);
-    m.oval(0x473f42,[x*.626,y*.159,z*.27],[.018,.027,.028]);
-    m.beam(0x829454,[x*.50,y*.112,-.004],[x*.655,-y*.05,-.015],.024,.033,6);
-    m.beam(0xa6ae73,[x*.60,-y*.053,-.012],[x*.685,-y*.097,-.026],.032,.027,6);
-    m.beam(0x5d7450,[x*.56,y*.20,z*.08],[x*.44,y*.31,z*.46],.028,.019,6);
-    m.oval(0x788963,[x*.32,-y*.08,z*.38],[.13,.075,.09],[.27,0,-.29]);
-    m.oval(0x34413b,[x*.51,-y*.32,.005],[.096,.093,.173],[.45,0,-.16]);
-    m.beam(0x949e70,[x*.42,-y*.25,-z*.36],[x*.57,-y*.53,z*.18],.040,.049,6);
-    m.box(0xdfc79a,[x*.635,-y*.27,-z*.13],[.019,.029,.045],[.20,0,-.12]);
-    m.box(0xdeca9e,[x*.626,-y*.236,z*.03],[.020,.021,.022],[.20,0,-.12]);
-    m.beam(0x988d71,[x*.08,-y*.02,-z*.48],[x*.01,-y*.18,-z*.53],.031,.02,6);
+      hair,[-x*.055,y*.27,z*.015],[x,y*.51,z],[.31,.04,-.20]);
+    // Tupé roto y un mechón que cae de lado sobre la frente.
+    m.beam(hair,[.005,.168,.034],[.129,.242,-.109],.071,.013,5);
+    m.beam(0x664a58,[.014,.158,.085],[.13,.221,.129],.053,.009,5);
+    m.beam(hair,[.056,.158,.071],[.143,.085,.133],.058,.012,5);
+    const socket=0x343243,white=0xffefb5;
+    soft(socket,[.131,.033,.075],[.111,.152,.162],[-.13,-.31,0]);
+    soft(white,[.163,.035,.086],[.106,.12,.128],[-.15,-.31,0]);
+    soft(ink,[.21,.029,.081],[.033,.061,.049],[0,-.18,0],6);
+    soft(socket,[.132,.016,-.078],[.09,.095,.158],[.15,.29,0]);
+    soft(white,[.155,.011,-.085],[.084,.055,.121],[.16,.29,0],6);
+    soft(ink,[.193,.012,-.072],[.029,.039,.037],[0,.13,0],5);
+    m.beam(0x425337,[.154,.071,.015],[.116,.122,.143],.024,.012,5);
+    m.beam(0x425337,[.155,.039,-.012],[.107,.070,-.148],.024,.018,5);
+    soft(0x6a9848,[.175,-.019,-.004],[.109,.109,.075],[.16,-.22,-.38],6);
+    soft(0x739449,[.129,-.137,.005],[.163,.114,.247],[.19,0,-.04]);
+    soft(0x332333,[.172,-.10,.002],[.083,.112,.206],[.23,0,-.20]);
+    soft(0xffdf9a,[.201,-.066,-.042],[.039,.056,.059],[.20,0,-.12],5);
+    soft(0xffe6ac,[.206,-.064,.021],[.032,.039,.037],[-.21,0,-.32],5);
+    m.beam(0x95b15c,[x*.08,-y*.02,-z*.43],[x*.01,-y*.18,-z*.53],.031,.02,6);
     return;
   }
   if(kind==='corredor') {

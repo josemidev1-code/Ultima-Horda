@@ -12,7 +12,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 
 | GLB | Triángulos | Tamaño (bytes) |
 | --- | ---: | ---: |
-| comun.glb | 1 968 | 133 992 |
+| comun.glb | 1 928 | 128 796 |
 | corredor.glb | 2 152 | 149 220 |
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 516 | 150 580 |
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 644 (común), 700 (corredor), 886 (bruto) y 828
+reemplazos del GLB cercano. Sus triángulos son 634 (común), 700 (corredor), 886 (bruto) y 828
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -60,17 +60,22 @@ Un mono con un tirante caído, una manga de trabajo y otra rota, las manos
 abiertas y botas de suela plana le dan una silueta más humana. Son elementos
 de identificación, sin estadísticas, colisiones ni animaciones nuevas.
 
-El GLB cercano pasa de 2.536 a 1.968 triángulos y de 148.492 a 133.992 bytes;
-el lejano, de 844 a 644 triángulos (74.500 bytes finales). Ambos conservan la
-primitiva única, las matrices de enlace y los seis clips. Regenerar con
-`node scripts/characters/extract.mjs comun` y
-`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+El rostro combina un ojo muy abierto, otro entornado, pupilas descentradas,
+un tupé roto y dos dientes redondeados. Las cuencas oscuras y las cejas
+inclinadas permiten leer el gesto a distancia sin luz ni textura adicional.
 
-**Control visual:** en una partida local de Muelle, con rumbo y fase Idle
-iguales, se mantuvieron 29 llamadas a 4,70 casillas (16.700 → 15.564
-triángulos del cuadro) y 37 en táctica (15.860 → 15.460). En vista táctica
-se reconocen la cabeza y la diferencia entre mangas; los detalles faciales
-finos son para objetivos cercanos en FPS.
+La revisión facial baja de 1.968 a 1.928 triángulos y de 133.992 a 128.796
+bytes en el GLB cercano; el lejano baja de 644 a 634 triángulos y de
+74.500 a 72.536 bytes. Conserva una primitiva, las matrices de enlace y los
+datos de los seis clips. Regenerar con `node scripts/characters/extract.mjs comun`
+y `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en una partida local de Muelle, con el común en (12,5;
+11,5), rumbo 0,27 rad, Idle al 30 % y FOV 72°, observa desde (16,73; 9,46).
+A 4,70 casillas se mantuvieron 34 llamadas (19.044 → 18.964 triángulos
+del cuadro). En táctica se usó la malla lejana, 43 llamadas (23.496 →
+23.476); desde arriba prima la silueta, no la expresión. Son tomas de prueba
+con un solo enemigo, no velocidades de fotogramas ni una horda completa.
 
 
 ### Corredor mensajero: perfil en carrera
