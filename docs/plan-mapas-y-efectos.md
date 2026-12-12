@@ -32,3 +32,16 @@ al estado del puesto, no el máximo de la oferta. Anticipar lo que viene permite
 decidir entre munición, radio y defensas. La apariencia del recibo no crea
 monedas ni da otra recompensa. La campaña conserva sus reglas mientras se
 prueba el sistema.
+
+## Cómo probar el lote
+
+- [Entrar en Subestación](../herramientas/subestacion/README.md): iniciar Vite
+  en desarrollo, abrir `/?escenario=subestacion`, cruzar el corte central y
+  pulsar **C** para observar los dos carriles. Pulsar **Enter** para adelantar
+  la preparación y probar las dos oleadas. No se guarda resultado.
+- En Patio, elige el arma con **1**, **2** o **3** y dispara. En FPS, compara
+  también el nuevo dial de la pistola con la retícula visible. En ajustes,
+  activa movimiento reducido y comprueba la señal más breve o simplificada.
+- [Alijo de guardia](../herramientas/laboratorio-recompensas/README.md):
+  supera la primera oleada y elige una entrega. A 340/400 de radio, la
+  soldadura devuelve 60, no 80. El albarán muestra la cantidad aplicada.
