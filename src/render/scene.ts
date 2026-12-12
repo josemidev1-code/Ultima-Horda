@@ -359,7 +359,7 @@ export class Renderer {
     w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
     this.lecturaDeCinta=kind==='bazuca' ? reservaDeCinta(w) : undefined;
     // Margen de lectura FPS: la ficha de equipo no pisa el extremo de la ventanilla.
-    if (kind === 'bazuca') w.position.set(0.015, -0.02, 0.05);
+    if (kind === 'bazuca') w.position.set(-0.055, -0.02, 0.05);
     this.viewmodel.add(w);
   }
 
