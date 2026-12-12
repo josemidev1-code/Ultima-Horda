@@ -1056,3 +1056,8 @@ body {
 #hud .upg b {color:var(--mesa-papel);}
 #hud .upg .upgrade-step {color:#ffd789;}
 #hud .mission-result .stats,#hud .mission-break .panel-lead {padding:.6em;border-block:1px solid #536a71;background:#0f232d;}
+/* El candado ya señala el bloqueo; no atenúes también la pista para desbloquearlo. */
+#hud .mission-menu { --muted: #b7c9cd; }
+#hud .lvl.locked { opacity:1; background:#162b34; border-color:#415963; }
+#hud .lvl.locked b { color:#a0b2b9; }
+#hud .lvl.locked small { color:#c1ced1; }
