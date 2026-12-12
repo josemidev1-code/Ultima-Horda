@@ -1,6 +1,11 @@
 // Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
-import type { PieceKind, WeaponKind, ZombieKind } from '../config';
+import type { GameConfig, PieceKind, WeaponKind, ZombieKind } from '../config';
+import type { Checkpoint } from '../sim/checkpoint';
+import type { Mandato, MarcaCheckpoint } from './relevo';
 import type { BuildBlock, Command, GameEvent, GameState, PlayerInput } from '../sim/types';
+
+import { ensayoValido } from '../sim/validar-rebote';
+import type { YardMap } from '../sim/grid';
 
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 20;
@@ -22,11 +27,39 @@ export function newPeerId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** Identidad de reconexión por pestaña y sala; no identifica ni autentica una cuenta de usuario. */
+export function roomPeerId(room: string): string {
+  const key = 'ultima-senal:peer:' + normalizeCode(room);
+  try {
+    const saved=sessionStorage.getItem(key);
+    if (saved && /^[a-z0-9]{1,32}$/.test(saved)) return saved;
+    const fresh=newPeerId(); sessionStorage.setItem(key,fresh); return fresh;
+  } catch { return newPeerId(); }
+}
+
 // ---------- Mensajes ----------
+// Solo tipos: campaña no importa el director ni registra una playlist.
+import type { Carril, FotoDirector, ReboteDirector } from '../dev/reboteDirector';
+import type { Game } from '../sim/game';
+export type ModoReto='rebote-dev/1';
+export interface FabricaReto {
+  modo:ModoReto;
+  config:()=>GameConfig;
+  crear:(g:Game,c:Carril)=>ReboteDirector;
+  restaurar:(g:Game,f:FotoDirector)=>ReboteDirector;
+  vistaValida:(s:GameState,f:FotoDirector)=>boolean;
+}
+export interface ExtraReto {modo:ModoReto;director:FotoDirector}
 export interface MsgHello {
+  modo?:ModoReto;
   from: string;
 }
+export type Sello = Pick<Mandato, 'partida' | 'epoca' | 'anfitrion'>;
+export interface MsgAdios { modo?:ModoReto; reto?:ExtraReto; from: string; to?:string; marca?:MarcaCheckpoint; checkpoint?:Checkpoint; lobby?:boolean }
 export interface MsgWelcome {
+  modo?:ModoReto; carril?:Carril;
+  mandato?: Mandato;
+  lobby?: boolean;
   to: string;
   slot: number;
   /** Mapa y nivel que ha elegido el anfitrión. */
@@ -36,10 +69,10 @@ export interface MsgWelcome {
 export interface MsgFull {
   to: string;
 }
-export interface MsgInput extends PlayerInput {
+export interface MsgInput extends PlayerInput { modo?:ModoReto;
   from: string;
 }
-export interface MsgCmd {
+export interface MsgCmd { modo?:ModoReto;
   from: string;
   req: number;
   cmd: Command;
@@ -50,7 +83,15 @@ export interface MsgCmdResult {
   ok: boolean;
   reason?: BuildBlock;
 }
+export interface MsgLobbyReady { modo?:ModoReto; from: string; ready: boolean }
+
 export interface MsgSnap {
+  reto?:ExtraReto;
+  sello?: Sello;
+  /** Presente solo antes de que el anfitrión arranque la partida. */
+  lobby?: number[];
+  /** Crece durante toda la sesión, incluso al reiniciar una partida. */
+  seq?: number;
   s: PackedState;
   e: GameEvent[];
 }
@@ -63,6 +104,7 @@ const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
 const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
 
 export interface PackedState {
+  rebote?: NonNullable<GameState['ensayoRebote']>;
   t: number;
   ph: GameState['phase'];
   pt: number;
@@ -74,8 +116,9 @@ export interface PackedState {
   q: number;
   p: [string, number, number, number, number, number, number, number, number][];
   r: [number, number, number, number, number, number, number][];
-  z: [number, number, number, number, number, number, number, number, number][];
-  c: [number, number, number, number, number][];
+  z: [number, number, number, number, number, number, number, number, number, number?][];
+  c: [number, number, number, number, number, number?][];
+  autores?: string[];
   rm: number;
   up: GameState['upgrades'];
   of: GameState['offer'];
@@ -83,7 +126,11 @@ export interface PackedState {
 }
 
 export function packState(s: GameState): PackedState {
+  const autores=[...new Set(Object.values(s.pieces).flatMap(pc=>pc.builderId?[pc.builderId]:[]))];
+  const indices=new Map(autores.map((id,i)=>[id,i]));
   return {
+    ...(s.ensayoRebote ? {rebote:structuredClone(s.ensayoRebote)} : {}),
+    ...(autores.length ? {autores} : {}),
     t: r2(s.time),
     ph: s.phase,
     pt: r2(s.phaseTimer),
@@ -95,8 +142,8 @@ export function packState(s: GameState): PackedState {
     q: s.spawnQueue.length,
     p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim), WK.indexOf(p.weapon), p.ammo.pistola, p.ammo.escopeta, p.ammo.bazuca]),
     r: s.rockets.map((r) => [r.id, r.slot, r2(r.x), r2(r.y), r2(r.dx), r2(r.dy), r2(r.dist)]),
-    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading), z.maxHp]),
-    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0)]),
+    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading), z.maxHp, r2(z.attackCd)]),
+    c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0), indices.get(pc.builderId??'')]),
     rm: s.radioMax,
     up: s.upgrades,
     of: s.offer,
@@ -105,10 +152,10 @@ export function packState(s: GameState): PackedState {
 }
 
 /** Reconstruye un GameState a partir de la foto (lo justo para dibujar y validar en el invitado). */
-export function unpackState(p: PackedState): GameState {
+export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}): GameState {
   const pieces: GameState['pieces'] = {};
-  for (const [cell, k, hp, owner, aim] of p.c) pieces[cell] = { kind: PK[k], hp, owner, aim };
-  return {
+  for (const [cell,k,hp,owner,aim,author] of p.c) pieces[cell]={kind:PK[k],hp,owner,aim, builderId:typeof author==='number'?p.autores?.[author]:undefined};
+  const state:GameState={
     time: p.t,
     phase: p.ph,
     phaseTimer: p.pt,
@@ -130,14 +177,14 @@ export function unpackState(p: PackedState): GameState {
       ammo: { pistola: a0, escopeta: a1, bazuca: a2 },
     })),
     rockets: p.r.map(([id, slot, x, y, dx, dy, dist]) => ({ id, slot, x, y, dx, dy, dist })),
-    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp]) => ({
+    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp, attackCd = 0]) => ({
       id,
       kind: ZK[k],
       x,
       y,
       hp,
       maxHp,
-      attackCd: 0,
+      attackCd,
       mode: MODES[m],
       slowed: slow === 1,
       slowTimer: slow,
@@ -152,4 +199,6 @@ export function unpackState(p: PackedState): GameState {
     gridVersion: p.gv,
     events: [],
   };
+  if(world && p.rebote && ensayoValido(p.rebote,world,state.phase,state.zombies,.005001)) state.ensayoRebote=structuredClone(p.rebote);
+  return state;
 }

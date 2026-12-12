@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campo de pruebas del Rebotador · Última Señal</title>
+  <link rel="stylesheet" href="../../mesa.css">
+  <style>
+    main{width:min(100%,1040px)}
+    .campo{position:relative;overflow:hidden;border:1px solid #547988;border-radius:12px;background:#152532}
+    canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:210px}
+    .reticula{display:none;pointer-events:none;position:absolute;top:50%;left:50%;width:17px;height:17px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #091c25)}
+    .reticula:before,.reticula:after{content:'';position:absolute;background:#fff0d3;border-radius:1px}
+    .reticula:before{width:100%;height:2px;top:7px}.reticula:after{height:100%;width:2px;left:7px}
+    .campo[data-activo=true] .reticula,.campo[data-disparo=true] .reticula{display:block}
+    .campo[data-disparo=true] .reticula:before,.campo[data-disparo=true] .reticula:after{background:#ffc65f}
+    .campo[data-acierto=true] .reticula:before,.campo[data-acierto=true] .reticula:after{background:#a9ffb9}
+    @media(prefers-reduced-motion:reduce){.campo[data-disparo=true]:not([data-activo=true]) .reticula{display:none}}
+    .senal{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+    .senal span{display:inline-block;background:#0e2028ed;color:#f1e7d0;border:1px solid #63808e;border-radius:7px;padding:.45rem .65rem;font-size:.85rem;font-weight:650}
+    .senal [data-fase=aviso]{color:#ffe28d;border-color:#ffc65f}.senal [data-fase=retorno]{color:#a1eeff;border-color:#72e0fb}
+    .precontroles{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:1rem}
+    a{color:#8ed7d9}
+  </style>
+</head>
+<body><main>
+  <header><small>ÚLTIMA SEÑAL / CAMPO DE PRUEBAS</small><h1>Corta el salto</h1>
+    <p>El Rebotador intenta lanzar un corredor por encima de la barricada. Interrumpe la carga o deja que la Bobina de tierra lo devuelva en pleno vuelo.</p>
+  </header>
+  <div class="campo" id="campo" data-activo="false">
+    <canvas id="vista" tabindex="0" aria-label="Campo de pruebas en primera persona"></canvas>
+    <span class="reticula" aria-hidden="true"></span>
+    <div class="senal"><span id="fase">Cargando escenario…</span><span id="equipo"></span></div>
+  </div>
+  <p id="resultado" role="status">Cargando los modelos originales…</p>
+  <div class="precontroles"><label>Equipo <select id="modo" disabled><option value="disparo">Pistola</option><option value="bobina">Pistola + Bobina de tierra</option></select></label>
+    <button id="iniciar" disabled>Empezar</button> <button id="reintentar" disabled>Reintentar</button></div>
+  <p>WASD para moverte. Ratón para apuntar, clic para disparar. Esc pausa y libera el ratón. R repite un intento terminado. Necesitas teclado y ratón.</p>
+  <footer>Prototipo local de desarrollo. No cuenta para el progreso. <a href="../">Volver al banco 3D</a></footer>
+</main><script type="module" src="./jugar.ts"></script></body></html>

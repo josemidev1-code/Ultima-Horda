@@ -1,5 +1,10 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
+import { SkeletalActor } from './skeletalActor';
 import * as THREE from 'three';
+import { batch } from './modelBatch';
+import { OperatorRig } from './operators';
+import { inkMaterial, zombieColors } from './cartoon';
+import { sculptArm, sculptBody, sculptFace, sculptLeg, zombieProfiles } from './zombieSculpt';
 import type { PieceKind, ZombieKind } from '../config';
 
 export const PALETTE = {
@@ -11,11 +16,8 @@ export const PALETTE = {
   sodio: 0xffa040,
   senal: 0x4ff0d0,
   peligro: 0xf2c230,
-  jugador: [0xff7a1a, 0x2ad4ff],
-  comun: 0x7d9a48,
-  corredor: 0xd9cf6a,
-  bruto: 0x8a3358,
-  hinchado: 0xb98a4e,
+  jugador: [0xff8736, 0x21c8ee],
+  ...zombieColors,
   pustula: 0xb6ff3a,
   ojos: 0xff3b2f,
   madera: 0x8a5a33,
@@ -41,57 +43,15 @@ export function mat(color: number, opts: { emissive?: number; rough?: number; me
   return m;
 }
 
-function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-function cyl(rt: number, rb: number, h: number, m: THREE.Material, seg = 7) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 // ---------- Superviviente (operador de radio) ----------
 export function makePlayer(slot: number) {
-  const g = new THREE.Group();
-  const c = PALETTE.jugador[slot % 2];
-  const body = cyl(0.2, 0.26, 0.62, mat(c), 8);
-  body.position.y = 0.55;
-  const legs = box(0.34, 0.3, 0.22, mat(0x23262d), 0, 0.15, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(0xe2b28b));
-  head.position.y = 1.0;
-  head.castShadow = true;
-  const cap = box(0.3, 0.08, 0.3, mat(0x23262d), 0, 1.12, 0);
-  // Mochila con antena: el "operador de radio".
-  const pack = box(0.28, 0.36, 0.16, mat(0x3a4150), -0.2, 0.62, 0);
-  const antenna = cyl(0.012, 0.012, 0.6, mat(0x9aa3ad), 4);
-  antenna.position.set(-0.24, 1.05, 0.06);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), mat(c, { emissive: c }));
-  tip.position.set(-0.24, 1.36, 0.06);
-  // Arma apuntando a +X local.
-  const gun = new THREE.Group();
-  gun.name = 'arma';
-  gun.position.set(0.22, 0.72, 0.14);
-  g.add(body, legs, head, cap, pack, antenna, tip, gun);
-  // Aro de color en el suelo para distinguir a cada jugador.
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.36, 0.46, 24),
-    new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 }),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.03;
-  g.add(ring);
-  return g;
+  return new OperatorRig(slot, PALETTE.jugador[slot & 1]);
 }
 
 // ---------- Zombis: tamaño, silueta y color distintos ----------
 export interface ZombieRig {
   group: THREE.Group;
+  skin: SkeletalActor;
   /** Todo el cuerpo: se balancea, embiste y se cae. */
   inner: THREE.Group;
   torso: THREE.Group;
@@ -103,273 +63,343 @@ export interface ZombieRig {
   /** Ángulo de reposo de los brazos (hacia delante o colgando). */
   armRest: number;
   /** Materiales propios de este zombi, para el destello al recibir daño. */
-  mats: THREE.MeshStandardMaterial[];
+  mats: THREE.MeshToonMaterial[];
   belly?: THREE.Object3D;
 }
 
-interface Build {
-  skin: number;
-  cloth: number;
-  pants: number;
-  leg: [number, number]; // largo, grosor
-  hipZ: number;
-  torso: [number, number, number]; // x (fondo), y (alto), z (ancho)
-  lean: number;
-  head: number;
-  arm: [number, number]; // largo, grosor
-  shoulderZ: number;
-  armRest: number;
-}
-
-const BUILDS: Record<ZombieKind, Build> = {
-  comun: { skin: PALETTE.comun, cloth: 0x4a4f3a, pants: 0x2f3440, leg: [0.4, 0.12], hipZ: 0.09, torso: [0.28, 0.5, 0.42], lean: 0.2, head: 0.26, arm: [0.46, 0.09], shoulderZ: 0.26, armRest: -0.25 },
-  corredor: { skin: PALETTE.corredor, cloth: 0x6a3a2a, pants: 0x3a3a2a, leg: [0.52, 0.1], hipZ: 0.08, torso: [0.2, 0.52, 0.26], lean: 0.6, head: 0.2, arm: [0.5, 0.06], shoulderZ: 0.17, armRest: -0.9 },
-  bruto: { skin: PALETTE.bruto, cloth: 0x3c1a2a, pants: 0x2a1a22, leg: [0.5, 0.3], hipZ: 0.24, torso: [0.8, 0.8, 1.0], lean: 0.25, head: 0.26, arm: [0.85, 0.3], shoulderZ: 0.64, armRest: -1.25 },
-  hinchado: { skin: PALETTE.hinchado, cloth: 0x5a4a3a, pants: 0x4a3a2a, leg: [0.38, 0.16], hipZ: 0.15, torso: [0.3, 0.42, 0.36], lean: -0.1, head: 0.22, arm: [0.32, 0.08], shoulderZ: 0.3, armRest: -0.6 },
-};
-
-/** Material propio (no compartido) con un pequeño cambio de tono para que no haya dos zombis iguales. */
-function ownMat(color: number, vary: number, opts: { emissive?: number } = {}) {
-  const c = new THREE.Color(color);
-  c.offsetHSL(vary * 0.03, vary * 0.08, vary * 0.05);
-  return new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.emissive ? 1.6 : 0 });
-}
-
+/**
+ * Seis lotes por enemigo: torso, cara, dos brazos y dos piernas.
+ * Los pivotes, el destello de daño y la pulsación conservan el contrato de animación.
+ */
 export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
-  const b = BUILDS[kind];
-  const vary = Math.sin(seed * 12.9898) * 0.5; // -0.5..0.5, fijo por zombi
-  const skin = ownMat(b.skin, vary);
-  const cloth = ownMat(b.cloth, -vary);
-  const pants = ownMat(b.pants, vary);
-  const eye = mat(PALETTE.ojos, { emissive: PALETTE.ojos });
-  const mats = [skin, cloth, pants];
+  const b=zombieProfiles[kind];
+  const tint=new THREE.Color(0xffffff);
+  const vary=(Math.sin(seed*12.9898)+1)*.5;
+  tint.lerp(new THREE.Color(0xf1dfef),vary*.38);
+  const paint=inkMaterial({color:tint, vertexColors:true, emissiveIntensity:0});
 
-  const g = new THREE.Group();
-  const inner = new THREE.Group();
-  g.add(inner);
+  const group=new THREE.Group(), inner=new THREE.Group(), torso=new THREE.Group();
+  group.add(inner); inner.add(torso);
+  torso.position.y=b.leg[0];
+  torso.rotation.z=-b.tilt;
+  const body=batch('silueta-'+kind,m=>sculptBody(m,kind),paint);
+  const belly=kind==='hinchado'?new THREE.Group():undefined;
+  if(belly) { belly.add(body); torso.add(belly); }
+  else torso.add(body);
 
-  // Piernas: pivotan en la cadera.
-  const hipY = b.leg[0];
-  const mkLeg = (z: number) => {
-    const p = new THREE.Group();
-    p.position.set(0, hipY, z);
-    p.add(box(b.leg[1], b.leg[0] * 0.95, b.leg[1], pants, 0, -b.leg[0] / 2, 0));
-    p.add(box(b.leg[1] * 1.5, 0.06, b.leg[1] * 1.1, mat(0x1d1f24), b.leg[1] * 0.25, -b.leg[0] + 0.03, 0)); // pie
-    inner.add(p);
-    return p;
+  const head=new THREE.Group();
+  head.position.set(b.headOffset[0],b.headOffset[1],0);
+  head.scale.set(1.13,1.14,1.08);
+  head.add(batch('rostro-'+kind,m=>sculptFace(m,kind),paint)); torso.add(head);
+
+  const leg = (side:number) => {
+    const pivot=new THREE.Group();
+    pivot.position.set(0,b.leg[0],b.hip*side);
+    pivot.add(batch('pierna-'+kind+'-'+side,m=>sculptLeg(m,kind,side),paint));
+    inner.add(pivot); return pivot;
   };
-  const legL = mkLeg(b.hipZ);
-  const legR = mkLeg(-b.hipZ);
-
-  // Torso inclinado hacia delante (+X), con cabeza y brazos colgando de él.
-  const torso = new THREE.Group();
-  torso.position.y = hipY;
-  torso.rotation.z = -b.lean;
-  inner.add(torso);
-  const [tx, ty, tz] = b.torso;
-  torso.add(box(tx, ty, tz, cloth, 0, ty / 2, 0));
-  // Camisa rota: se ve la piel por un lado.
-  torso.add(box(tx * 1.02, ty * 0.35, tz * 0.4, skin, 0, ty * 0.3, tz * 0.25));
-  const head = new THREE.Group();
-  head.position.set(tx * 0.15, ty + b.head * 0.55, 0);
-  head.add(box(b.head, b.head, b.head * 0.95, skin, 0, 0, 0));
-  head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, b.head * 0.22));
-  head.add(box(0.04, 0.045, 0.04, eye, b.head / 2, b.head * 0.1, -b.head * 0.22));
-  head.add(box(0.03, b.head * 0.2, b.head * 0.5, mat(0x2a0d0d), b.head / 2, -b.head * 0.28, 0)); // boca
-  torso.add(head);
-
-  const mkArm = (z: number) => {
-    const p = new THREE.Group();
-    p.position.set(0, ty * 0.88, z);
-    p.add(box(b.arm[0], b.arm[1], b.arm[1], skin, b.arm[0] / 2, 0, 0));
-    p.add(box(b.arm[0] * 0.45, b.arm[1] * 1.15, b.arm[1] * 1.15, cloth, b.arm[0] * 0.2, 0, 0)); // manga
-    p.rotation.z = b.armRest;
-    torso.add(p);
-    return p;
+  const arm = (side:number) => {
+    const pivot=new THREE.Group();
+    pivot.position.set(.007,b.torso[1]*.83,b.shoulder*side);
+    pivot.rotation.z=b.armRest;
+    pivot.add(batch('brazo-'+kind+'-'+side,m=>sculptArm(m,kind,side),paint));
+    torso.add(pivot); return pivot;
   };
-  const armL = mkArm(b.shoulderZ);
-  const armR = mkArm(-b.shoulderZ);
-
-  let belly: THREE.Object3D | undefined;
-  if (kind === 'bruto') {
-    // Placa de chatarra atornillada al hombro y cabeza hundida.
-    torso.add(box(tx * 0.7, 0.18, tz * 0.75, mat(0x9aa3ad, { metal: 0.5, rough: 0.5 }), 0.04, ty + 0.02, 0));
-    head.position.y = ty + 0.06;
-    head.position.x = tx * 0.42;
-  } else if (kind === 'hinchado') {
-    const pus = mat(PALETTE.pustula, { emissive: PALETTE.pustula });
-    const bg = new THREE.Group();
-    bg.position.set(0.1, ty * 0.45, 0);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), skin);
-    ball.scale.set(1.05, 0.95, 1.1);
-    ball.castShadow = true;
-    bg.add(ball);
-    for (const [x, y, z, r] of [[0.36, 0.1, 0.1, 0.07], [0.26, -0.16, -0.24, 0.06], [0.16, 0.26, 0.22, 0.05], [0.32, -0.06, 0.26, 0.05], [-0.14, 0.18, -0.3, 0.06], [0.0, -0.3, 0.2, 0.05]]) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), pus);
-      s.position.set(x, y, z);
-      bg.add(s);
-    }
-    torso.add(bg);
-    belly = bg;
-    head.position.y = ty + 0.2;
-  } else if (kind === 'corredor') {
-    // Pelo largo y sucio.
-    head.add(box(b.head * 0.9, 0.06, b.head * 1.05, mat(0x2a2218), -0.02, b.head / 2, 0));
-    head.add(box(0.05, b.head * 0.9, b.head * 1.0, mat(0x2a2218), -b.head / 2, -0.04, 0));
-  } else {
-    // Común: gorra o mechones según el zombi.
-    if (vary > 0) head.add(box(b.head * 1.05, 0.07, b.head * 1.05, mat(0x3a4a6a), 0.02, b.head / 2 + 0.02, 0));
-  }
-  return { group: g, inner, torso, head, legL, legR, armL, armR, armRest: b.armRest, mats, belly };
+  const legL=leg(1), legR=leg(-1), armL=arm(1), armR=arm(-1);
+  const originals:THREE.Object3D[]=[];
+  inner.traverse(o=>{if((o as THREE.Mesh).isMesh)originals.push(o);});
+  const skin=new SkeletalActor(kind,inner,paint,originals);
+  group.addEventListener('removed',()=>{skin.dispose();paint.dispose();}); skin.load();
+  return { group, inner, torso, head, legL, legR, armL, armR, skin, armRest:b.armRest, mats:[paint], belly };
 }
 
 // ---------- Piezas ----------
 export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
   const g = new THREE.Group();
-  const m = (c: number, o?: Parameters<typeof mat>[1]) => materialOverride ?? mat(c, o);
-  if (kind === 'barricada') {
-    // Sacos terreros abajo, tablones clavados encima y franja de peligro: se lee como muro desde arriba.
-    for (let i = 0; i < 3; i++) {
-      g.add(box(0.31, 0.2, 0.62, m(0x8d8064), -0.32 + i * 0.32, 0.1, 0));
-      g.add(box(0.31, 0.2, 0.56, m(0x7a6f56), -0.16 + i * 0.32 - (i === 2 ? 0.32 : 0), 0.3, 0));
-    }
-    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), -0.42, 0.48, 0));
-    g.add(box(0.12, 0.95, 0.12, m(0x5b3b22), 0.42, 0.48, 0));
-    for (let i = 0; i < 3; i++) {
-      const p = box(1.0, 0.15, 0.1, m(i % 2 ? PALETTE.madera : 0x9c6a3c), 0, 0.5 + i * 0.17, i % 2 ? 0.05 : -0.05);
-      p.rotation.z = (i % 2 ? 1 : -1) * 0.05;
-      g.add(p);
-    }
-    g.add(box(1.0, 0.08, 0.3, m(PALETTE.peligro), 0, 0.92, 0));
-  } else if (kind === 'pinchos') {
-    g.add(box(0.9, 0.06, 0.9, m(0x2a2d33, { metal: 0.4 }), 0, 0.03, 0));
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 3; j++) {
-        const s = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.36, 5), m(PALETTE.metal, { metal: 0.7, rough: 0.35 }));
-        s.position.set(-0.28 + i * 0.28, 0.22, -0.28 + j * 0.28);
-        s.castShadow = true;
-        g.add(s);
+  const bo = (name:string, fn:Parameters<typeof batch>[1], glow=false) => batch(name,fn,materialOverride,glow);
+  const wood=0xdd9650, dark=0x584255, iron=0xaac6de, straw=0xf5c777;
+  if (kind==='barricada') {
+    // Solo la parte clavada se inclina con el daño; los sacos permanecen asentados.
+    g.add(bo('tablones-y-estacas',s=>{
+      for(const x of [-.35,0,.35]) {
+        s.beam(wood,[x,.14,-.06],[x+.035,.87,.08],.071,.048,5);
+        s.beam(straw,[x+.035,.87,.08],[x+.05,1.04,.11],.049,0,5);
       }
-  } else if (kind === 'torreta') {
-    // Torreta automática: trípode, caja de munición y cabeza giratoria con doble cañón.
-    g.add(box(0.8, 0.12, 0.8, m(0x2a2d33, { metal: 0.4 }), 0, 0.06, 0));
-    const post = cyl(0.1, 0.14, 0.55, m(0x4a5160, { metal: 0.5 }), 6);
-    post.position.y = 0.4;
-    g.add(post);
-    g.add(box(0.26, 0.2, 0.3, m(0x56603a), -0.24, 0.22, 0.22));
-    const head = new THREE.Group();
-    head.name = 'cabeza';
-    head.position.y = 0.75;
-    head.add(box(0.42, 0.26, 0.36, m(0x5b6577, { metal: 0.5, rough: 0.5 }), 0, 0, 0));
-    head.add(box(0.3, 0.05, 0.38, m(PALETTE.peligro), -0.02, 0.15, 0));
-    for (const z of [-0.07, 0.07]) {
-      const barrel = cyl(0.035, 0.035, 0.5, m(0x22252b, { metal: 0.7 }), 6);
-      barrel.rotation.z = Math.PI / 2;
-      barrel.position.set(0.42, 0.02, z);
-      head.add(barrel);
-    }
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), m(PALETTE.senal, { emissive: PALETTE.senal }));
-    eye.position.set(0.21, 0.07, 0.12);
-    head.add(eye);
-    g.add(head);
+      s.beam(dark,[-.47,.36,.15],[.47,.72,-.10],.09,.075,4);
+      s.beam(wood,[-.46,.78,-.13],[.45,.39,.19],.08,.075,4);
+      // Tablón recuperado de dos caras; la pequeña melladura solo recorta el
+      // borde de la madera. Las estacas y los sacos conservan su propio perfil.
+      const borde=new THREE.Shape();
+      borde.moveTo(-.455,-.136); borde.lineTo(.455,-.136);
+      borde.lineTo(.455,.077); borde.lineTo(.385,.135);
+      borde.lineTo(.174,.135); borde.lineTo(.103,.070); borde.lineTo(.102,.135);
+      borde.lineTo(-.399,.135); borde.lineTo(-.455,.096); borde.closePath();
+      const espesor=.086, inclinacion=.105;
+      s.shape(new THREE.ExtrudeGeometry(borde,{depth:espesor,bevelEnabled:false}),
+        0xae643d,[0,.685,.04],[1,1,1],[0,0,inclinacion]);
+      for(const cara of [-1,1]) {
+        const z=cara===1?.04+espesor:.04;
+        for(const x of [-.25,-.06,.13])
+          s.box(x===-.25?0xffdc92:x===.13?0xe2a961:0xf4cb81,[x,.685+x*inclinacion,z+cara*.003],[.084,.190,.007],[0,0,-.39]);
+        for(const x of [-.367,.366])
+          s.cylinder(iron,[x,.686+x*inclinacion,z+cara*.012],.031,.031,.023,6,[Math.PI/2,0,0]);
+      }
+    }),bo('sacos-de-apoyo',s=>{
+      for(let j=0;j<2;j++) for(let i=0;i<(j?2:3);i++)
+        s.oval(j?0xa38d69:0x897957,[(i-(j?.5:1))*.31,.11+j*.15,0],[.40,.23,.55],[0,(i%2-.5)*.23,0]);
+    }));
+  } else if (kind==='pinchos') {
+    g.add(bo('rastrillo-de-pinchos',s=>{
+      for(const z of [-.27,.27]) s.box(dark,[0,.066,z],[.9,.13,.115]);
+      for(const x of [-.32,0,.32]) {
+        s.box(iron,[x,.12,0],[.095,.055,.82]);
+        for(const z of [-.29,0,.29]) {
+          // Colmillos de cómic en dos tonos. La hilera central manda en la
+          // silueta y los exteriores abren el abanico sin salirse de la loseta.
+          const lado=Math.sign(x), frente=Math.sign(z), alto=z===0?.55:.41;
+          const medio:[number,number,number]=[x+lado*.026,.22,z+frente*.028];
+          s.beam(0x443f55,[x,.118,z],medio,.113,.083,4);
+          s.beam(0xf3e7c7,medio,[x+lado*.077,alto,z+frente*.080],.083,0,4);
+        }
+      }
+      for(const x of [-.39,.39]) {
+        s.box(0xde8746,[x,.14,0],[.085,.04,.65]);
+        for(const z of [-.23,.23]) s.box(0x50475a,[x,.166,z],[.078,.014,.072],[0,.32,0]);
+      }
+      // Dos testeros con dientes de advertencia: el mismo dibujo desde ambos accesos.
+      for(const z of [-.365,.365]) {
+        s.box(0x715365,[0,.15,z],[.78,.105,.088]);
+        for(const x of [-.25,0,.25])
+          s.box(0xf2bc59,[x,.202,z],[.134,.024,.10],[0,-.35,0]);
+      }
+    }));
+  } else if (kind==='torreta') {
+    g.add(bo('tripode-giratorio',s=>{
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI*2/3, x=.39*Math.cos(a), z=.39*Math.sin(a);
+        s.beam(0x899aa1,[x,.075,z],[0,.51,0],.065,.047);
+        s.oval(dark,[x,.055,z],[.16,.11,.18]);
+      }
+      s.cylinder(0x617381,[0,.46,0],.14,.11,.39);
+      s.box(0x86724f,[-.18,.24,.14],[.24,.22,.21],[0,.25,0]);
+    }));
+    const head=new THREE.Group(); head.name='cabeza'; head.position.y=.73;
+    head.add(bo('carcasa-direccional',s=>{
+      // Radio de sobremesa recuperada: esquinas recortadas, asa abierta y un
+      // dial fijo en ambos costados. Todo pertenece al mismo lote/pivote.
+      const perfil=new THREE.Shape();
+      perfil.moveTo(-.31,-.08); perfil.lineTo(-.24,-.15); perfil.lineTo(.18,-.15);
+      perfil.lineTo(.25,-.08); perfil.lineTo(.25,.095); perfil.lineTo(.17,.17);
+      perfil.lineTo(-.23,.17); perfil.lineTo(-.31,.10); perfil.closePath();
+      s.shape(new THREE.ExtrudeGeometry(perfil,{depth:.38,bevelEnabled:false}),
+        0x318e92,[0,0,-.19],[1,1,1]);
+      for(const cara of [-1,1]) {
+        const z=cara*.195;
+        s.box(0xf1dfae,[-.04,.012,z],[.405,.16,.018]);
+        s.box(0x334955,[-.04,.024,z+cara*.014],[.31,.078,.016]);
+        s.box(0xffbe61,[-.003,.026,z+cara*.028],[.023,.074,.016],[0,0,-.32]);
+      }
+      for(const x of [-.199,.099])
+        s.box(0x354858,[x,.215,0],[.055,.15,.08],[0,0,x<0?-.15:.15]);
+      s.box(0xe4b66e,[-.05,.282,0],[.36,.055,.091]);
+      for(const z of [-.095,.095]) s.beam(0x46525b,[.15,.02,z],[.51,.02,z],.05,.047,8);
+      s.oval(PALETTE.senal,[.19,.095,.13],[.13,.09,.10]);
+    }));g.add(head);
   } else {
-    // Ralentizador: placa con bobinas que zumban en azul.
-    g.add(box(0.92, 0.05, 0.92, m(0x1f2838), 0, 0.025, 0));
-    for (let i = 0; i < 2; i++) {
-      const t = new THREE.Mesh(new THREE.TorusGeometry(0.18 + i * 0.16, 0.025, 4, 16), m(PALETTE.lento, { emissive: PALETTE.lento }));
-      t.rotation.x = -Math.PI / 2;
-      t.position.y = 0.07;
-      g.add(t);
-    }
-    const core = cyl(0.07, 0.09, 0.14, m(0xcfd8e6, { metal: 0.6 }), 6);
-    core.position.y = 0.1;
-    g.add(core);
+    g.add(bo('base-de-induccion',s=>{
+      s.cylinder(0x394252,[0,.048,0],.38,.42,.09,8);
+      for(const a of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+        const x=.38*Math.cos(a),z=.38*Math.sin(a);
+        s.box(iron,[x,.085,z],[.16,.13,.16],[0,a,0]);
+      }
+      // Carrete cerámico entre dos bridas: un perfil de bobina, sin puntas.
+      s.cylinder(0x608193,[0,.215,0],.17,.23,.26,8);
+      s.cylinder(0xe4c695,[0,.31,0],.26,.21,.08,8);
+      s.cylinder(0x33465a,[0,.359,0],.15,.18,.035,8);
+      for(const lado of [-1,1]) {
+        s.box(0xd7b781,[lado*.28,.135,0],[.12,.13,.18],[0,0,-lado*.38]);
+        s.box(iron,[lado*.115,.33,0],[.075,.13,.095]);
+      }
+    }),bo('anillos-de-induccion',s=>{
+      // El anillo exterior sigue marcando la placa en planta. Las vueltas
+      // elevadas dan una firma continua también cuando se mira a ras del suelo.
+      s.ring(0x69acff,[0,.128,0],.305,.03);
+      for(const [radio,y] of [[.205,.18],[.183,.245]])
+        s.cylinder(0x76caff,[0,y,0],radio,radio+.01,.034,10);
+    },true));
   }
   return g;
 }
 
 // ---------- Estación de radio ----------
 export function makeRadio() {
-  const g = new THREE.Group();
-  const caseta = box(1.8, 1.1, 1.8, mat(0x4b5566), 0, 0.55, 0);
-  const roof = box(2.0, 0.12, 2.0, mat(0x2b313b), 0, 1.16, 0);
-  const door = box(0.05, 0.7, 0.5, mat(0x1a1e25), 0.91, 0.35, 0.2);
-  const panel = box(0.05, 0.3, 0.6, mat(PALETTE.senal, { emissive: PALETTE.senal }), 0.91, 0.75, -0.45);
-  g.add(caseta, roof, door, panel);
-  // Torre de celosía.
-  const tower = new THREE.Group();
-  const leg = mat(0xb8c0cc, { metal: 0.6, rough: 0.4 });
-  const H = 4.2;
-  for (const [x, z] of [
-    [-0.25, -0.25],
-    [0.25, -0.25],
-    [-0.25, 0.25],
-    [0.25, 0.25],
-  ]) {
-    const l = cyl(0.03, 0.04, H, leg, 4);
-    l.position.set(x * 0.6, H / 2, z * 0.6);
-    l.rotation.set(z * 0.08, 0, -x * 0.08);
-    tower.add(l);
-  }
-  for (let i = 1; i < 6; i++) {
-    const r = box(0.42 - i * 0.04, 0.03, 0.42 - i * 0.04, leg, 0, i * 0.7, 0);
-    r.castShadow = false;
-    tower.add(r);
-  }
-  const dish = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.18, 10, 1, true), mat(0xdfe5ec, { metal: 0.3 }));
-  dish.position.set(0.25, 2.6, 0);
-  dish.rotation.z = Math.PI / 2;
-  tower.add(dish);
-  tower.position.set(-0.45, 1.2, -0.45);
-  g.add(tower);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
-  beacon.position.set(-0.45, 1.2 + H + 0.08, -0.45);
-  g.add(beacon);
-  return { group: g, beacon, panel };
+  const g=new THREE.Group(), steel=0xc2d7ee, deep=0x324b72, copper=0xf5aa56;
+  g.add(batch('consola-y-caseta',s=>{
+    const charcoal=0x293941, ivory=0xb3b6a3, orange=0xc47837;
+    s.box(charcoal,[0,.16,0],[1.83,.32,1.76]);
+    for(const z of [-.66,.66]) s.beam(0x697778,[-.95,.11,z],[.95,.11,z],.12,.12,6);
+    s.box(0x489c9e,[0,.662,0],[1.67,.824,1.56]);
+    for(const x of [-.735,.735]) for(const z of [-.685,.685]) {
+      s.beam(0x95a3a0,[x,.16,z],[x,1.21,z],.101,.073,5);
+      s.cylinder(0x525643,[x,1.212,z],.105,.12,.064,6);
+    }
+    s.box(0xa69374,[0,.96,.80],[1.53,.125,.043]);
+    for(const x of [-.4,-.08,.24,.56]) {
+      s.box(orange,[x,.96,.826],[.16,.114,.023],[0,0,-.30]);
+      s.box(charcoal,[x,.475,.795],[.223,.42,.041]);
+      for(const y of [.39,.48,.57]) s.box(0x668188,[x,y,.823],[.181,.037,.018]);
+    }
+    // Receptor de campaña: hombros biselados, asa hueca y dial de aguja.
+    // Es mobiliario fijo de la cubierta, no una pantalla activa ni otro objeto de juego.
+    const rx=-.40, rz=.38;
+    s.box(charcoal,[rx,1.54,rz],[.86,.58,.41]);
+    s.box(ivory,[rx,1.61,rz],[.74,.56,.42]);
+    for(const lado of [-1,1]) {
+      s.box(0x71928d,[rx+lado*.377,1.77,rz],[.13,.19,.42],[0,0,-lado*.52]);
+      s.box(charcoal,[rx+lado*.25,1.97,rz],[.07,.20,.09]);
+    }
+    s.box(orange,[rx,2.06,rz],[.56,.078,.115]);
+    const cara=rz+.225;
+    s.box(deep,[rx+.15,1.71,cara],[.31,.16,.042]);
+    s.box(0xbde5ca,[rx+.15,1.72,cara+.024],[.27,.09,.015]);
+    s.box(0xac5731,[rx+.18,1.72,cara+.039],[.021,.096,.014],[0,0,-.32]);
+    // Rejilla de lamas ante el cono y dos mandos grandes con índice marfil.
+    s.cylinder(charcoal,[rx-.18,1.6,cara],.159,.159,.05,12,[Math.PI/2,0,0]);
+    for(let i=-2;i<=2;i++)
+      s.box(0x9caeaa,[rx-.18,1.6+i*.05,cara+.033],[.26-Math.abs(i)*.033,.016,.018]);
+    for(const x of [rx+.075,rx+.25]) {
+      s.cylinder(orange,[x,1.49,cara+.02],.065,.07,.07,8,[Math.PI/2,0,0]);
+      s.box(ivory,[x+.01,1.512,cara+.06],[.014,.049,.015],[0,0,-.35]);
+    }
+    s.box(0x5479ad,[0,1.15,0],[1.92,.1,1.85]);
+    s.box(0x202c34,[.882,.39,.23],[.035,.74,.43]);
+    // Ventilación en cubierta y consola inclinada, orientada al patio.
+    s.cylinder(steel,[.42,1.25,-.4],.26,.27,.12,10);
+    for(const z of [-.56,-.48,-.4,-.32,-.24]) s.box(deep,[.42,1.318,z],[.285,.022,.035]);
+    s.box(deep,[.23,1.29,.48],[.83,.17,.48],[-.18,0,0]);
+    s.box(0x33474a,[.10,1.4,.46],[.40,.03,.22],[-.18,0,0]);
+    for(let i=0;i<3;i++) s.cylinder(i===0?copper:steel,[.40+i*.065,1.42,.51],.026,.026,.057);
+    // Teclado, cableado externo y baterías del módulo, legibles en planta.
+    for(const x of [.15,.245,.34]) for(const z of [.63,.70])
+      s.box(0xaec4ae,[x,1.438,z],[.055,.026,.043]);
+    for(const z of [-.65,-.42,-.19]) {
+      s.cylinder(0x384b56,[-.7,1.25,z],.077,.092,.13,7);
+      s.cylinder(0xdb954f,[-.7,1.33,z],.058,.064,.043,7);
+    }
+    for(const [x,z] of [[.66,.66],[-.66,-.48]]) {
+      s.beam(0xa9724a,[x,.305,z],[x,.32,z*.55],.040);
+      s.beam(0xa9724a,[x,.32,z*.55],[x,1.16,z*.55],.040);
+    }
+    // Bajante y caja lateral: volumen distinto también desde primera persona.
+    s.beam(copper,[-.78,.17,.84],[-.78,1.12,.84],.035);
+    s.box(0x5d706f,[-.52,.62,.86],[.43,.44,.10]);
+  }),batch('mastil-y-tirantes',s=>{
+    const feet:[number,number][]=[[-.67,-.59],[-.13,-.54],[-.43,-.1]];
+    const upper:[number,number][]=[[-.46,-.44],[-.34,-.43],[-.40,-.31]];
+    for(let i=0;i<3;i++){
+      const [x,z]=feet[i], [u,v]=upper[i], j=(i+1)%3;
+      s.beam(steel,[x,1.19,z],[u,4.35,v],.052,.032);
+      for(let lv=0;lv<3;lv++){
+        const t=lv/3, e=(lv+1)/3;
+        const [nx,nz]=feet[j], [nu,nv]=upper[j];
+        s.beam(deep,[x+(u-x)*t,1.20+t*3.13,z+(v-z)*t],[nx+(nu-nx)*e,1.20+e*3.13,nz+(nv-nz)*e],.021);
+      }
+    }
+    for(const [x,z] of [[.78,.74],[-.83,.73],[.78,-.74]]) {
+      s.cylinder(copper,[x,1.24,z],.07,.10,.10);
+      s.beam(0xb0a197,[x,1.28,z],[-.40,3.55,-.39],.022,.018,5);
+    }
+    s.beam(steel,[-.4,4.28,-.38],[-.4,5.22,-.38],.051,.023);
+    // Plato esmaltado de campaña: dos caras opacas y un borde continuo, en
+    // el lote ya existente. El envés tiene gajos azulados y tres nervaduras.
+    type Punto=[number,number,number];
+    const n=12, centro:Punto=[-.37,3.98,-.28];
+    const punto=(r:number,t:number,d:number):Punto=>{
+      const u=r*Math.cos(t),v=r*Math.sin(t);
+      return [centro[0]+u*.8-v*.27+d*.5367,centro[1]+v*.893+d*.45,
+        centro[2]-u*.6-v*.36+d*.7156];
+    };
+    const vert:number[]=[],tri=(a:Punto,b:Punto,c:Punto)=>vert.push(...a,...b,...c);
+    const capas=[[.09,.025],[.36,.063],[.64,.177]] as const;
+    for(const espalda of [false,true]) {
+      for(let i=0;i<n;i++){
+        const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;
+        const h=espalda?-.046:0;
+        const cara=(a:Punto,b:Punto,c:Punto)=>espalda?tri(a,c,b):tri(a,b,c);
+        cara(punto(0,t,h),punto(.09,t,.025+h),punto(.09,q,.025+h));
+        for(let j=1;j<capas.length;j++){
+          const [r,d]=capas[j-1],[R,D]=capas[j];
+          const a=punto(r,t,d+h),b=punto(R,t,D+h),c=punto(R,q,D+h),e=punto(r,q,d+h);
+          cara(a,b,c);cara(a,c,e);
+        }
+        if(espalda){
+          const a=punto(.64,t,.131),b=punto(.64,q,.131),c=punto(.64,q,.177),e=punto(.64,t,.177);
+          tri(a,b,c);tri(a,c,e);
+        }
+      }
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vert,3));
+      g.computeVertexNormals();s.shape(g,espalda?0x527b81:0xf2d597,[0,0,0],[1,1,1]);vert.length=0;
+    }
+    for(const t of [.5,2.6,4.7]){
+      s.beam(deep,punto(.07,t,-.03),punto(.58,t,.095),.030,.020,5);
+      s.beam(0xb67848,punto(.54,t,.144),punto(.04,t,.47),.019,.016,5);
+    }
+    s.beam(0x466573,punto(0,0,.427),punto(0,0,.535),.065,.084,8);
+
+  }));
+  const panel=batch('pantallas-de-emision',s=>{
+    s.box(0x81edcf,[.89,.79,-.41],[.045,.24,.38]);
+    s.box(PALETTE.senal,[.1,1.423,.465],[.29,.023,.14],[-.18,0,0]);
+  },undefined,true);
+  const beacon=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0xff3030}));
+  beacon.position.set(-.4,5.28,-.38);
+  g.add(panel,beacon);
+  return {group:g,beacon,panel};
 }
 
 // ---------- Armas (apuntan hacia -Z, como la cámara) ----------
 export function makeWeapon(kind: import('../config').WeaponKind) {
   const g = new THREE.Group();
-  const dark = mat(0x1d2026, { metal: 0.6, rough: 0.45 });
-  const steel = mat(0x6c7480, { metal: 0.8, rough: 0.3 });
-  const zBox = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
-    const b = box(w, h, d, m, x, y, z);
-    b.castShadow = false;
-    return b;
-  };
-  const tube = (r: number, len: number, m: THREE.Material, x: number, y: number, z: number, seg = 10) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m);
-    c.rotation.x = Math.PI / 2;
-    c.position.set(x, y, z);
-    return c;
-  };
-  if (kind === 'pistola') {
-    g.add(zBox(0.07, 0.08, 0.3, dark, 0, 0.02, -0.1)); // corredera
-    g.add(zBox(0.06, 0.16, 0.08, mat(0x2b2f36), 0, -0.08, 0.0)); // empuñadura
-    g.add(zBox(0.072, 0.012, 0.22, mat(PALETTE.sodio, { emissive: PALETTE.sodio }), 0, 0.066, -0.1)); // franja
-    g.add(tube(0.018, 0.06, steel, 0, 0.02, -0.28));
-  } else if (kind === 'escopeta') {
-    g.add(tube(0.028, 0.7, steel, -0.03, 0.03, -0.38));
-    g.add(tube(0.028, 0.7, steel, 0.03, 0.03, -0.38));
-    g.add(zBox(0.11, 0.07, 0.22, mat(0x6b4426), 0, -0.03, -0.3)); // corredera de bombeo
-    g.add(zBox(0.1, 0.12, 0.22, dark, 0, 0.0, -0.02)); // cajón
-    const stock = zBox(0.08, 0.13, 0.3, mat(0x7a4a28), 0, -0.07, 0.2);
-    stock.rotation.x = -0.2;
-    g.add(stock);
-  } else {
-    // Bazuca: tubo verde oliva con banda de peligro y cohete asomando.
-    const olive = mat(0x4d5a2e, { rough: 0.7 });
-    g.add(tube(0.085, 1.0, olive, 0, 0.04, -0.2, 12));
-    g.add(tube(0.1, 0.12, mat(PALETTE.peligro), 0, 0.04, -0.55, 12));
-    g.add(tube(0.11, 0.08, dark, 0, 0.04, 0.32, 12));
-    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), mat(0xc0392b, { rough: 0.5 }));
-    warhead.rotation.x = -Math.PI / 2;
-    warhead.position.set(0, 0.04, -0.78);
-    warhead.name = 'cohete';
-    g.add(warhead);
-    g.add(zBox(0.04, 0.08, 0.1, dark, 0.09, 0.12, -0.15)); // mira
-    g.add(zBox(0.05, 0.16, 0.06, dark, 0, -0.09, -0.05)); // empuñadura
+  // Tres accesorios ficticios de la emisora: carcasas de instrumentos recuperados.
+  // Los perfiles y las marcas se distinguen sin color; nada de esto interviene en la simulación.
+  const metal=0x9ca6a2, goma=0x39464d;
+  const main=batch('carcasa-'+kind,s=>{
+    if(kind==='pistola') {
+      // Corto, esmaltado y con una chapita de calibración.
+      s.oval(0x466465,[0,.02,-.14],[.116,.123,.36]);
+      s.box(0x466465,[0,.021,-.11],[.094,.083,.22]);
+      s.box(0xd0a361,[0,.005,-.014],[.092,.085,.064],[.16,0,0]);
+      s.oval(goma,[0,-.077,.007],[.069,.186,.08],[-.19,0,0]);
+      s.box(metal,[0,.071,-.142],[.068,.011,.106]);
+    } else if(kind==='escopeta') {
+      // Cuña larga de cobre con aletas decorativas; nada se mueve en su interior.
+      s.oval(0xb27951,[0,.003,-.33],[.138,.108,.69]);
+      s.oval(0x637681,[0,.032,-.51],[.115,.085,.39]);
+      s.oval(0x805642,[0,-.052,.107],[.105,.132,.38],[-.16,0,0]);
+      s.box(goma,[0,.003,-.014],[.112,.105,.18]);
+      for(const z of [-.26,-.33,-.40]) s.box(metal,[0,.038,z],[.132,.064,.023],[-.15,0,0]);
+    } else {
+      // Tambor grande y bandas de taller: lectura de masas, no de componentes.
+      s.oval(0x738a65,[0,.033,-.18],[.237,.235,.96]);
+      s.oval(0x9c9b73,[0,.045,-.53],[.214,.22,.33]);
+      for(const z of [-.46,-.08,.17])
+        s.cylinder(z===-.46?0xcbb273:goma,[0,.036,z],.117,.117,.045,10,[Math.PI/2,0,0]);
+      s.oval(goma,[0,-.09,.025],[.078,.17,.13],[-.17,0,0]);
+      s.box(0x545e68,[0,.145,-.12],[.095,.025,.155]);
+    }
+  });
+  const marks=batch('distintivo-'+kind,s=>{
+    // Una, dos o tres bandas también comunican el hueco de inventario sin depender del tono.
+    const count=kind==='pistola'?1:kind==='escopeta'?2:3;
+    const c=count===1?0xffc886:count===2?0xa4ddd4:0xd9c38b;
+    const y=count===1?.079:count===2?.069:.16;
+    for(let i=0;i<count;i++)s.box(c,[0,y,-.09-i*.041],[.053,.009,.017],[0,-.27,0]);
+  },undefined,true);
+  main.castShadow=marks.castShadow=false; g.add(main,marks);
+  if(kind==='bazuca') {
+    // Etiqueta del accesorio ficticio conservada para las presentaciones existentes.
+    const cap=batch('cohete',s=>s.oval(0xd68d72,[0,.042,-.686],[.124,.126,.165]));
+    cap.castShadow=false; g.add(cap);
   }
   return g;
 }

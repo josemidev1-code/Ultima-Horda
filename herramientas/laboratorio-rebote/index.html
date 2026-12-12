@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mesa de rebote · Última Señal</title><link rel="stylesheet" href="./mesa.css"><main>
+<header><small>ÚLTIMA SEÑAL / BANCO DE PRUEBAS 01</small><h1>Mesa de rebote</h1><p>Un Rebotador prepara a un corredor para saltar la barricada. ¿Llegará al otro lado?</p></header>
+<section aria-label="Controles del ensayo"><button id="start">Iniciar ensayo</button> <button id="hit" disabled>Disparar al lanzador</button> <button id="arm" disabled>Activar bobina</button>
+<p>Dispara durante el aviso para cancelar la carga. O activa la bobina: solo gasta su carga si intercepta al corredor en vuelo.</p>
+<label>Ritmo del ensayo <select id="speed"><option value=".25">Lento (¼)</option><option value="1">Tiempo real</option></select></label></section>
+<figure><svg id="board" viewBox="0 0 420 200" role="img" aria-labelledby="graphTitle graphDesc">
+<title id="graphTitle">Vista lateral de la prueba</title><desc id="graphDesc">El corredor parte de la izquierda y trata de saltar una barricada. La bobina está a la derecha del destino.</desc>
+<defs><pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#33444b"/></pattern></defs>
+<rect width="420" height="200" fill="url(#grid)"/><path d="M0 148H420" stroke="#9ab4bb"/>
+<path id="arc" fill="none" stroke="#b3c1c6" stroke-dasharray="4 5"/>
+<path d="M90 148l10-25 10 25z" fill="#ffb57d"/><path d="M167 148v-35h14v35m3 0v-35h8v35" fill="#c6a779"/>
+<path d="M226 145v8h14v-8" fill="none" stroke="white" stroke-width="3"/><path d="M277 149v-10l13-6-13-6 13-6-13-6v-8" fill="none" stroke="#8be7d4" stroke-width="3"/>
+<circle id="actor" cx="128" cy="142" r="7" stroke="#111b20" stroke-width="2" fill="#ffda66"/>
+<g fill="#e4edeb" font-size="12" text-anchor="middle"><text x="108" y="175">Lanzador</text><text x="180" y="175">Barrera</text><text x="233" y="175">Destino</text><text x="286" y="175">Bobina</text></g></svg>
+<figcaption>Círculo: corredor · Triángulo: lanzador · Trazo discontinuo: trayectoria posible.</figcaption></figure>
+<p role="status" id="status">Mesa lista. Inicia un ensayo.</p><ol id="log" aria-label="Historial del último ensayo"></ol>
+<footer>Prototipo local de desarrollo. No forma parte de las oleadas ni modifica tu progreso. <a style="color:#98d9e3" href="../laboratorio-eco/">Probar la Clavadora de eco</a>.</footer></main><script type="module" src="./mesa.ts"></script></html>

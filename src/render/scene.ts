@@ -1,10 +1,29 @@
+import { maletaDeGuardia } from './maletaDeGuardia';
+import { PistolaDeCampo } from './pistolaDeCampo';
+import { BarrasZombis } from './barrasZombis';
+import { sombrasDeHorda } from './sombrasDeHorda';
+import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
+import { PanelRendimiento } from './metricas';
+import { ParticulasImpacto } from './particulasImpacto';
+import { LotesDefensas } from './lotesDefensas';
+import { marcasRuta, liberarMarcas } from './marcasRuta';
+import type { OperatorRig } from './operators';
+import { inkMaterial } from './cartoon';
+import { crearAmbiente } from './ambiente';
+import { obstaculoVisual } from './obstaculos';
+import { crearPerimetro } from './perimetro';
+import { FpsBuildSight } from './fpsBuildSight';
 import type { GameConfig, PieceKind, ZombieKind } from '../config';
-import { Cell, YardMap } from '../sim/grid';
+import { YardMap } from '../sim/grid';
 import type { BuildBlock, GameEvent, GameState } from '../sim/types';
 import type { WeaponKind } from '../config';
+import { FirstPersonFeel } from './firstPersonFeel';
+import { frameYard, TACTICAL_FOV } from './tacticalCamera';
 import { makePiece, makePlayer, makeRadio, makeRocket, makeWeapon, makeZombie, mat, PALETTE, type ZombieRig } from './models';
+
+import { beginZombieFall, createZombieMotion, poseZombie, type ZombieMotion } from './zombieMotion';
 
 interface Fx {
   obj: THREE.Object3D;
@@ -18,21 +37,40 @@ export class Renderer {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private raycaster = new THREE.Raycaster();
+  private buildSight!: FpsBuildSight;
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  private players = new Map<string, THREE.Group>();
+  /** El laboratorio muestra la altura en el mismo rig, sin duplicar la malla. */
+  alturaEnsayo(id:number,altura:number){
+    if(!import.meta.env.DEV)return;
+    const z=this.zombies.get(id);
+    if(z)z.rig.group.position.y=altura;
+  }
+
+  anclaLanzadorEnsayo(id:number):THREE.Group|undefined{
+    if(import.meta.env.DEV)return this.zombies.get(id)?.rig.inner;
+  }
+
+  private mapaEnsayo=false;
+  private players = new Map<string, OperatorRig>();
   private zombies = new Map<
     number,
-    { rig: ZombieRig; bar: THREE.Mesh; slow: THREE.Mesh; maxHp: number; lastHp: number; flash: number; kind: ZombieKind; phase: number; rise: number }
+    { rig: ZombieRig; slow: THREE.Mesh; maxHp: number; kind: ZombieKind; motion: ZombieMotion }
   >();
   /** Zombis que han muerto este fotograma (para animar su caída en vez de borrarlos sin más). */
   private dying = new Set<number>();
   private pieces = new Map<number, { obj: THREE.Group; kind: PieceKind; bar?: THREE.Mesh }>();
+  private readonly barrasZombis = new BarrasZombis();
+  private readonly lotesDefensas = new LotesDefensas();
+  private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
+  private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
+  private readonly particulasImpacto = new ParticulasImpacto();
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
   private gridLines: THREE.LineSegments;
   /** Todo lo que depende del mapa (suelo, muros, luces, decorado). */
   private world = new THREE.Group();
+  private ambiente?: ReturnType<typeof crearAmbiente>;
   private ghost = new THREE.Group();
   private ghostKind: PieceKind | null = null;
   private ghostMatOk = new THREE.MeshBasicMaterial({ color: 0x48ff7a, transparent: true, opacity: 0.5, depthWrite: false });
@@ -42,19 +80,20 @@ export class Renderer {
   private routeKey = '';
   private ringTimer = 0;
   private shake = 0;
-  private camBase = new THREE.Vector3();
-  private lookShift = 0.8;
+  private tactical!: ReturnType<typeof frameYard>;
   // Primera persona
-  viewMode: 'fps' | 'top' = 'fps';
+  viewMode: 'fps' | 'top' = 'top';
   localId: string | null = null;
-  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false };
+  private fp = { x: 0, z: 0, yaw: 0, pitch: 0, moving: false, reducedMotion: false, shake: 0, fov: 72 };
   private viewmodel = new THREE.Group();
   private viewWeapon: WeaponKind | null = null;
-  private recoil = 0;
-  private bob = 0;
+  private pistolaDeCampo?: PistolaDeCampo;
+  private feel = new FirstPersonFeel();
+  private systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private muzzle: THREE.PointLight;
   private rockets = new Map<number, THREE.Group>();
   private time = 0;
+  private readonly metricas = new PanelRendimiento();
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -83,7 +122,7 @@ export class Renderer {
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
     this.scene.add(this.ghost);
-    this.scene.add(this.routeDots);
+    this.scene.add(this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -99,10 +138,14 @@ export class Renderer {
   // ---------- Escenario ----------
 
   /** Cambia de mapa: rehace el escenario y olvida todo lo dibujado del anterior. */
-  setMap(cfg: GameConfig) {
-    if (cfg.mapa.id === this.cfg.mapa.id) return;
+  setMap(cfg: GameConfig, modoEnsayo=false) {
+    // El patio dev usa el mismo id pero distinta geometría/oclusión.
+    const ensayo=import.meta.env.DEV&&modoEnsayo;
+    if (cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo) return;
+    this.mapaEnsayo=ensayo;
     this.cfg = cfg;
     this.map = new YardMap(cfg);
+    this.ambiente?.dispose();
     this.scene.remove(this.world);
     this.world.remove(this.radio.group);
     this.world.traverse((o) => {
@@ -111,7 +154,7 @@ export class Renderer {
     });
     this.world = new THREE.Group();
     this.scene.add(this.world);
-    for (const e of this.pieces.values()) this.scene.remove(e.obj);
+    this.lotesDefensas.limpiar();
     this.pieces.clear();
     for (const o of this.players.values()) this.scene.remove(o);
     this.players.clear();
@@ -128,11 +171,9 @@ export class Renderer {
     fog.color.setHex(t.niebla);
     fog.near = t.nieblaCerca;
     fog.far = t.nieblaCerca + 32;
-    this.fires = [];
-    this.ash = null;
     this.buildLights();
     this.buildYard();
-    this.buildDecor();
+    this.ambiente = crearAmbiente(this.world, this.cfg.mapa);
     const r = this.cfg.mapa.radio;
     this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
     this.world.add(this.radio.group);
@@ -141,8 +182,10 @@ export class Renderer {
   }
 
   private buildLights() {
-    this.world.add(new THREE.HemisphereLight(0x8fa6d8, 0x2a1e1a, 1.1));
-    const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.5);
+    // Relleno suave: respeta la paleta local sin teñir las señales del combate.
+    const cielo = new THREE.Color(0xf1e3ff).lerp(new THREE.Color(this.cfg.mapa.tema.luna), 0.30);
+    this.world.add(new THREE.HemisphereLight(cielo, this.cfg.mapa.tema.muro, 1.45));
+    const moon = new THREE.DirectionalLight(this.cfg.mapa.tema.luna, 1.75);
     moon.position.set(8, 22, 4);
     moon.target.position.set(this.map.w / 2, 0, this.map.h / 2);
     moon.castShadow = true;
@@ -161,16 +204,25 @@ export class Renderer {
       [3, this.map.h - 3],
       [this.map.w - 3, this.map.h - 3],
     ];
-    for (const [x, z] of lamps) {
-      const l = new THREE.PointLight(this.cfg.mapa.tema.farola, 14, 12, 1.6);
-      l.position.set(x, 3.2, z);
-      this.world.add(l);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6), mat(0x2a2e36));
-      pole.position.set(x, 1.6, z);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc27a }));
-      bulb.position.set(x, 3.2, z);
-      this.world.add(pole, bulb);
+    const postes=new THREE.InstancedMesh(new THREE.CylinderGeometry(.06,.08,3.2,6),mat(0x2a2e36),lamps.length);
+    const bombillas=new THREE.InstancedMesh(new THREE.BoxGeometry(.4,.12,.25),
+      new THREE.MeshBasicMaterial({color:this.cfg.mapa.tema.farola}),lamps.length);
+    postes.name='farolas:postes';bombillas.name='farolas:bombillas';
+    // Ninguno de los dos lotes proyecta ni recibe sombras, igual que las piezas originales.
+    const transform=new THREE.Matrix4();
+    lamps.forEach(([x,z],i)=>{
+      const luz=new THREE.PointLight(this.cfg.mapa.tema.farola,14,12,1.6);
+      luz.position.set(x,3.2,z);this.world.add(luz);
+      postes.setMatrixAt(i,transform.makeTranslation(x,1.6,z));
+      bombillas.setMatrixAt(i,transform.makeTranslation(x,3.2,z));
+    });
+    for(const lote of [postes,bombillas]){
+      lote.computeBoundingBox();lote.computeBoundingSphere();
+      // buildWorld crea estos recursos por mapa; liberar también el buffer de instancias.
+      lote.geometry.addEventListener('dispose',()=>lote.dispose());
+      this.world.add(lote);
     }
+    bombillas.geometry.addEventListener('dispose',()=>bombillas.material.dispose());
     const radioLight = new THREE.PointLight(PALETTE.senal, 10, 7, 1.5);
     radioLight.position.set(this.map.radioCenter.x, 2, this.map.radioCenter.y);
     this.world.add(radioLight);
@@ -183,172 +235,33 @@ export class Renderer {
     const tex = new THREE.CanvasTexture(concreteCanvas(W, H, this.map, this.cfg));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), inkMaterial({ map: tex }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
     ground.receiveShadow = true;
     this.world.add(ground);
     // Tierra exterior.
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x161a20));
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x32304e));
     outside.rotation.x = -Math.PI / 2;
     outside.position.set(W / 2, -0.02, H / 2);
     outside.receiveShadow = true;
     this.world.add(outside);
 
-    const wallMat = mat(this.cfg.mapa.tema.muro);
-    const capMat = mat(this.cfg.mapa.tema.muroTapa);
-    const crate = this.cfg.mapa.tema.contenedores.map((c) => mat(c));
-    let ci = 0;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const c = this.map.cells[this.map.idx(x, y)];
-        if (c === Cell.Muro) {
-          const hgt = 1.1 + ((x * 7 + y * 13) % 5) * 0.06;
-          const m = new THREE.Mesh(new THREE.BoxGeometry(1, hgt, 1), wallMat);
-          m.position.set(x + 0.5, hgt / 2, y + 0.5);
-          m.castShadow = m.receiveShadow = true;
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 1.04), capMat);
-          cap.position.set(x + 0.5, hgt + 0.04, y + 0.5);
-          this.world.add(m, cap);
-        }
-      }
-    }
-    for (const o of this.cfg.mapa.obstaculos) {
-      // Contenedores oxidados.
-      const m = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.06, 1.3, o.alto - 0.06), crate[ci++ % crate.length]);
-      m.position.set(o.x + o.ancho / 2, 0.65, o.y + o.alto / 2);
-      m.castShadow = m.receiveShadow = true;
-      this.world.add(m);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(o.ancho - 0.02, 0.1, o.alto - 0.02), mat(PALETTE.peligro));
-      band.position.set(o.x + o.ancho / 2, 1.1, o.y + o.alto / 2);
-      this.world.add(band);
-    }
-    // Luces de aviso a los lados de cada puerta.
-    for (const e of this.cfg.mapa.entradas) {
-      for (const i of [e.desde - 1, e.hasta + 1]) {
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4a2a }));
-        const gx = e.lado === 'oeste' ? 0 : e.lado === 'este' ? W - 1 : i;
-        const gy = e.lado === 'norte' ? 0 : e.lado === 'sur' ? H - 1 : i;
-        lamp.position.set(gx + 0.5, 1.5, gy + 0.5);
-        this.world.add(lamp);
-      }
-    }
-  }
+    this.buildSight = new FpsBuildSight(W, H);
+    const perimeter = crearPerimetro(this.map, this.cfg.mapa);
+    this.world.add(perimeter);
+    // El perímetro es un único lote por mapa; sólo se prueba cerca de sus cuatro bordes.
+    this.buildSight.add(perimeter, 0, 0, W, 1);
+    this.buildSight.add(perimeter, 0, H - 1, W, 1);
+    this.buildSight.add(perimeter, 0, 1, 1, H - 2);
+    this.buildSight.add(perimeter, W - 1, 1, 1, H - 2);
+    this.cfg.mapa.obstaculos.forEach((r, i) => {
+      const o = obstaculoVisual(this.cfg.mapa, i);
+      this.world.add(o);
+      this.buildSight.add(o, r.x, r.y, r.ancho, r.alto);
+    });
+    this.world.updateMatrixWorld(true);
 
-  /** Detalles fuera del patio: coches calcinados, bidones ardiendo, árboles secos y ceniza en el aire. */
-  private buildDecor() {
-    const W = this.map.w;
-    const H = this.map.h;
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const add = (o: THREE.Object3D) => (this.world.add(o), o);
-    const around = (min: number, max: number) => {
-      // Punto aleatorio en el anillo exterior (fuera de los muros y lejos de las puertas).
-      for (;;) {
-        const x = -max + rnd() * (W + max * 2);
-        const z = -max + rnd() * (H + max * 2);
-        const dx = Math.max(-x, 0, x - W);
-        const dz = Math.max(-z, 0, z - H);
-        const d = Math.hypot(dx, dz);
-        const nearGate = this.map.gates.some((g) => Math.hypot(g.x + 0.5 - x, g.y + 0.5 - z) < 6);
-        if (d >= min && d <= max && !nearGate) return { x, z };
-      }
-    };
-    // Coches calcinados.
-    for (let i = 0; i < 5; i++) {
-      const p = around(2.5, 9);
-      const car = new THREE.Group();
-      const body = mat([0x3a2a22, 0x2a3036, 0x4a3a2a][i % 3], { rough: 0.95 });
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 1.1), body);
-      b1.position.y = 0.45;
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.0), body);
-      b2.position.set(-0.15, 0.95, 0);
-      b1.castShadow = b2.castShadow = true;
-      car.add(b1, b2);
-      for (const [wx, wz] of [[0.7, 0.55], [-0.7, 0.55], [0.7, -0.55], [-0.7, -0.55]]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 8), mat(0x111214));
-        w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.2, wz);
-        car.add(w);
-      }
-      car.position.set(p.x, 0, p.z);
-      car.rotation.y = rnd() * Math.PI;
-      car.rotation.z = (rnd() - 0.5) * 0.12;
-      add(car);
-    }
-    // Árboles secos.
-    for (let i = 0; i < 14; i++) {
-      const p = around(4, 16);
-      const tree = new THREE.Group();
-      const bark = mat(0x2a221c);
-      const h = 2.5 + rnd() * 2.5;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, h, 5), bark);
-      trunk.position.y = h / 2;
-      tree.add(trunk);
-      for (let j = 0; j < 4; j++) {
-        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.07, 1.2 + rnd(), 4), bark);
-        br.position.y = h * (0.55 + j * 0.1);
-        br.rotation.z = (j % 2 ? 1 : -1) * (0.6 + rnd() * 0.5);
-        br.rotation.y = rnd() * Math.PI * 2;
-        br.position.x = Math.sin(br.rotation.z) * -0.4;
-        tree.add(br);
-      }
-      tree.position.set(p.x, 0, p.z);
-      tree.rotation.y = rnd() * 6;
-      add(tree);
-    }
-    // Bidones con fuego: luz cálida que parpadea.
-    for (let i = 0; i < 4; i++) {
-      const p = around(1.2, 4);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 10), mat(0x5a3a28, { metal: 0.3 }));
-      barrel.position.set(p.x, 0.4, p.z);
-      barrel.castShadow = true;
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
-      fire.position.set(p.x, 1.0, p.z);
-      const light = new THREE.PointLight(0xff7a2a, 8, 7, 1.6);
-      light.position.set(p.x, 1.4, p.z);
-      add(barrel);
-      add(fire);
-      add(light);
-      this.fires.push({ fire, light, seed: rnd() * 10 });
-    }
-    // Ceniza flotando.
-    const N = this.cfg.mapa.tema.nieve ? 900 : 260;
-    const pos = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      pos[i * 3] = -6 + rnd() * (W + 12);
-      pos[i * 3 + 1] = rnd() * 6;
-      pos[i * 3 + 2] = -6 + rnd() * (H + 12);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const snow = this.cfg.mapa.tema.nieve;
-    this.ash = new THREE.Points(geo, new THREE.PointsMaterial({ color: this.cfg.mapa.tema.particulas, size: snow ? 0.07 : 0.04, transparent: true, opacity: snow ? 0.8 : 0.4, depthWrite: false }));
-    add(this.ash);
-  }
-
-  private fires: { fire: THREE.Mesh; light: THREE.PointLight; seed: number }[] = [];
-  private ash: THREE.Points | null = null;
-
-  private updateDecor(dt: number) {
-    for (const f of this.fires) {
-      const n = Math.sin(this.time * 13 + f.seed) * 0.5 + Math.sin(this.time * 7.3 + f.seed * 2) * 0.5;
-      f.light.intensity = 7 + n * 2.5;
-      f.fire.scale.set(1 + n * 0.1, 1 + n * 0.25, 1 + n * 0.1);
-      f.fire.rotation.y += dt * 2;
-    }
-    if (this.ash) {
-      const p = this.ash.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - dt * (this.cfg.mapa.tema.nieve ? 0.9 : 0.25);
-        if (y < 0) y = 6;
-        p.setY(i, y);
-        let x = p.getX(i) + Math.sin(this.time * 0.6 + i) * dt * 0.15 + dt * 0.12;
-        if (x > this.map.w + 6) x = -6;
-        p.setX(i, x);
-      }
-      p.needsUpdate = true;
-    }
   }
 
   private buildGridLines() {
@@ -372,26 +285,43 @@ export class Renderer {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.pistolaDeCampo?.encuadrar(w,h);
     this.camera.aspect = w / h;
-    // Encuadre fijo que muestra todo el patio, más lejos en pantallas estrechas.
-    const sc = Math.max(1, this.map.w / 30, this.map.h / 22);
-    const fit = Math.max(1, 1.45 / this.camera.aspect) * sc * (sc > 1 ? 1.06 : 1);
-    const cx = this.map.w / 2;
-    const cz = this.map.h / 2;
-    this.camBase.set(cx, 25 * fit, cz + 17 * fit);
-    this.lookShift = 0.8 + (sc - 1) * 5;
+    this.tactical = frameYard(this.map.w, this.map.h, this.camera.aspect);
+    this.camera.far = this.tactical.far;
+    this.camera.updateProjectionMatrix();
+    this.prepareView(this.viewMode);
+  }
+
+  /** Actualiza orientación y matrices antes del raycast, incluso el fotograma en que cambia C. */
+  prepareView(mode: 'fps' | 'top') {
+    this.viewMode = mode;
     this.placeCamera();
+    this.camera.updateMatrixWorld();
   }
 
   /** Vista en primera persona desde los ojos del jugador local. */
-  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean) {
-    this.fp = { x, z, yaw, pitch, moving };
+  setFirstPerson(x: number, z: number, yaw: number, pitch: number, moving: boolean, reducedMotion = this.systemMotion.matches, fov = 72) {
+    Object.assign(this.fp, { x, z, yaw, pitch, moving, reducedMotion, fov });
+  }
+
+  private setFov(value: number) {
+    const near = this.viewMode === 'fps' ? eyeNear(this.camera.aspect, value, this.cfg.jugador.radio) : 0.03;
+    if (Math.abs(this.camera.fov - value) < 0.001 && Math.abs(this.camera.near - near) < 0.00001) return;
+    this.camera.near = near;
+    this.camera.fov = value;
+    this.camera.updateProjectionMatrix();
   }
 
   private placeCamera() {
+    const fog = this.scene.fog as THREE.Fog;
+    const fogBase = this.cfg.mapa.tema.nieblaCerca;
     if (this.viewMode === 'fps') {
-      this.camera.fov = 72;
-      const eye = 1.55 + Math.abs(Math.sin(this.bob)) * 0.04;
+      fog.near = fogBase;
+      fog.far = fogBase + 32;
+      const pose = this.feel.pose;
+      this.setFov(this.fp.fov + (pose.fov - 72));
+      const eye = pose.eyeY;
       this.camera.position.set(this.fp.x, eye, this.fp.z);
       const cp = Math.cos(this.fp.pitch);
       this.camera.lookAt(
@@ -400,19 +330,23 @@ export class Renderer {
         this.fp.z + Math.sin(this.fp.yaw) * cp,
       );
     } else {
-      this.camera.fov = 40;
-      this.camera.position.copy(this.camBase);
-      this.camera.lookAt(this.map.w / 2, 0, this.map.h / 2 + this.lookShift);
+      this.setFov(TACTICAL_FOV);
+      this.camera.position.copy(this.tactical.eye);
+      this.camera.lookAt(this.tactical.target);
+      // Al alejar la cámara en retrato, la niebla no puede tragarse el propio tablero.
+      fog.near = this.tactical.distance - 8 + fogBase * 0.18;
+      fog.far = fog.near + 40;
     }
     this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
-    this.camera.updateProjectionMatrix();
   }
 
   private setViewWeapon(kind: WeaponKind) {
     if (this.viewWeapon === kind) return;
     this.viewWeapon = kind;
     this.viewmodel.clear();
-    const w = makeWeapon(kind);
+    this.pistolaDeCampo = kind === 'pistola' ? new PistolaDeCampo() : undefined;
+    this.pistolaDeCampo?.encuadrar(this.canvas.clientWidth,this.canvas.clientHeight);
+    const w = this.pistolaDeCampo ?? (kind === 'escopeta' ? maletaDeGuardia() : makeWeapon(kind));
     w.traverse((o) => {
       // Que el arma no se meta dentro de las paredes cercanas.
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
@@ -423,7 +357,6 @@ export class Renderer {
     w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
     if (kind === 'bazuca') w.position.set(0.06, -0.02, 0.05);
     this.viewmodel.add(w);
-    this.recoil = -0.6; // animación de sacar el arma
   }
 
   project(x: number, z: number) {
@@ -436,6 +369,11 @@ export class Renderer {
     const p = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(this.groundPlane, p)) return null;
     return { x: p.x, y: p.z, cx: Math.floor(p.x), cy: Math.floor(p.z) };
+  }
+
+  /** Oclusión del puntero, no una regla de colocación del anfitrión. */
+  buildOccluded(x: number, z: number) {
+    return this.viewMode === 'fps' && this.buildSight.blocked(this.camera.position, x, z);
   }
 
   // ---------- Vista previa de construcción ----------
@@ -465,33 +403,18 @@ export class Renderer {
     this.routeDots.visible = visible;
     if (key === this.routeKey) return;
     this.routeKey = key;
-    this.routeDots.clear();
-    const dot = new THREE.CircleGeometry(0.08, 8);
-    const okM = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.55 });
-    const brM = new THREE.MeshBasicMaterial({ color: 0xffd02a, transparent: true, opacity: 0.95 });
-    for (const route of routes) {
-      for (let i = 0; i < route.length; i++) {
-        const p = route[i];
-        if (p.breaks) {
-          const x = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 4), brM);
-          x.rotation.x = -Math.PI / 2;
-          x.position.set(p.x + 0.5, 1.15, p.y + 0.5);
-          this.routeDots.add(x);
-          continue;
-        }
-        const d = new THREE.Mesh(dot, okM);
-        d.rotation.x = -Math.PI / 2;
-        d.position.set(p.x + 0.5, 0.04, p.y + 0.5);
-        this.routeDots.add(d);
-      }
-    }
+    liberarMarcas(this.routeDots);
+    const nueva = marcasRuta(routes);
+    // Mueve los lotes al grupo persistente; la visibilidad depende de la acción del usuario.
+    this.routeDots.add(...nueva.children.slice());
+
   }
 
   // ---------- Sincronización con el estado ----------
 
   sync(state: GameState, dt: number, smooth: number) {
     this.time += dt;
-    this.updateDecor(dt);
+    this.ambiente?.update(dt);
     const k = 1 - Math.pow(1 - smooth, dt * 60);
 
     // Jugadores
@@ -512,7 +435,8 @@ export class Renderer {
       const mine = p.id === this.localId;
       obj.visible = !(mine && this.viewMode === 'fps');
       // Arma en la mano del modelo (lo que ve el compañero).
-      const holder = obj.getObjectByName('arma')!;
+      obj.animate(dt, this.fp.reducedMotion);
+      const holder = obj.weapon;
       if (holder.userData.kind !== p.weapon) {
         holder.clear();
         const w = makeWeapon(p.weapon);
@@ -521,11 +445,19 @@ export class Renderer {
         holder.add(w);
         holder.userData.kind = p.weapon;
       }
-      if (mine) this.setViewWeapon(p.weapon);
+      if (mine) {
+        this.setViewWeapon(p.weapon);
+        this.feel.observeWeapon(p.weapon, p.ammo[p.weapon]);
+      }
     }
     for (const [id, obj] of this.players) if (!seenP.has(id)) (this.scene.remove(obj), this.players.delete(id));
 
+    // La sombra se prioriza en suelo, nunca por altura de cámara táctica.
+    const local=state.players.find(p=>p.id===this.localId);
+    const foco=this.viewMode==='fps'?{x:this.camera.position.x,y:this.camera.position.z}:(local??this.map.radioCenter);
+    const sombras=sombrasDeHorda(state.zombies,foco,this.map.radioCenter,id=>this.zombies.get(id)?.rig.skin?.mesh?.castShadow===true);
     // Zombis
+    this.barrasZombis.limpiar();
     const seenZ = new Set<number>();
     for (const z of state.zombies) {
       seenZ.add(z.id);
@@ -533,10 +465,6 @@ export class Renderer {
       if (!e) {
         const rig = makeZombie(z.kind, z.id);
         rig.inner.scale.setScalar(1.3);
-        const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.07), new THREE.MeshBasicMaterial({ color: 0xff4040, depthTest: false }));
-        bar.renderOrder = 10;
-        bar.position.y = z.kind === 'bruto' ? 2.4 : 1.9;
-        rig.group.add(bar);
         const slow = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 16), new THREE.MeshBasicMaterial({ color: PALETTE.lento, transparent: true, opacity: 0.8 }));
         slow.rotation.x = -Math.PI / 2;
         slow.position.y = 0.06;
@@ -545,89 +473,29 @@ export class Renderer {
         rig.group.rotation.y = -z.heading;
         // Aparece saliendo del suelo.
         rig.inner.position.y = -1.2;
-        e = { rig, bar, slow, maxHp: z.maxHp, lastHp: z.hp, flash: 0, kind: z.kind, phase: Math.random() * 6, rise: 1 };
+        e = { rig, slow, maxHp: z.maxHp, kind: z.kind, motion: createZombieMotion(z) };
         this.zombies.set(z.id, e);
         this.scene.add(rig.group);
       }
       const { rig } = e;
+      if(rig.skin?.ready)rig.skin.mesh.castShadow=!sombras||sombras.has(z.id);
       e.rig.group.position.x += (z.x - rig.group.position.x) * k;
       e.rig.group.position.z += (z.y - rig.group.position.z) * k;
+      if(rig.skin?.ready){
+        const p=rig.group.position,c=this.camera.position;
+        rig.skin.usarDistancia((p.x-c.x)**2+(p.y+1-c.y)**2+(p.z-c.z)**2);
+      }
       // Gira con suavidad hacia donde va.
       let dh = -z.heading - rig.group.rotation.y;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       rig.group.rotation.y += dh * Math.min(1, dt * 10);
 
-      // Ciclo de paso: la velocidad de la animación sigue a la del zombi.
-      const speed = this.cfg.zombis[z.kind].velocidad * (z.slowed ? 0.4 : 1);
-      const stride = z.kind === 'corredor' ? 5.2 : z.kind === 'bruto' ? 2.6 : z.kind === 'hinchado' ? 3.6 : 3.4;
-      const walking = z.mode === 'andar';
-      if (walking) e.phase += dt * speed * stride;
-      const t = e.phase;
-      const swing = z.kind === 'corredor' ? 0.85 : z.kind === 'bruto' ? 0.4 : 0.5;
-      const ease = (target: number, cur: number, r = 12) => cur + (target - cur) * Math.min(1, dt * r);
-      if (walking) {
-        rig.legL.rotation.z = Math.sin(t) * swing;
-        rig.legR.rotation.z = -Math.sin(t) * swing;
-        // Cojera: una pierna arrastra un poco (los comunes).
-        if (z.kind === 'comun') rig.legR.rotation.z *= 0.6;
-        rig.armL.rotation.z = ease(rig.armRest + Math.sin(t * 0.5 + 1) * 0.18, rig.armL.rotation.z);
-        rig.armR.rotation.z = ease(rig.armRest + Math.sin(t * 0.5 + 2.4) * 0.18, rig.armR.rotation.z);
-        rig.armL.rotation.y = Math.sin(t * 0.5) * 0.12;
-        rig.armR.rotation.y = -Math.sin(t * 0.5) * 0.12;
-        rig.inner.position.x = ease(0, rig.inner.position.x);
-        rig.head.rotation.x = Math.sin(t * 0.5 + e.phase * 0.1) * 0.25; // cabeza ladeada
-        rig.torso.rotation.x = Math.sin(t) * (z.kind === 'bruto' ? 0.1 : 0.06);
-        if (e.rise <= 0) rig.inner.position.y = Math.abs(Math.sin(t)) * (z.kind === 'corredor' ? 0.09 : 0.05);
-      } else {
-        // Ataque: levanta los brazos y los deja caer sobre la barricada o la radio.
-        const cyc = this.cfg.zombis[z.kind].cadenciaGolpe;
-        const a = (this.time + z.id * 0.37) % cyc / cyc; // 0..1
-        const lift = a < 0.7 ? a / 0.7 : 1 - (a - 0.7) / 0.3; // sube despacio, baja de golpe
-        rig.armL.rotation.z = rig.armRest + 0.4 + lift * 1.6;
-        rig.armR.rotation.z = rig.armRest + 0.4 + lift * 1.5;
-        rig.armL.rotation.y = rig.armR.rotation.y = 0;
-        rig.legL.rotation.z = ease(0.25, rig.legL.rotation.z);
-        rig.legR.rotation.z = ease(-0.2, rig.legR.rotation.z);
-        rig.inner.position.x = (1 - lift) * 0.14;
-        rig.torso.rotation.x = 0;
-        rig.head.rotation.x = 0;
-      }
-      if (e.rise > 0) {
-        e.rise = Math.max(0, e.rise - dt * 1.6);
-        rig.inner.position.y = -1.2 * e.rise * e.rise;
-      }
-      rig.inner.rotation.x = walking ? Math.sin(t * 0.5) * 0.08 : 0;
-
-      // Destello rojo y retroceso al recibir daño.
-      if (z.hp < e.lastHp - 0.01) e.flash = 0.14;
-      e.lastHp = z.hp;
-      if (e.flash > 0) {
-        e.flash -= dt;
-        const f = Math.max(0, e.flash / 0.14);
-        for (const m of rig.mats) {
-          m.emissive.setRGB(1, 0.25, 0.2);
-          m.emissiveIntensity = f * 0.9;
-        }
-        rig.inner.rotation.z = f * 0.12;
-      } else if (rig.mats[0].emissiveIntensity) {
-        for (const m of rig.mats) m.emissiveIntensity = 0;
-        rig.inner.rotation.z = 0;
-      }
-
-      const sc = z.slowed ? 1.2 : 1.3;
-      rig.inner.scale.setScalar(sc);
-      if (rig.belly) {
-        // La barriga late; más deprisa cuando está a punto de reventar.
-        const near = z.selfDestruct !== undefined;
-        rig.belly.scale.setScalar(1 + Math.sin(this.time * (near ? 22 : 5) + z.id) * (near ? 0.14 : 0.05));
-      }
+      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion);
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
-      e.bar.visible = frac < 0.999;
-      e.bar.scale.x = frac;
-      e.bar.quaternion.copy(this.camera.quaternion);
-      e.bar.quaternion.premultiply(rig.group.quaternion.clone().invert());
+      this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
     }
+    this.barrasZombis.terminar();
     for (const [id, e] of this.zombies) {
       if (seenZ.has(id)) continue;
       this.zombies.delete(id);
@@ -637,26 +505,10 @@ export class Renderer {
       }
       // Muerte: se desploma hacia atrás, se queda en el suelo un momento y se hunde.
       this.dying.delete(id);
-      e.bar.visible = false;
       e.slow.visible = false;
-      const g = e.rig.group;
-      const inner = e.rig.inner;
-      const side = Math.random() < 0.5 ? 1 : -1;
-      for (const m of e.rig.mats) m.emissiveIntensity = 0;
       this.fx.push({
-        obj: g,
-        life: 2.2,
-        max: 2.2,
-        update: (kk) => {
-          const t = 2.2 * (1 - kk);
-          const fall = Math.min(1, t / 0.45);
-          inner.rotation.z = fall * fall * 1.45; // de espaldas
-          inner.rotation.x = fall * 0.25 * side;
-          inner.position.y = t > 1.4 ? -(t - 1.4) * 0.7 : 0;
-          e.rig.armL.rotation.z = e.rig.armRest + fall * 1.2;
-          e.rig.armR.rotation.z = e.rig.armRest + fall * 0.8;
-          e.rig.legL.rotation.z = -fall * 0.3;
-        },
+        obj: e.rig.group, life: 2.2, max: 2.2,
+        update: beginZombieFall(e.rig, e.kind, id),
       });
     }
     this.dying.clear();
@@ -669,14 +521,14 @@ export class Renderer {
       seenC.add(cell);
       let e = this.pieces.get(cell);
       if (!e || e.kind !== pc.kind) {
-        if (e) this.scene.remove(e.obj);
+        if (e) this.lotesDefensas.olvidar(e.obj);
         const obj = makePiece(pc.kind);
         const x = cell % this.map.w;
         const y = Math.floor(cell / this.map.w);
         obj.position.set(x + 0.5, 0, y + 0.5);
         let bar: THREE.Mesh | undefined;
         if (this.cfg.piezas[pc.kind].bloquea) {
-          bar = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.07), new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false }));
+          bar = new THREE.Mesh(this.barraDefensa, this.matBarraDefensa);
           bar.renderOrder = 10;
           bar.position.y = 1.3;
           obj.add(bar);
@@ -684,7 +536,7 @@ export class Renderer {
         obj.scale.setScalar(0.01);
         e = { obj, kind: pc.kind, bar };
         this.pieces.set(cell, e);
-        this.scene.add(obj);
+        this.lotesDefensas.registrar(obj);
       }
       if (e.obj.scale.x < 1) e.obj.scale.setScalar(Math.min(1, e.obj.scale.x + dt * 6));
       if (pc.kind === 'torreta' && pc.aim !== undefined) {
@@ -713,7 +565,9 @@ export class Renderer {
         if (pc.kind === 'barricada') e.obj.children[0].rotation.z = (1 - frac) * 0.25;
       }
     }
-    for (const [cell, e] of this.pieces) if (!seenC.has(cell)) (this.scene.remove(e.obj), this.pieces.delete(cell));
+    for (const [cell, e] of this.pieces) if (!seenC.has(cell)) (this.lotesDefensas.olvidar(e.obj), this.pieces.delete(cell));
+
+    this.lotesDefensas.refrescar();
 
     // Radio: baliza parpadeante y ondas de señal cuyo color depende de la vida.
     const hpFrac = state.radioHp / state.radioMax;
@@ -742,22 +596,21 @@ export class Renderer {
     }
     for (const [id, m] of this.rockets) if (!seenR.has(id)) (this.scene.remove(m), this.rockets.delete(id));
 
-    // Arma en primera persona: balanceo al andar y retroceso al disparar.
-    if (this.fp.moving) this.bob += dt * 9;
-    this.recoil += (0 - this.recoil) * Math.min(1, dt * 12);
-    this.viewmodel.position.set(0.2 + Math.sin(this.bob) * 0.01, -0.2 + Math.abs(Math.cos(this.bob)) * 0.01 - Math.abs(this.recoil) * 0.03, -0.34 + Math.max(0, this.recoil) * 0.06);
-    this.viewmodel.rotation.x = Math.max(0, this.recoil) * 0.15;
+    // La simulación ya confirmó movimiento, arma y disparos; aquí sólo se presentan.
+    this.shake = Math.max(0, this.shake - dt * 2);
+    this.fp.shake = this.shake;
+    const pose = this.feel.update(dt, this.fp);
+    this.pistolaDeCampo?.actualizar(dt,this.fp.reducedMotion);
+    this.viewmodel.position.set(pose.weaponX, pose.weaponY, pose.weaponZ);
+    this.viewmodel.rotation.set(pose.tiltX, pose.tiltY, pose.tiltZ);
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 120);
-
     this.updateFx(dt);
-    if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 2);
-    }
     this.placeCamera();
-    if (this.shake > 0) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.3;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake * (this.viewMode === 'fps' ? 0.1 : 0.3);
-    }
+    // Se traslada la cámara, no su orientación ni el ángulo de disparo.
+    if (this.viewMode === 'fps') {
+      this.camera.position.x += pose.shakeX;
+      this.camera.position.y += pose.shakeY;
+    } // En vista táctica, el cursor y la casilla de construcción no se mueven al explotar algo.
   }
 
   private spawnSignalRing(hpFrac: number) {
@@ -785,10 +638,12 @@ export class Renderer {
   handleEvents(events: GameEvent[]) {
     for (const ev of events) {
       if (ev.t === 'disparo') {
+        for (const p of this.players.values()) if (p.slot === ev.slot) p.fire();
         const mine = this.isMine(ev.slot);
         if (mine) {
-          this.recoil = ev.weapon === 'bazuca' ? 1.6 : ev.weapon === 'escopeta' ? 1.1 : 0.6;
-          this.muzzle.intensity = 30;
+          this.feel.shot(ev.weapon);
+          if (ev.weapon==='pistola') this.pistolaDeCampo?.confirmarPulso();
+          this.muzzle.intensity = this.fp.reducedMotion ? 8 : 30;
           if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
         }
         if (ev.weapon === 'bazuca') continue; // el cohete se dibuja aparte
@@ -825,7 +680,8 @@ export class Renderer {
         if (ev.target === 'barricada') this.burst(ev.x, 0.6, ev.y, PALETTE.madera, 4, 0.4);
         else {
           this.burst(ev.x, 0.8, ev.y, 0xff5050, 4, 0.4);
-          this.shake = Math.min(1, this.shake + 0.25);
+          // La señal golpeada llega del anfitrión, no de la intención de ataque.
+          if (!this.fp.reducedMotion) this.shake = Math.max(this.shake, 0.32);
         }
       } else if (ev.t === 'roto') {
         const x = ev.cell % this.map.w;
@@ -875,31 +731,11 @@ export class Renderer {
   }
 
   private burst(x: number, y: number, z: number, color: number, n: number, power: number) {
-    const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-    const m = new THREE.MeshBasicMaterial({ color, transparent: true });
-    for (let i = 0; i < n; i++) {
-      const p = new THREE.Mesh(geo, m);
-      p.position.set(x, y, z);
-      const v = new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4).multiplyScalar(power);
-      this.scene.add(p);
-      this.fx.push({
-        obj: p,
-        life: 0.6,
-        max: 0.6,
-        update: (kk, dt) => {
-          v.y -= 12 * dt;
-          p.position.addScaledVector(v, dt);
-          if (p.position.y < 0.04) {
-            p.position.y = 0.04;
-            v.set(0, 0, 0);
-          }
-          m.opacity = Math.min(1, kk * 2);
-        },
-      });
-    }
+    this.particulasImpacto.emitir(x, y, z, color, n, power);
   }
 
   private updateFx(dt: number) {
+    this.particulasImpacto.avanzar(dt);
     const keep: Fx[] = [];
     for (const f of this.fx) {
       f.life -= dt;
@@ -915,10 +751,16 @@ export class Renderer {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+    this.metricas.frame(performance.now(), this.renderer.info.render);
   }
 
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
+    this.barrasZombis.limpiar();
+    this.particulasImpacto.limpiar();
+    this.feel = new FirstPersonFeel();
+    this.shake = 0;
+    this.muzzle.intensity = 0;
     for (const f of this.fx) this.scene.remove(f.obj);
     this.fx = [];
     for (const e of this.zombies.values()) this.scene.remove(e.rig.group);

@@ -3,7 +3,7 @@ import { CONFIG, type GameConfig } from '../src/config';
 import { buildConfig } from '../src/maps';
 import { GuestSession } from '../src/net/guest';
 import { HostSession } from '../src/net/host';
-import { packState } from '../src/net/protocol';
+import { packState, unpackState } from '../src/net/protocol';
 import { MemoryBus, MemoryTransport } from '../src/net/transport';
 import type { PlayerInput } from '../src/sim/types';
 
@@ -26,6 +26,27 @@ async function room(cfg: GameConfig = CONFIG) {
 }
 
 describe('cooperativo por sala', () => {
+  it('mantiene la fase de ataque cuantizada, incluso con fotos antiguas', async () => {
+    const { host } = await room();
+    host.game.state.zombies.push({ id: 8, kind: 'bruto', x: 3, y: 2, hp: 100, maxHp: 120, attackCd: 0.356, mode: 'radio', slowed: false, slowTimer: 0, heading: 1 });
+    const packed = packState(host.game.state);
+    expect(unpackState(packed).zombies[0].attackCd).toBe(0.36);
+    packed.z[0].length = 9;
+    expect(unpackState(packed).zombies[0].attackCd).toBe(0);
+  });
+
+  it('no repite efectos ni rebobina con fotos repetidas o tardías', async () => {
+    const { host, guest, bus } = await room();
+    const peer = bus.members[1];
+    const s = packState(host.game.state);
+    const shot = { t: 'disparo', slot: 1, weapon: 'pistola', x1: 1, y1: 1, x2: 2, y2: 2, hit: true };
+    const snap = { seq: 10, s: { ...s, k: 7 }, e: [shot] };
+    peer.deliver('foto', snap); peer.deliver('foto', snap);
+    peer.deliver('foto', { seq: 9, s, e: [shot] });
+    expect(guest.tick(0, idle)).toEqual([shot]);
+    expect(guest.game.state.kills).toBe(7);
+  });
+
   it('el invitado juega en el mapa y nivel que eligió el anfitrión', async () => {
     const { host, guest, bus } = await room(buildConfig('hospital', 3));
     host.tick(1 / 60, idle);

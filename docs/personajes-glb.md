@@ -1,0 +1,146 @@
+# Reparto con esqueleto · Última Señal
+
+Los dos operadores y las cuatro especies usan esculturas originales del juego. No se descargan modelos, texturas ni animaciones de terceros. Los GLB se generan en Blender a partir de las piezas de `src/render/operators.ts`, `models.ts` y `zombieSculpt.ts`. Esta generación no cambia la licencia del arte existente.
+
+## Reproducir los archivos
+
+1. Desde la raíz, ejecuta `npm ci`. Instala **Blender 4.3** (probado con 4.3.2).
+2. Ejecuta `node scripts/characters/extract.mjs`. Si Blender no está en el PATH, define `BLENDER=/ruta/al/binario`. Vite lee las esculturas sin abrir una ventana. El guion de Blender `scripts/characters/rig.py` construye armaduras, asigna pesos interpolados y exporta `public/models/*.glb`; no necesita complementos ni acceso a una galería externa.
+   Para regenerar solo los tres rediseños: `node scripts/characters/extract.mjs comun bruto hinchado`.
+3. Ejecuta `npm test -- tests/skeletal-actors.test.mjs` y `npm run build`.
+4. Con `npm run dev`, abre `/scripts/characters/preview.html` para alternar clips y ver el reparto completo. Es un banco de prueba del repositorio, no una pantalla del juego.
+
+| GLB | Triángulos | Tamaño (bytes) |
+| --- | ---: | ---: |
+| comun.glb | 1 968 | 133 992 |
+| corredor.glb | 2 152 | 149 220 |
+| bruto.glb | 2 690 | 162 028 |
+| hinchado.glb | 2 516 | 150 580 |
+| operador-0.glb | 3 366 | 203 956 |
+| operador-1.glb | 3 294 | 196 848 |
+
+Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto de once huesos y seis clips originales: **Idle, Walk, Run, Attack, Hit, Die**. El peso de los vértices se reparte entre los huesos proximales y distales en codos y rodillas. No hay texturas externas, desplazamiento de la raíz en los clips ni colisiones dependientes del modelo. El paso de 6–7 mallas corporales a una sola no equivale por sí mismo a un FPS garantizado: proyectar sombras, barras, accesorios y geometría del mundo tiene costes adicionales.
+
+`GLTFLoader` carga cada arquetipo una vez por sesión. `SkeletonUtils.clone` comparte geometría y conserva huesos independientes, con un `AnimationMixer` por actor, fundido entre acciones y limpieza al retirarlo de escena. Se conserva el modelo procedural de respaldo mientras llega la piel o si falla su descarga. El salto de un compañero, el contacto, el daño y la muerte no se predicen a partir de una animación: las poses responden al estado confirmado. Los operadores actuales no tienen salud/muerte individuales en la simulación; sus clips Hit/Die pueden ensayarse en la galería, pero no se inventan eventos de vida nuevos en cooperativo.
+
+## Prueba en partida
+
+- Empieza una oleada y contrasta la carrera del corredor con el andar del común y la preparación del bruto ante una barricada. Al impactar, el esqueleto pasa brevemente a Hit; si el enemigo muere, Die queda en su pose final antes de hundirse. Para el hinchado se conserva la explosión del juego en vez de dejar un cadáver.
+- En cooperativo, comprueba la marcha y la reacción al disparo del otro operador; la propia malla se oculta en primera persona. Reducir movimiento atenúa los clips vivos sin ocultar el estado de combate.
+- En la pestaña Red del navegador hay como máximo una petición GLB por tipo usado. En la galería se piden seis; la partida carga sólo los que hacen falta.
+
+## Geometría lejana
+
+Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
+a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
+reemplazos del GLB cercano. Sus triángulos son 644 (común), 700 (corredor), 886 (bruto) y 828
+(hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
+con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
+geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
+original cerca de la cámara; si algo no carga, hay respaldo al modelo original.
+
+### Bruto farero: lectura en combate
+
+El bruto lleva una lente turquesa salida del casco, con el pómulo contrario descubierto. La hombrera ámbar y el bastidor roto se distinguen desde arriba; la nariz, el pulgar y los nudillos separados se leen de cerca. **La lente identifica al enemigo, no aumenta el daño.** Escultura procedural original, sin recursos de terceros ni licencia de redistribución adicional (véase `CREDITOS.md`).
+
+| GLB | Triángulos antes → después | Bytes antes → después |
+| --- | ---: | ---: |
+| Cerca | 3.206 → 2.690 | 165.796 → 162.028 |
+| Lejos | 1.066 → 886 | 84.436 → 84.700 |
+
+Cada nivel conserva una malla y una primitiva. Las matrices de enlace y los datos de las seis animaciones son idénticos a los de `4320031`. Regenerar desde la raíz con `node scripts/characters/extract.mjs bruto` y `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** desde «Jugar en local» en Muelle, una escena de prueba coloca un bruto en (12,5; 11,5), rumbo 0,27 rad, y fija Idle al 30 %. Misma cámara, pose, FOV 72° e iluminación del mapa antes y después. Desde (14,68; 12,17), el cuadro FPS mantuvo 30 llamadas y pasó de 18.232 a 17.200 triángulos; la vista táctica estándar empleó el LOD lejano y mantuvo 37 llamadas (16.304 → 15.944 triángulos). Esto comprueba esa vista de un solo enemigo, no la tasa de FPS de un portátil ni el pico de la oleada 30.
+
+
+### Común operario: contraste con el farero
+
+El común muestra el rostro y el pelo: no repite el casco ni la luz del bruto.
+Un mono con un tirante caído, una manga de trabajo y otra rota, las manos
+abiertas y botas de suela plana le dan una silueta más humana. Son elementos
+de identificación, sin estadísticas, colisiones ni animaciones nuevas.
+
+El GLB cercano pasa de 2.536 a 1.968 triángulos y de 148.492 a 133.992 bytes;
+el lejano, de 844 a 644 triángulos (74.500 bytes finales). Ambos conservan la
+primitiva única, las matrices de enlace y los seis clips. Regenerar con
+`node scripts/characters/extract.mjs comun` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en una partida local de Muelle, con rumbo y fase Idle
+iguales, se mantuvieron 29 llamadas a 4,70 casillas (16.700 → 15.564
+triángulos del cuadro) y 37 en táctica (15.860 → 15.460). En vista táctica
+se reconocen la cabeza y la diferencia entre mangas; los detalles faciales
+finos son para objetivos cercanos en FPS.
+
+
+### Corredor mensajero: perfil en carrera
+
+Bandolera, bolsa con sobre, pelo barrido, dedos largos y calzado desigual
+forman un perfil delgado y adelantado, distinto del común y del farero.
+El aspecto no modifica el alcance, la velocidad ni los ataques.
+
+El GLB cercano pasa de 2.660 a 2.152 triángulos y de 149.576 a 149.220 bytes.
+El lejano pasa de 890 a 700 triángulos, pero el fichero sube de 78.780 a
+81.340 bytes. Ambos mantienen una primitiva, once huesos e idéntico enlace
+y animaciones originales. Regenerar con
+`node scripts/characters/extract.mjs corredor` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en el Muelle, con la misma orientación de perfil, cámara
+y fase de Run al 30 %, se mantuvieron 29 llamadas en FPS (16.948 → 15.932
+triángulos del cuadro) y 37 en táctica (15.952 → 15.572). A 4,70 casillas se
+distingue la postura y desde arriba destacan la bolsa y el calzado.
+
+
+### Hinchado evacuado: volumen y señal desde arriba
+
+El chaleco de flotación tiene dos cámaras asimétricas y deja visible el
+rostro. El vientre, las correas tensas y las botas de agua se reconocen de
+cerca; desde la cámara táctica destacan el perfil ancho y el color del
+collar. La explosión, el alcance y las reglas no cambian.
+
+El GLB cercano pasa de 2.764 a 2.516 triángulos y de 156.324 a 150.580 bytes.
+El lejano pasa de 918 a 828 triángulos y de 80.428 a 79.944 bytes. Una
+primitiva y once articulaciones en ambos; mismas matrices de enlace y los
+seis clips. Regenerar con `node scripts/characters/extract.mjs hinchado` y
+`blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
+
+**Control visual:** en el Muelle, mismo encuadre y fase: 29 llamadas en FPS
+(17.156 → 16.660 triángulos del cuadro) y 37 en táctica (16.008 → 15.828).
+A 4,70 casillas se identifica por el volumen; la expresión se lee de cerca.
+
+
+### Operador 0: técnico de la emisora
+
+La chaqueta mandarina sobre camisa azul, la radio de hombro y el carrete
+trasero identifican al técnico de frente y de perfil. El personaje conserva
+todos sus controles e interacciones; el Operador 1 no cambia.
+
+El GLB tiene 3.366 triángulos y 203.956 bytes (antes: 5.448 y 258.036).
+Se conservan la primitiva única, once huesos y seis clips con el mismo
+enlace, claves y tiempos. Para regenerarlo:
+`node scripts/characters/extract.mjs operador-0`.
+
+**Control visual cooperativo:** el invitado 1 entra por código a la sala
+local y ve al anfitrión 0. La comparación fija el encuadre y la posición
+del aliado, con cámara en primera persona a 4,70 casillas y vista táctica.
+Se aprecia el carrete de perfil y la chaqueta desde arriba. La prueba
+local no certifica el proveedor remoto ni FPS en hardware físico.
+
+
+### Operadora 1: exploradora de rescate
+
+La parka bicolor, la capucha abatida, la trenza y la mochila con una manta
+enrollada forman un perfil propio. El color mate y el pañuelo no son
+emblemas reales ni cambian salud, controles o habilidades. El Operador 0
+conserva su modelo y comportamiento.
+
+El GLB tiene 3.294 triángulos y 196.848 bytes (antes: 5.680 y 266.196).
+Se conservan una primitiva, once articulaciones y seis clips con las
+mismas matrices de enlace, claves y tiempos. Para regenerarlo:
+`node scripts/characters/extract.mjs operador-1`.
+
+**Control visual cooperativo:** en sala local por código, el anfitrión 0
+observa el modelo de la invitada 1 en primera persona y táctica. La manta
+se lee de perfil y la parka desde ambos ángulos. La prueba no equivale a
+medir FPS en hardware físico ni a validar un servidor remoto.

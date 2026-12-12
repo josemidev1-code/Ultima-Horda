@@ -1,0 +1,26 @@
+# Créditos y licencias
+
+| Recurso | Procedencia | Licencia o distribución |
+|---|---|---|
+| Three.js | Proyecto Three.js, dependencia declarada y fijada en el lockfile. | MIT, conserva el aviso incluido con el paquete. |
+| Supabase JS y Realtime | SDK de Supabase para el transporte y servicio opcional del mismo proveedor. | SDK MIT; el servicio se rige por los términos de Supabase. |
+| Vite y Vitest | Herramientas de desarrollo y pruebas. | MIT. |
+| Rapier 3D | @dimforge/rapier3d-compat, física de cápsula y escena para la autoridad de partida. | Apache-2.0. |
+| Avatares GLB y clips | Modelos originales de `public/models/`, generados en Blender con `scripts/characters/extract.mjs` y `scripts/characters/rig.py`. Ver `docs/personajes-glb.md`. | Activos propios, sin modelos o texturas externas. Blender se usa como herramienta y no se distribuye con el juego. |
+| Playwright | Pruebas y captura Chromium en herramientas de desarrollo. | Apache-2.0. |
+| TypeScript | Microsoft y colaboradores. | Apache-2.0. |
+| Modelos, iconos, escenarios, partículas y texturas | Geometría Three.js, SVG y lienzos procedurales creados para Última Señal. Favicon SVG en `index.html`. Carcasa de la torreta de taller en `src/render/models.ts` y modelo de escopeta en primera persona en `src/render/maletaDeGuardia.ts`. | Arte original del repositorio, no incluye modelos, marcas ni imágenes de otros juegos. No se asigna una licencia de redistribución sin decisión del titular. |
+| Sonidos | Síntesis procedural con Web Audio en `src/audio.ts`. | No se incluyen grabaciones, música ni muestras de terceros. |
+| Tipografía | Familias del sistema del dispositivo definidas en `src/style.css`, con alternativas genéricas. | No se empaquetan ni redistribuyen archivos de fuente. |
+
+El uso de una referencia de diseño no concede ni requiere por sí solo incorporar sus assets. Si se añade un GLB u otro recurso externo, registrar ruta, autor, origen y licencia antes de integrarlo.
+
+Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
+
+Rebotador experimental: escultura, máscara y arnés originales generados en Blender con `scripts/characters/rebotador.py`, sin recursos externos. Los GLB y la hoja de poses están fuera de la compilación.
+
+Pistola de campo en primera persona: geometría original y dial en `src/render/pistolaDeCampo.ts`, sin imágenes ni modelos de terceros. Solo cambia la representación, no la simulación.
+
+Bobina ralentizadora: volumen de carrete original generado por Three.js en `src/render/models.ts`; conserva los lotes y el fantasma de colocación. Sin texturas ni mallas de terceros.
+
+- Plato esmaltado de la antena de la estación: geometría procedural y colores originales del proyecto en `makeRadio`; sin texturas, marcas ni modelos de terceros.

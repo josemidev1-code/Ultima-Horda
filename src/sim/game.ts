@@ -1,9 +1,12 @@
+import { prepararRebote, pasoRebote, poseRebote, REBOTE } from './rebote';
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
 import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
-import { hpMultiplier, isBossWave, waveDef } from './waves';
+import { hpMultiplier, isBossWave, waveBrief, waveInterval } from './waves';
 import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
 import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from './types';
+
+export const BUILD_REACH = CONFIG.economia.alcanceDesmontaje;
 
 function rand(state: GameState) {
   // mulberry32: aleatorio reproducible guardado en el propio estado.
@@ -13,7 +16,11 @@ function rand(state: GameState) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/** Punto resuelto por la autoridad; sin dependencias de navegador ni física externa. */
+export type PlayerResolver = (x: number, y: number, dx: number, dy: number) => { x: number; y: number };
+
 export class Game {
+  resolvePlayerMove?: PlayerResolver;
   readonly cfg: GameConfig;
   readonly map: YardMap;
   state!: GameState;
@@ -165,6 +172,12 @@ export class Game {
     if (!this.isUnlocked(kind)) return 'bloqueada';
     if (!this.map.inside(cx, cy) || !this.map.buildable[this.map.idx(cx, cy)]) return 'fuera';
     if (this.pieceAt(cx, cy)) return 'ocupado';
+    const arco = s.ensayoRebote?.arco;
+    if (arco && arco.fase !== 'cancelado' && arco.fase !== 'aterrizado' &&
+      [arco.origen, arco.destino].some(p => {
+        const z=s.zombies.find(a=>a.id===arco.pasajero);
+        return !!z && circleHitsCell(p.x,p.y,this.cfg.zombis[z.kind].radio,cx,cy);
+      })) return 'ocupado';
     if (this.cfg.piezas[kind].bloquea) {
       for (const p of s.players) if (circleHitsCell(p.x, p.y, this.cfg.jugador.radio, cx, cy)) return 'ocupado';
       for (const z of s.zombies) if (circleHitsCell(z.x, z.y, this.cfg.zombis[z.kind].radio, cx, cy)) return 'ocupado';
@@ -173,9 +186,39 @@ export class Game {
     return null;
   }
 
+  canDismantle(slot: number, cx: number, cy: number): BuildBlock | null {
+    if (this.state.phase !== 'preparacion') return 'fase';
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || !this.map.inside(cx,cy)) return 'fuera';
+    const me=this.state.players.find(p=>p.slot===slot);
+    if (!me) return 'ajena';
+    if (Math.hypot(me.x-cx-.5,me.y-cy-.5)>this.cfg.economia.alcanceDesmontaje) return 'lejos';
+    const pc=this.pieceAt(cx,cy);
+    if (!pc) return 'vacia';
+    return pc.owner===slot && pc.builderId===me.id ? null : 'ajena';
+  }
+
+  dismantleRefund(cx: number, cy: number): number {
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || !this.map.inside(cx,cy)) return 0;
+    const pc=this.pieceAt(cx,cy);
+    if (!pc) return 0;
+    const health=Math.max(0,Math.min(1,pc.hp/this.pieceMaxHp(pc.kind)));
+    return Math.floor(this.cfg.piezas[pc.kind].coste * this.cfg.economia.fraccionDesmontaje * health);
+  }
+
   apply(cmd: Command): { ok: boolean; reason?: BuildBlock } {
     const s = this.state;
     switch (cmd.t) {
+      case 'desmontar': {
+        const {slot,cx,cy}=cmd;
+        const reason=this.canDismantle(slot,cx,cy);
+        if(reason) return {ok:false,reason};
+        const cell=this.map.idx(cx,cy), {kind}=s.pieces[cell], refund=this.dismantleRefund(cx,cy);
+        delete s.pieces[cell];
+        if(this.cfg.piezas[kind].bloquea) s.gridVersion++;
+        s.scrap+=refund;
+        s.events.push({t:'desmontado',slot,cell,kind,refund});
+        return {ok:true};
+      }
       case 'construir': {
         const reason = this.canBuild(cmd.kind, cmd.cx, cmd.cy);
         if (reason) return { ok: false, reason };
@@ -183,7 +226,7 @@ export class Game {
         // Solo se cobra aquí, cuando la colocación se confirma.
         s.scrap -= st.coste;
         const cell = this.map.idx(cmd.cx, cmd.cy);
-        s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot };
+        s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot, builderId:s.players.find(p=>p.slot===cmd.slot)?.id };
         if (st.torreta) {
           s.pieces[cell].cd = 0;
           s.pieces[cell].aim = -Math.PI / 2;
@@ -262,10 +305,76 @@ export class Game {
     return out;
   }
 
+  // ---------- Encuentro optativo (no se llama desde campaña ni desde red) ----------
+  private campoEnsayo = () => ({
+    mapa: this.map,
+    barricada: (x: number,y: number) => this.pieceAt(x,y)?.kind === 'barricada',
+    ocupado: (x: number,y: number) => !!this.pieceAt(x,y),
+  });
+
+  private extremoLibre(p: {x:number;y:number}, id:number, radio:number) {
+    const {map,state:s}=this;
+    for(let y=Math.floor(p.y-radio);y<=Math.floor(p.y+radio);y++)
+      for(let x=Math.floor(p.x-radio);x<=Math.floor(p.x+radio);x++)
+        if ((map.staticBlocked(x,y)||this.pieceAt(x,y)) && circleHitsCell(p.x,p.y,radio,x,y)) return false;
+    const choca=(a:{x:number;y:number},r:number)=>Math.hypot(a.x-p.x,a.y-p.y)<r+radio;
+    if(s.players.some(a=>choca(a,this.cfg.jugador.radio)) ||
+      s.zombies.some(a=>a.id!==id && a.hp>0 && choca(a,this.cfg.zombis[a.kind].radio))) return false;
+    // Las apariciones normales no se pueden mover: no reservar sus huellas futuras.
+    const maxRadio=Math.max(...Object.values(this.cfg.zombis).map(z=>z.radio));
+    if(map.spawns.some(g=>choca({x:g.x+.5,y:g.y+.5},maxRadio))) return false;
+    // No reservar la aparición inamovible de un jugador que se incorpore.
+    const c=map.radioCenter;
+    return ![-2,2].some(dx=>choca({x:c.x+dx,y:c.y+2.5},this.cfg.jugador.radio));
+  }
+
+  /** Una única activación por reset. El bruto ya existente actúa de suplente del
+   * lanzador, sin ampliar el catálogo normal. Solo host, pasos fijos de 1/60 s. */
+  iniciarEnsayoRebote(id: number, dx: number, dy: number, bobina?: {x: number;y: number}) {
+    const s = this.state;
+    const lanzador = s.zombies.find(z => z.id === id && z.kind === 'bruto' && z.hp > 0);
+    if (!lanzador || s.ensayoRebote || s.phase !== 'oleada') return false;
+    const x = Math.floor(lanzador.x), y = Math.floor(lanzador.y);
+    if (this.pieceAt(x,y)) return false;
+    if (bobina && (!Number.isInteger(bobina.x) || !Number.isInteger(bobina.y) ||
+      !this.map.inside(bobina.x,bobina.y) || !this.map.buildable[this.map.idx(bobina.x,bobina.y)] ||
+      this.pieceAt(bobina.x,bobina.y))) return false;
+    const arco = prepararRebote(this.campoEnsayo(),lanzador,s.zombies,dx,dy,new Set());
+    if (!arco) return false;
+    const pasajero=s.zombies.find(z=>z.id===arco.pasajero)!;
+    const radio=this.cfg.zombis[pasajero.kind].radio;
+    if (![arco.origen,arco.destino].every(e=>this.extremoLibre(e,pasajero.id,radio))) return false;
+    s.ensayoRebote = { arco, vidaLanzador: lanzador.hp,
+      bobina: bobina ? {id:this.map.idx(bobina.x,bobina.y),x:bobina.x+.5,y:bobina.y+.5,cargada:true} : null };
+    return true;
+  }
+
+  private avanzarEnsayo() {
+    const e = this.state.ensayoRebote!;
+    const l = this.state.zombies.find(z => z.id === e.arco.lanzador);
+    const p = this.state.zombies.find(z => z.id === e.arco.pasajero);
+    const faseAnterior = e.arco.fase;
+    const campo = this.campoEnsayo();
+    if (p) campo.ocupado=(x,y)=>!this.extremoLibre({x:x+.5,y:y+.5},p.id,this.cfg.zombis[p.kind].radio);
+    const paso = pasoRebote(e.arco,campo,!!l && l.hp > 0,!!p && p.hp > 0,
+      e.bobina?.cargada ? [e.bobina] : [], !!l && l.hp < e.vidaLanzador);
+    e.arco = paso.estado;
+    if (e.bobina && paso.consume === e.bobina.id) e.bobina.cargada = false;
+    if (l) e.vidaLanzador = l.hp;
+    if (p && p.hp > 0) {
+      const pose = poseRebote(e.arco); p.x = pose.x; p.y = pose.y; p.mode = 'andar';
+    }
+    // Incluso el tick terminal pertenece al arco; después vuelven las acciones de suelo.
+    return { pasajero: e.arco.pasajero, lanzador: faseAnterior === 'aviso' ? e.arco.lanzador : -1 };
+  }
+
   // ---------- Simulación ----------
 
   step(dt: number, inputs: Record<string, PlayerInput | undefined>) {
     const s = this.state;
+    const arco = s.ensayoRebote?.arco;
+    const ensayoActivo = arco && arco.fase !== 'aterrizado' && arco.fase !== 'cancelado';
+    if (ensayoActivo && Math.abs(dt - 1 / REBOTE.hz) > 1e-8) throw new RangeError('El ensayo requiere pasos de 1/60 s');
     s.events = [];
     s.time += dt;
     if (s.phase === 'victoria' || s.phase === 'derrota') {
@@ -280,14 +389,32 @@ export class Game {
       this.spawnTick(dt);
     }
 
+    // Reservas solo del laboratorio: si un intento de movimiento/acercamiento o
+    // empujón invadiría un extremo, se mantiene la última posición terrestre libre.
+    const pasajero=ensayoActivo ? s.zombies.find(z=>z.id===arco.pasajero) : undefined;
+    const reservas=pasajero && arco ? {
+      puntos:[arco.origen,arco.destino], radio:this.cfg.zombis[pasajero.kind].radio,
+      actores:[...s.players.map(a=>({a,r:this.cfg.jugador.radio})),
+        ...s.zombies.filter(a=>a.id!==pasajero.id).map(a=>({a,r:this.cfg.zombis[a.kind].radio}))]
+        .map(({a,r})=>({a,r,x:a.x,y:a.y}))
+    } : undefined;
+    const proteger=()=>{
+      if (!reservas) return;
+      for(const {a,r,x,y} of reservas.actores) {
+        if(reservas.puntos.some(p=>Math.hypot(p.x-a.x,p.y-a.y)<reservas.radio+r)) {a.x=x;a.y=y;}
+      }
+    };
     this.movePlayers(dt, inputs, true);
+    if(reservas) proteger();
     this.updateRockets(dt);
     this.updateTurrets(dt);
-    this.updateZombies(dt);
+    this.updateZombies(dt, ensayoActivo ? this.avanzarEnsayo() : undefined);
+    if(reservas) proteger();
 
     if (s.radioHp <= 0) {
       s.radioHp = 0;
       s.phase = 'derrota';
+      delete s.ensayoRebote;
       s.events.push({ t: 'fin', victoria: false });
       return;
     }
@@ -313,16 +440,14 @@ export class Game {
 
   private startWave() {
     const s = this.state;
-    const def = waveDef(this.cfg, s.wave);
+    const forecast = waveBrief(this.cfg, s.wave, s.players.length);
     // Si nadie eligió mejora, se aplica la primera ofrecida para no perderla.
     if (s.offer && s.offer.length) this.applyUpgrade(s.offer[0], -1);
     s.offer = null;
     s.ready = [];
     // Mezcla los grupos para que lleguen intercalados.
     const queue: ZombieKind[] = [];
-    // Más zombis si juegan dos personas.
-    const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
-    for (const g of def.grupos) for (let i = 0; i < Math.round(g.cantidad * mult); i++) queue.push(g.tipo);
+    for (const g of forecast.groups) for (let i = 0; i < g.cantidad; i++) queue.push(g.tipo);
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(rand(s) * (i + 1));
       [queue[i], queue[j]] = [queue[j], queue[i]];
@@ -342,7 +467,7 @@ export class Game {
       const sp = this.map.spawns[Math.floor(rand(s) * this.map.spawns.length)];
       this.spawnZombie(kind, sp.x + 0.5, sp.y + 0.5);
       const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
-      s.spawnTimer += waveDef(this.cfg, s.wave).intervalo / mult;
+      s.spawnTimer += waveInterval(this.cfg, s.wave) / mult;
     }
   }
 
@@ -374,12 +499,10 @@ export class Game {
       p.cooldown = Math.max(0, p.cooldown - dt);
       if (!inp) continue;
       const len = Math.hypot(inp.mx, inp.my);
-      if (len > 0.01) {
-        const k = Math.min(1, len);
-        p.x += (inp.mx / len) * k * this.moveSpeed() * dt;
-        p.y += (inp.my / len) * k * this.moveSpeed() * dt;
-      }
-      const r = resolveCircle(p.x, p.y, P.radio, this.blockedForMovers);
+      const d = len > 0.01 ? Math.min(1, len) / len * this.moveSpeed() * dt : 0;
+      const dx = inp.mx * d, dy = inp.my * d;
+      const r = this.resolvePlayerMove?.(p.x, p.y, dx, dy) ??
+        resolveCircle(p.x + dx, p.y + dy, P.radio, this.blockedForMovers);
       p.x = r.x;
       p.y = r.y;
       p.aim = inp.aim;
@@ -529,10 +652,11 @@ export class Game {
     }
   }
 
-  private updateZombies(dt: number) {
+  private updateZombies(dt: number, congelados?: { pasajero: number; lanzador: number }) {
     const s = this.state;
     const map = this.map;
-    for (const z of s.zombies) {
+    const zs = congelados ? s.zombies.filter(z => z.id !== congelados.pasajero && z.id !== congelados.lanzador) : s.zombies;
+    for (const z of zs) {
       const st = this.cfg.zombis[z.kind];
       const cx = Math.floor(z.x);
       const cy = Math.floor(z.y);
@@ -540,10 +664,15 @@ export class Game {
 
       // Trampas en la casilla actual.
       const piece = map.inside(cx, cy) ? s.pieces[map.idx(cx, cy)] : undefined;
+      // Solo el ralentizador carga este temporizador. En el último tick mixto
+      // se bonifica únicamente el tiempo con pegamento, no el fotograma entero.
+      if (piece?.kind === 'pinchos') {
+        const segundosPegado = Math.min(dt, z.slowTimer);
+        z.hp -= this.spikeDps() * (dt + 0.25 * segundosPegado);
+      }
       if (piece?.kind === 'ralentizador') z.slowTimer = this.slowDuration();
       else z.slowTimer = Math.max(0, z.slowTimer - dt);
       z.slowed = z.slowTimer > 0;
-      if (piece?.kind === 'pinchos') z.hp -= this.spikeDps() * dt;
       const speed = st.velocidad * (z.slowed ? this.slowFactor() : 1);
 
       let tx: number;
@@ -609,7 +738,6 @@ export class Game {
     }
 
     // Separación entre zombis para que no se apilen.
-    const zs = s.zombies;
     for (let i = 0; i < zs.length; i++) {
       for (let j = i + 1; j < zs.length; j++) {
         const a = zs[i];
@@ -633,6 +761,7 @@ export class Game {
     // Zombis y jugadores no se atraviesan: se empujan entre sí (el zombi grande empuja más).
     const pr = this.cfg.jugador.radio;
     for (const p of s.players) {
+      const startX = p.x, startY = p.y;
       for (const z of zs) {
         const zr = this.cfg.zombis[z.kind].radio;
         const dx = z.x - p.x;
@@ -648,7 +777,8 @@ export class Game {
           p.y -= (dy / d) * push * (1 - wz);
         }
       }
-      const rp = resolveCircle(p.x, p.y, pr, this.blockedForMovers);
+      const rp = this.resolvePlayerMove?.(startX, startY, p.x - startX, p.y - startY) ??
+        resolveCircle(p.x, p.y, pr, this.blockedForMovers);
       p.x = rp.x;
       p.y = rp.y;
     }

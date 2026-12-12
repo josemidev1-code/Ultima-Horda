@@ -5,9 +5,33 @@ import type { WeaponKind } from './config';
 
 type Pos = { x: number; y: number };
 
+/** Eje derecho en el suelo del mapa; el oyente conserva una imagen estéreo suave. */
+export function spatialPan(at: Pos, me: Pos | undefined, yaw: number) {
+  if (!me) return 0;
+  const dx = at.x - me.x, dy = at.y - me.y;
+  if (dx === 0 && dy === 0) return 0;
+  return 0.8 * (dy * Math.cos(yaw) - dx * Math.sin(yaw)) / Math.max(1, Math.hypot(dx, dy));
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private buses: StereoPannerNode[] = [];
+  private output!: AudioNode;
+  private level = 1;
+  get volume() { return this.level; }
+
+  setVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(1, value));
+    if (next === this.level) return;
+    this.level = next;
+    this.applyVolume();
+  }
+
+  private applyVolume() {
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.level * 0.55, this.ctx.currentTime, 0.015);
+  }
   private noise!: AudioBuffer;
   private groanTimer = 2;
   private lastHit = 0;
@@ -25,7 +49,17 @@ export class Sfx {
       return;
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.55;
+    this.master.gain.value = this.muted ? 0 : this.level * 0.55;
+    this.output = this.master;
+    // Cinco buses fijos para toda la horda: no se crean nodos de panorama por impacto.
+    if (this.ctx.createStereoPanner) {
+      for (const pan of [-0.8, -0.4, 0, 0.4, 0.8]) {
+        const bus = this.ctx.createStereoPanner();
+        bus.pan.value = pan;
+        bus.connect(this.master);
+        this.buses.push(bus);
+      }
+    }
     const comp = this.ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(this.ctx.destination);
     const len = this.ctx.sampleRate;
@@ -36,7 +70,7 @@ export class Sfx {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.55;
+    this.applyVolume();
     return this.muted;
   }
 
@@ -61,7 +95,7 @@ export class Sfx {
     f.Q.value = q;
     const g = c.createGain();
     this.env(g, t, vol, 0.004, decay);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.output);
     src.start(t, Math.random() * 0.5);
     src.stop(t + decay + 0.05);
   }
@@ -75,7 +109,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
     const g = c.createGain();
     this.env(g, t, vol, attack, dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.output);
     o.start(t);
     o.stop(t + attack + dur + 0.05);
   }
@@ -140,7 +174,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(0.22 * v, t + 0.15);
     g.gain.linearRampToValueAtTime(0.0001, t + 1.05);
-    o.connect(f).connect(g).connect(this.master);
+    o.connect(f).connect(g).connect(this.output);
     o.start(t);
     lfo.start(t);
     o.stop(t + 1.1);
@@ -148,25 +182,39 @@ export class Sfx {
   }
 
   /** Reproduce lo que haya pasado en este fotograma. */
-  handle(events: GameEvent[], st: GameState, mySlot: number, me: Pos | undefined, dt: number) {
-    if (!this.ctx || this.muted) return;
+  handle(events: GameEvent[], st: GameState, mySlot: number, me: Pos | undefined, dt: number, yaw = st.players.find((p) => p.slot === mySlot)?.aim ?? 0) {
+    if (!this.ctx || this.muted || !this.level) return;
+    const place = (at?: Pos) => {
+      const pan = at ? spatialPan(at, me, yaw) : 0;
+      this.output = this.buses[Math.round(pan / 0.4) + 2] ?? this.master;
+    };
     for (const ev of events) {
+      place(); // Los avisos y los sonidos del jugador local se oyen en el centro.
       switch (ev.t) {
         case 'disparo':
+          if (ev.slot !== mySlot) place({ x: ev.x1, y: ev.y1 });
           this.shot(ev.weapon, ev.slot === mySlot ? 1 : this.att({ x: ev.x1, y: ev.y1 }, me) * 0.7);
-          if (ev.hit) this.hit(this.att({ x: ev.x2, y: ev.y2 }, me));
+          if (ev.hit) {
+            const target = { x: ev.x2, y: ev.y2 };
+            place(target);
+            this.hit(this.att(target, me));
+          }
           break;
         case 'torreta':
+          place({ x: ev.x1, y: ev.y1 });
           this.burst(0.25 * this.att({ x: ev.x1, y: ev.y1 }, me), 0.05, 'highpass', 1800, 1);
           this.tone(0.12 * this.att({ x: ev.x1, y: ev.y1 }, me), 'square', 900, 300, 0.04);
           break;
         case 'explosion':
+          place(ev);
           this.explosion(this.att(ev, me));
           break;
         case 'revienta':
+          place(ev);
           this.explosion(this.att(ev, me) * 0.8, true);
           break;
         case 'muerte':
+          place(ev);
           if (Math.random() < 0.6) this.groan(this.att(ev, me) * 0.8, ev.kind === 'bruto');
           this.burst(0.3 * this.att(ev, me), 0.2, 'lowpass', 500, 1, 0.1); // cae al suelo
           break;
@@ -174,7 +222,10 @@ export class Sfx {
           if (ev.target === 'radio') {
             this.tone(0.3, 'square', 1200, 600, 0.08);
             this.burst(0.35, 0.12, 'bandpass', 1400, 3);
-          } else this.burst(0.4 * this.att(ev, me), 0.12, 'bandpass', 380, 2.5);
+          } else {
+            place(ev);
+            this.burst(0.4 * this.att(ev, me), 0.12, 'bandpass', 380, 2.5);
+          }
           break;
         case 'roto':
           this.burst(0.7, 0.45, 'lowpass', 1200, 0.8, 0, 150);
@@ -211,6 +262,7 @@ export class Sfx {
       if (this.groanTimer <= 0) {
         this.groanTimer = 0.8 + Math.random() * 2.2;
         const z = st.zombies[Math.floor(Math.random() * st.zombies.length)];
+        place(z);
         this.groan(this.att(z, me) * 0.7, z.kind === 'bruto');
       }
     }

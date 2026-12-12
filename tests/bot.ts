@@ -85,9 +85,9 @@ export const EXPANSION: [PieceKind, number, number][] = [
 const PRIORIDAD = ['torreta', 'reparacion', 'antena', 'pinchos', 'barricadas', 'torretaPlus', 'calibre', 'ralentizador', 'chatarrero', 'gatillo', 'cartuchera', 'botas'] as const;
 
 /** Juega como playOut, pero además elige mejoras con una prioridad fija y repone lo destruido. */
-export function playLong(g: Game, ids: string[], plan: [PieceKind, number, number][], seed = 1, maxSeconds = 4000) {
+export function playLong(g: Game, ids: string[], plan: [PieceKind, number, number][], seed = 1, maxSeconds = 4000, hz: 30 | 60 = 30) {
   const bot = makeBot(seed);
-  const DT = 1 / 30;
+  const DT = 1 / hz;
   for (let t = 0; t < maxSeconds; t += DT) {
     const s = g.state;
     if (s.offer) {

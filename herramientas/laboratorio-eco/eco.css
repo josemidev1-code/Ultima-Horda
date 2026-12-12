@@ -1,0 +1,21 @@
+main{width:min(100%,850px)}
+.tablero{padding:clamp(.65rem,2.4vw,1.3rem);background:repeating-linear-gradient(0deg,#172e35 0 1px,#142830 1px 5px);border:1px solid #538189;border-radius:12px}
+.recursos{display:flex;justify-content:space-between;gap:.5rem;color:#97eada;font-size:.78rem;letter-spacing:.08em}
+.recursos output{font-variant-numeric:tabular-nums;color:#ffe295;white-space:nowrap}
+.dianas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.25rem,2vw,1rem);margin-top:.7rem}
+.dianas button{min-width:0;background:#16383c;border-radius:8px;display:grid;grid-template-rows:auto auto 1.8rem;align-items:center;width:100%;padding:0 0 .45rem;border-color:#629185;font-size:clamp(.68rem,2vw,.93rem);overflow:hidden}
+.dianas button:disabled{background:#1b3035;color:#a8b7b7;border-color:#4c6168}
+.dianas button:not(:disabled):hover{background:#235052}
+.dianas button svg{border:0;border-bottom:1px solid #537d74;background:#142b36;border-radius:0;margin-bottom:.3rem}
+.dianas kbd{padding:.02rem .18rem;border:1px solid #72938d;border-radius:3px}
+.dianas small{display:block;color:#ffe295;min-height:1.55em;font-variant-numeric:tabular-nums}
+.fondo{stroke:#57777e;fill:#375d65;stroke-width:3}.cara{fill:#789957;stroke:#201f28;stroke-width:2}.faccion{stroke:#f9e38f;stroke-width:3;stroke-linecap:round;fill:none}.vacio{fill:none;stroke:#55767e;stroke-width:3;stroke-dasharray:3 5}
+.marca{fill:none;stroke:#ffd56e;stroke-width:4;stroke-dasharray:152 65;stroke-linecap:round;transform-box:fill-box;transform-origin:center;transform:rotate(-60deg);opacity:0}
+.dianas button[data-marca=abierta] .marca,.dianas button[data-marca=cerrada] .marca{opacity:1}.dianas button[data-marca=cerrada] .marca{stroke:#92f2d3;stroke-dasharray:none;stroke-width:6}
+.dianas button[data-marca=cerrada] small{color:#92f2d3}
+#status{min-height:3rem}.acciones{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.acciones label{margin-inline-start:auto}a{color:#98d9e3}
+.ayuda{font-size:.875rem;color:#cadbdc}
+.dianas button[aria-disabled=true]:not(:disabled){cursor:wait}.dianas button[aria-disabled=false]:hover{border-color:#b3f3d9}
+#ficha-modelo:not([hidden]){display:grid;grid-template-columns:clamp(124px,24vw,180px) 1fr;align-items:center;gap:.8rem;margin:.75rem 0;background:#162e38;border:1px solid #41626b;border-radius:8px;overflow:hidden}
+#receptor{width:100%;height:92px;display:block}
+.municion{display:flex;align-items:center;gap:.32rem}.municion i{display:block;width:11px;height:7px;border:1px solid #bf9151;border-radius:2px}.municion i[data-disponible=true]{background:#ffd980}.municion output{margin-inline-start:.35rem}

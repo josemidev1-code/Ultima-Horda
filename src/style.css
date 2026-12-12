@@ -681,3 +681,286 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Consola de campo: lectura breve durante el combate, sin tapar la mira. */
+#hud.modal-open > :not(.screen) { display: none !important; }
+.field-kit {
+  position: absolute; right: 14px; bottom: 88px;
+  padding: 9px 13px; max-width: 260px; border-right: 3px solid var(--signal);
+  text-align: right; line-height: 1.25;
+}
+.field-kit b, .field-kit small, .wing b, .wing small { display: block; }
+.field-kit b { margin: 3px 0; font-size: 19px; }
+.field-kit small { color: #d7e4f0; font: 12px var(--mono); }
+.field-kit .label, .wing small, .upgrade-step { font: 10px var(--mono); letter-spacing: .12em; }
+.wing { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+.wing small { color: #78ddf6; }
+.wing b { margin-top: 3px; font-size: 12px; }
+.upgrade-step { display: block; color: var(--sodium); margin-top: 8px; }
+.hitmark {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  color: #ffdd82; font: 700 29px/1 var(--mono); text-shadow: 0 1px 3px #101016;
+}
+#hud:has(.offer:not(.hidden)) .field-kit { display: none; }
+.help { bottom: 88px; max-height: 66vh; overflow: auto; }
+.screen { place-items: safe center; }
+.card { background: #101724f5; border-top: 3px solid var(--signal); }
+.mission-menu::before, .mission-result::before {
+  display: block; color: #93afc3; margin-bottom: 10px;
+  font: 10px var(--mono); letter-spacing: .16em;
+}
+.mission-menu::before { content: 'CENTRO DE TRANSMISIÓN  /  98.6 MHz'; }
+.mission-result::before { content: 'FIN DE TRANSMISIÓN'; }
+.mission-result .stats { line-height: 1.6; color: var(--text); }
+.mapcard.on, .lvl.on { background-color: #16352f; }
+.settings-panel { text-align: left; padding: 10px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.settings-panel summary { cursor: pointer; color: var(--signal); font-size: 14px; font-weight: 650; }
+.settings-panel p { margin: 8px 0 0; font-size: 12px; color: #afbed1; }
+.setting-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 12px 0; font-size: 13px; }
+.setting-row input { grid-column: 1/-1; width: 100%; margin: 0; }
+.setting-row output { font: 13px var(--mono); color: var(--signal); }
+.settings-panel input { accent-color: var(--signal); }
+.motion-option { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#hud :is(button,input,summary):focus-visible { outline: 3px solid #ffdc80; outline-offset: 3px; }
+.reduce-motion #hud *, .reduce-motion #hud *::before { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+.reduce-motion #hud .banner { animation: none !important; }
+@media (max-width: 900px) {
+  .toolbar { width: min(100% - 14px, 700px); gap: 3px; }
+  .slot { flex: 1; min-width: 0; padding: 8px 3px 4px; }
+  .slot .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .readout { width: 190px; }
+  .brand { display: block; }
+  .brand small { display: block; margin-top: 3px; }
+}
+@media (max-width: 760px) {
+  .help:not(.hidden) { display: block; left: 7px; bottom: 78px; background: #0c101cf5; }
+  .phase { top: 8px; left: auto; right: 7px; transform: none; max-width: 48vw; white-space: normal; padding: 5px 8px; }
+  .phase .big { font-size: 13px; }
+  .readout { left: 7px; top: 8px; width: min(47vw, 190px); padding: 7px; }
+  .net { top: 82px; right: 7px; max-width: 43vw; }
+  .field-kit { right: 7px; bottom: 75px; max-width: 53vw; }
+  .offer { width: calc(100% - 14px); }
+  .offer .cards { gap: 4px; }
+  .upg { min-width: 0; flex: 1; width: auto; padding: 10px 5px 5px; }
+  .upg small, .slot .cost { font-size: 10px; }
+  .mission-menu { padding: 14px; }
+  .settings-panel summary { min-height: 30px; }
+  .banner, .banner.boss, .banner.good { font-size: clamp(14px, 4vw, 30px); white-space: normal; width: 90%; text-align: center; }
+}
+
+/* Selector compacto: siempre visible en partida, sin ocupar el centro del tablero. */
+.view-switch {
+  width: 100%; margin-top: 6px; padding: 4px 5px;
+  color: var(--signal); background: rgba(15,35,39,.84); border: 1px solid var(--line);
+  border-radius: 3px; cursor: pointer; font: 11px var(--mono); text-align: left;
+}
+.view-switch:hover, .view-switch:focus-visible { border-color: var(--signal); }
+
+.lockhint { max-width: min(96vw, 390px); width: max-content; text-align: center; }
+.lockhint small { display: block; color: var(--text); margin-top: 3px; font-size: 11px; }
+.tip.fps-tip {
+  width: max-content; max-width: min(86vw, 400px); white-space: normal;
+  transform: translate(-50%, 23px); text-align: center; pointer-events: none;
+}
+
+.phase .assault-tip { display: block; white-space: normal; max-width: 38ch; margin: 3px auto; color: var(--text); }
+@media (max-width:760px) {
+  .phase .assault-tip { font-size: 10px; line-height: 1.2; }
+}
+
+/* El aviso ocupa su propia fila aunque el consejo de preparación esté partido en dos. */
+.mission-status {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.mission-status .phase, .mission-status .toast { position: static; transform: none; }
+.mission-status .toast { max-width: 100%; text-align: center; }
+.mission-status .net {
+  position: static; align-self: center; text-align: center; padding: 3px 8px;
+}
+@media (max-width:760px), (max-height:430px) {
+  .mission-status { top: 8px; right: 7px; left: auto; transform: none; max-width: 48vw; align-items: flex-end; }
+  .mission-status .phase, .mission-status .toast, .mission-status .net { max-width: 100%; white-space: normal; }
+}
+
+/* Inventario ilustrado: los nombres y los controles siguen a la vista. */
+.game-icon {
+  display: inline-block; flex: none; width: 1.15em; height: 1.15em;
+  fill: currentColor; vertical-align: -.2em; pointer-events: none;
+  --icon-cut: #131d28;
+}
+.game-icon .icon-cut { fill: var(--icon-cut); }
+.game-icon .icon-line {
+  fill: none; stroke: var(--icon-cut); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.game-icon .icon-bright { stroke: currentColor; }
+.glyph-label { display: inline-flex; gap: .4em; align-items: center; }
+.readout [data-icon=chatarra] { color: #ffce75; }
+.readout [data-icon=radio] { color: #7deedf; }
+.readout [data-icon=zombi] { color: #e8ad9d; }
+.readout [data-icon=oleada] { color: #afc7f5; }
+.wing small.glyph-label { display: inline-flex; }
+.slot { text-align: center; }
+.slot-figure {
+  display: grid; place-items: center; height: 31px; margin: -2px 0 1px;
+  color: #ffcf82;
+  background: radial-gradient(ellipse at 50% 95%, #d89c5927 0, transparent 75%);
+}
+.slot.weapon .slot-figure {
+  color: #83eaeb; background: radial-gradient(ellipse at 50% 85%, #57d9db29 0, transparent 75%);
+}
+.slot.active .slot-figure { color: #d3fff2; }
+.slot.locked .slot-figure { color: #c9cdd5; }
+.slot-figure .game-icon { width: 29px; height: 29px; filter: drop-shadow(0 2px 2px #090e16); }
+.kit-icon { float: left; margin: 3px 12px 3px 0; color: #8cf5db; }
+.kit-icon .game-icon { width: 27px; height: 27px; }
+.upgrade-figure { display: inline-block; margin-bottom: 5px; color: #ffd28b; }
+.upgrade-figure .game-icon { width: 27px; height: 27px; }
+.offer { bottom: 112px; }
+.field-kit, .help { bottom: 102px; }
+.mission-menu .mapcard b.glyph-label, .mission-menu .lvl b.glyph-label { display: flex; }
+.mission-menu .glyph-label .game-icon, .mission-menu .btn.alt .game-icon { color: #9af4dc; }
+.mission-menu .lvl.locked .game-icon { color: #bdc5cc; }
+@media (max-width:760px), (max-height:430px) {
+  .slot-figure { height: 24px; margin-top: 0; }
+  .slot-figure .game-icon { width: 24px; height: 24px; }
+  .offer { bottom: 88px; }
+  .help:not(.hidden), .field-kit { bottom: 83px; }
+  .kit-icon { display: none; }
+  .upgrade-figure .game-icon { width: 24px; height: 24px; }
+}
+.readout [data-icon=chatarra] { width: 17px; height: 17px; margin-right: 1px; }
+.slot .cost { display: flex; justify-content: center; align-items: center; gap: 3px; white-space: nowrap; }
+.slot .cost-icon .game-icon { width: 12px; height: 12px; }
+.slot .cost-unit {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.slot.locked :is(.cost-icon, .cost-unit) { display: none; }
+
+/* Rótulos de cómic en momentos de partida; texto visible y sin parpadeos nuevos. */
+.banner {
+  color: #ffe189; font-weight: 900; font-style: italic; letter-spacing: .11em;
+  text-shadow: -2px -2px #221737, 2px -2px #221737, -2px 2px #221737, 2px 2px #221737, 4px 5px #442e60;
+}
+.banner.good { color: #a4ffda; text-shadow: 2px 3px #25365a, 4px 5px #11213d; }
+.banner.boss { color: #ff978f; }
+.slot-figure .game-icon { filter: drop-shadow(1px 2px #17142a); }
+.slot.active { box-shadow: 0 3px #283360, 0 0 0 1px #8dfce3; }
+
+/* Controles de sesión: pausa y sala no requieren capturar el puntero. */
+.mission-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+.mission-actions .view-switch { width: auto; flex: 1 1 auto; }
+.panel-tag { font: 700 11px var(--mono); letter-spacing: .14em; color: var(--signal); margin-bottom: 12px; }
+.panel-lead { color: var(--text); font-size: 15px; line-height: 1.45; }
+.panel-hint { display: block; color: #b7c8d8; font: 12px/1.5 var(--sans); }
+.mission-break h1 { font-size: clamp(20px, 4vw, 30px); }
+.mission-break #leaveMatch { margin-top: 20px; }
+@media (max-width:760px), (max-height:430px) {
+  .mission-actions .view-switch { font-size: 10px; padding: 3px; }
+}
+
+.lobby-card { width: min(460px, calc(100vw - 24px)); }
+.lobby-card h1 { font-size: clamp(20px, 4vw, 29px); }
+.lobby-meta, .lobby-roster li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lobby-meta { padding: 14px 0; text-align: left; }
+.lobby-meta small, .lobby-roster small { display: block; color: #b7c8d8; font: 12px/1.5 var(--sans); }
+.lobby-meta strong { overflow-wrap: anywhere; }
+.lobby-meta [data-room] { color: #ffda80; font: 700 22px var(--mono); letter-spacing: .14em; }
+.lobby-roster { list-style: none; padding: 0; margin: 0; text-align: left; }
+.lobby-roster li { background: #192936; border-left: 3px solid #8797a6; padding: 9px 10px; margin: 5px 0; }
+.lobby-roster li > div { min-width: 0; overflow-wrap: anywhere; }
+.lobby-roster [data-presence] { flex: none; font: 13px var(--mono); color: #f7db9b; }
+.lobby-roster [data-status="Listo"] { border-color: #8af0ca; }
+.lobby-roster [data-status="Listo"] [data-presence] { color: #a4ffda; }
+.lobby-roster [data-status="Sin conectar"] [data-presence] { color: #bdc8d2; }
+
+.ranking-panel { margin-top: 16px; padding: 12px 0 2px; border-top: 1px solid var(--line); text-align: left; }
+.ranking-panel h2 { color: #b6fbe8; font: 700 16px var(--sans); margin: 0 0 4px; }
+.ranking-panel p { margin: 4px 0 9px; font-size: 13px; line-height: 1.45; color: #bfced9; }
+.ranking-panel .ranking-status { font-size: 12px; }
+.ranking-panel[data-ranking-state="error"] .ranking-status { color: #ffb6a4; }
+.ranking-rows { max-height: 16rem; overflow-y: auto; margin: 9px 0; padding: 0; list-style: none; }
+.ranking-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.ranking-rows strong, .ranking-rows span { font: 12px var(--mono); overflow-wrap: anywhere; }
+.ranking-rows small { grid-column: 1 / -1; color: #bdc9d4; }
+@media (max-width:480px) { .ranking-rows li { grid-template-columns: 1fr; } }
+
+/* Ayuda opcional: las instrucciones largas siguen accesibles en pantallas bajas. */
+.help .repair-help { margin: 6px 0; line-height: 1.4; }
+.help .repair-help b { color: var(--signal); }
+.help .legend { flex-wrap: wrap; row-gap: 2px; }
+.help:focus-visible { outline: 2px solid #ffdc80; outline-offset: 2px; }
+
+.mapdesc p { margin: .35em 0 0; color: #e2f5ee; }
+.mapdesc strong { color: #91f3d9; }
+
+#dismantleSwitch[aria-pressed="true"] { background: #e9c56d; color: #182327; }
+
+/* Pantallas táctiles: reserva una fila para el equipo y otra para los controles. */
+@media (max-width: 760px) {
+  #hud:has(.touch-deck:not([hidden])) {
+    --touch-bar-bottom: max(8px, env(safe-area-inset-bottom));
+    --touch-control-bottom: calc(var(--touch-bar-bottom) + 82px);
+  }
+  #hud:has(.touch-deck:not([hidden])) .toolbar { bottom: var(--touch-bar-bottom); }
+  #hud:has(.touch-deck:not([hidden])) :is(.touch-stick, .touch-actions) { bottom: var(--touch-control-bottom); }
+  #hud:has(.touch-deck:not([hidden])) #kit.field-kit { bottom: calc(var(--touch-control-bottom) + 104px); }
+}
+
+/* En vertical baja, apila el aviso de colocación y una ficha compacta por debajo de la mira. */
+@media (orientation: portrait) and (max-width: 760px) and (max-height: 700px) {
+  #hud:has(.touch-deck:not([hidden])) #kit.field-kit {
+    left: max(7px, env(safe-area-inset-left));
+    right: max(7px, env(safe-area-inset-right));
+    max-width: none; padding: 5px 8px; text-align: left;
+  }
+  #hud:has(.touch-deck:not([hidden])) #kitMode,
+  #hud:has(.touch-deck:not([hidden])) #kitName { display: inline; }
+  #hud:has(.touch-deck:not([hidden])) #kitName { margin-left: .5em; font-size: 15px; }
+  #hud:has(.touch-deck:not([hidden])) #kitInfo { margin-top: 2px; font-size: 11px; }
+  #hud:has(.touch-deck:not([hidden])) .tip.fps-tip { transform: translate(-50%, 17px); }
+  #hud:has(.touch-deck:not([hidden])) .banner { top: 43%; }
+}
+
+/* En táctil horizontal, la instrucción usa el hueco entre el stick y los botones.
+   La barra sigue mostrando la pieza activa, su nombre y su coste. */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 480px) {
+  #hud:has(.touch-deck:not([hidden])) .tip.fps-tip {
+    top: auto !important; left: 50% !important;
+    bottom: calc(var(--touch-control-bottom) + 10px);
+    transform: translateX(-50%); max-width: min(390px, calc(100vw - 245px));
+  }
+  #hud:has(.touch-deck:not([hidden])):has(.tip.fps-tip:not(.hidden)) #kit { display: none; }
+}
+
+/* Flechas dibujadas: no necesitan que la fuente del dispositivo incluya ◀/▶. */
+.touch-actions button:is([data-act=prev],[data-act=next]) { font-size: 0; }
+.touch-actions button:is([data-act=prev],[data-act=next])::before {
+  content: ''; display: inline-block; width: 10px; height: 10px;
+  border-top: 3px solid currentColor; border-right: 3px solid currentColor;
+  transform: rotate(45deg);
+}
+.touch-actions button[data-act=prev]::before { transform: rotate(-135deg); }
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 400px) {
+  #hud:has(.touch-deck:not([hidden])) .readout {
+    width: 47vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 2px 8px; padding: 5px 7px;
+  }
+  #hud:has(.touch-deck:not([hidden])) .readout > :is(.brand,.mission-actions,.wing,.bar) { grid-column: 1/-1; }
+  #hud:has(.touch-deck:not([hidden])) .readout .brand { display:flex; margin:0; }
+  #hud:has(.touch-deck:not([hidden])) .readout .row { margin: 0; }
+  #hud:has(.touch-deck:not([hidden])) .mission-actions .view-switch { margin:0; min-height:32px; }
+}
+
+/* La cifra de déficit reemplaza al precio: se entiende sin el color de advertencia. */
+.slot.poor:not(.weapon) .cost-icon { display: none; }
+@media (max-width: 760px) {
+  .slot.poor:not(.weapon) .cost-value { font: 600 10px/1.2 var(--sans); letter-spacing: -.025em; }
+}
+
+/* En táctil horizontal bajo, el aviso confirmado tiene prioridad durante su breve duración.
+   La barra y la pista de colocación siguen visibles; la ficha vuelve con el mismo equipo. */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 480px) {
+  #hud:has(.touch-deck:not([hidden])):has(#toast:not(.hidden)) #kit { display: none; }
+}
