@@ -280,20 +280,23 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     m.beam(0xffdc9e,[.231,-.083,-.059],[.235,-.064,.057],.011,.016,5);
     m.beam(0xffe6b2,[.23,-.051,.045],[.235,-.089,.049],.014,.003,4);
   }else{
-    // Mejillas infladas desiguales y labios fruncidos: la expresión se lee
-    // como aire contenido, sin gore, accesorios médicos ni ojos luminosos.
+    // Tragó demasiado aire: el lado del silbato está más distendido,
+    // las cejas se arquean y los labios forman una O. No es un casco.
+    const ball = (c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
+      m.shape(shell([[-.47,0,.2,.2],[-.18,0,.48,.48],[.2,0,.48,.48],[.48,0,.2,.2]],.94,sides),
+        c,at,size,angle);
     for(const side of [-1,1]){
-      const zz=z*.25*side,tall=side>0;
-      m.oval(0x9c854d,[x*.36,-y*.15,zz*1.33],[tall?.129:.111,tall?.143:.122,.126],[.18*side,.23*side,0]);
-      m.oval(0x635b42,[x*.43,y*(tall?.16:.09),zz],[.070,tall?.076:.058,.118],[side*.12,.10*side,0]);
-      m.beam(0xeee1a2,[x*.545,y*(tall?.19:.115),zz*.48],[x*.46,y*(tall?.15:.07),zz*1.4],.021,.014,5);
-      m.oval(0x605641,[x*.56,y*(tall?.17:.12),zz*.96],[.011,.023,.023]);
-      m.beam(0x766745,[x*.42,y*(tall?.36:.23),zz*.56],[x*.33,y*(tall?.25:.16),zz*1.43],.024,.016,5);
+      const zz=z*.245*side,high=side>0;
+      const yy=high?.061:.043;
+      ball(0xd7883e,[.103,high?-.058:-.047,zz*1.35],high?[.18,.178,.177]:[.16,.144,.158],[.15*side,.23*side,0],8);
+      ball(0x563539,[.123,yy,zz],[.107,.12,.143],[side*.12,-side*.21,0]);
+      ball(0xffedb5,[.145,yy+.005,zz],[.105,.096,.115],[side*.12,-side*.21,0]);
+      ball(0x4a2d37,[.19,yy+.021,zz*.82],[.026,.046,.039],[0,-side*.12,0],5);
+      m.beam(0x694331,[.126,yy+.075,zz*.44],[.085,yy+.059,zz*1.5],.017,.010,5);
     }
-    m.beam(0xb99859,[x*.42,y*.18,0],[x*.63,-y*.005,-.011],.033,.036,6);
-    m.oval(0xbf9a59,[x*.51,-y*.24,-.005],[.096,.083,.15],[.16,0,-.10]);
-    m.beam(0xa87251,[x*.62,-y*.18,-.034],[x*.69,-y*.235,.022],.030,.028,6);
-    m.oval(0x514735,[x*.748,-y*.224,.002],[.018,.029,.035],[.15,0,-.22]);
+    ball(0xf1ad52,[.169,.018,-.003],[.114,.082,.105],[.05,0,-.17],6);
+    ball(0xa65235,[.154,-.076,.002],[.124,.095,.134],[.12,0,-.22]);
+    ball(0x3f2734,[.213,-.072,.002],[.032,.064,.071],[.14,0,-.22]);
 
   }
   if(kind==='corredor') {
@@ -301,9 +304,13 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     m.beam(0x87314b,[x*.26,y*.32,z*.07],[-x*.52,y*.68,z*.06],.067,.044,6);
     m.beam(0xc14b50,[-x*.50,y*.68,z*.06],[-x*1.03,y*.51,z*.05],.044,.003,5);
   } else {
-    // Un mechón de náufrago cae por una sien, no un casco ni una corona.
-    m.oval(0x776a4b,[-x*.19,y*.34,z*.16],[x*.68,y*.24,z*.73],[.34,0,-.22]);
-    m.beam(0x82714f,[-x*.21,y*.42,z*.32],[x*.04,y*.16,z*.46],.028,.018,5);
+    // Tres tiras de pelo húmedo caen sobre la sien; el resto del
+    // cráneo a la vista contrasta con el casco del farero.
+    m.shape(shell([[0,.01,.43,.45],[.42,-.01,.50,.51],[1,-.12,.28,.32]],.85,7),
+      0x5f3d37,[-.05,.10,.018],[.22,.079,.26],[.18,.02,-.25]);
+    m.beam(0x58363a,[-.068,.15,.058],[.066,.106,.157],.045,.019,5);
+    m.beam(0x6f4531,[.003,.149,.055],[.094,.124,.104],.037,.013,5);
+    m.beam(0x593638,[-.036,.159,.024],[.054,.211,-.074],.033,.007,5);
 
   }
   // Reducir el volumen del cráneo, no el pivote: deja leerse el cuello y los

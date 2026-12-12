@@ -15,7 +15,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | comun.glb | 2 048 | 148 976 |
 | corredor.glb | 2 032 | 140 212 |
 | bruto.glb | 2 690 | 162 028 |
-| hinchado.glb | 2 516 | 150 580 |
+| hinchado.glb | 2 382 | 144 792 |
 | operador-0.glb | 3 830 | 256 916 |
 | operador-1.glb | 3 688 | 219 652 |
 
@@ -33,7 +33,7 @@ Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto 
 
 Las cuatro variantes de `public/models/lod/` se generan con `scripts/characters/lod.py`
 a partir de los diseños originales. Son cuatro mallas ligeras adicionales, no
-reemplazos del GLB cercano. Sus triángulos son 685 (común), 660 (corredor), 886 (bruto) y 828
+reemplazos del GLB cercano. Sus triángulos son 685 (común), 660 (corredor), 886 (bruto) y 782
 (hinchado). Mantienen una primitiva, pesos y articulaciones compatibles
 con el modelo cercano. Three.js usa el mismo esqueleto y mezclador al alternar
 geometrías; no vuelve a empezar el clip. En primera persona se conserva el modelo
@@ -110,15 +110,21 @@ rostro. El vientre, las correas tensas y las botas de agua se reconocen de
 cerca; desde la cámara táctica destacan el perfil ancho y el color del
 collar. La explosión, el alcance y las reglas no cambian.
 
-El GLB cercano pasa de 2.764 a 2.516 triángulos y de 156.324 a 150.580 bytes.
-El lejano pasa de 918 a 828 triángulos y de 80.428 a 79.944 bytes. Una
-primitiva y once articulaciones en ambos; mismas matrices de enlace y los
-seis clips. Regenerar con `node scripts/characters/extract.mjs hinchado` y
+La cabeza contrasta con el cuerpo: mejillas infladas de distinto tamaño,
+ojos que miran hacia arriba, cejas arqueadas y labios fruncidos en forma de
+O. El mechón húmedo sobresale sin ocultar el cráneo.
+
+El GLB cercano baja de 2.516 a 2.382 triángulos y de 150.580 a 144.792
+bytes; el lejano, de 828 a 782 triángulos y de 79.944 a 77.764 bytes.
+Se mantienen una primitiva, once huesos e idénticas matrices y animaciones.
+Regenerar con `node scripts/characters/extract.mjs hinchado` y
 `blender -b --python-exit-code 1 --python scripts/characters/lod.py`.
 
-**Control visual:** en el Muelle, mismo encuadre y fase: 29 llamadas en FPS
-(17.156 → 16.660 triángulos del cuadro) y 37 en táctica (16.008 → 15.828).
-A 4,70 casillas se identifica por el volumen; la expresión se lee de cerca.
+**Control visual:** en el Muelle, (12,5; 11,5), rumbo −0,20 rad y Idle al
+30 %, se compararon las dos mallas sobre el mismo esqueleto. En primera
+persona a 4,70 casillas, FOV 72°, 35 llamadas (20.220 → 19.952 triángulos);
+en táctica, 43 llamadas (23.864 → 23.772 triángulos). Es una toma con un solo
+zombi; no mide una partida completa.
 
 
 ### Operador 0: técnico de la emisora
