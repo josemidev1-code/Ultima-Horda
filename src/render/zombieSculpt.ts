@@ -61,6 +61,21 @@ function shell(rings: Ring[], square: number, sides = 10) {
   return geo;
 }
 
+// Costuras y piezas estampadas: un recorte plano de 2–5 triángulos, no
+// otra malla ni otra textura. El contorno de cada recorte mira hacia +X.
+function patch(m:Sculpture,c:number,points:Triple[]) {
+  const geo=new BufferGeometry();
+  geo.setAttribute('position',new Float32BufferAttribute(points.flat(),3));
+  const indices:number[]=[];
+  for(let i=1;i<points.length-1;i++)indices.push(0,i,i+1);
+  geo.setIndex(indices);geo.computeVertexNormals();
+  // El sentido del contorno se da en proyección local sobre el plano YZ.
+  if(geo.getAttribute('normal').getX(0)<0){
+    indices.reverse();geo.setIndex(indices);geo.computeVertexNormals();
+  }
+  m.shape(geo,c,[0,0,0],[1,1,1]);
+}
+
 const bodyLines: Record<ZombieKind, Ring[]> = {
   comun: [[-.01,-.05,.30,.35],[.20,-.02,.41,.42],[.53,.03,.49,.45],[.81,.02,.46,.56],[1,.09,.31,.36]],
   corredor: [[-.02,-.05,.29,.29],[.30,-.04,.34,.32],[.56,.00,.44,.39],[.83,.08,.51,.55],[1,.17,.29,.28]],
@@ -74,17 +89,34 @@ export function sculptBody(m: Sculpture, kind: ZombieKind) {
 
   switch(kind) {
     case 'comun':
-      // Camiseta de algodón deslucida y peto que cuelga de un solo tirante.
-      // El mono se anuda en la cadera; sus dos faldones rompen el contorno trasero.
+      // Peto encerado: pieza frontal de tela, no una caja pegada al torso.
+      // El tirante intacto sostiene una hebilla de latón sobre la camisa.
       m.shape(shell([[.0,.03,.40,.41],[.26,.06,.47,.45],[.62,.06,.51,.51],[.92,-.06,.53,.50],[1,-.04,.28,.31]],.83,8),
-        0xb9a484,[.007,y*.39,0],[x*.98,y*.60,z*1.04],[.15,0,-.04]);
+        0xd57339,[.007,y*.39,0],[x*.98,y*.60,z*1.04],[.15,0,-.04]);
       m.shape(shell([[-.10,.01,.46,.48],[.10,.02,.51,.51],[.34,.04,.47,.46],[.64,.06,.43,.42]],.74,7),
-        0x285e64,[.009,-.017,.008],[x,y,z],[.12,0,-.04]);
-      m.beam(0x39787b,[x*.48,y*.32,z*.06],[x*.39,y*.86,z*.35],.044,.037,5);
-      m.box(0xdac392,[x*.45,y*.63,z*.26],[.026,.047,.068],[.35,0,0]);
-      m.beam(0x355558,[-.04,.12,-.17],[.01,-.073,-.23],.071,.048,5);
-      m.beam(0x54968b,[.01,-.071,-.22],[.055,-.165,-.20],.049,.016,5);
-      m.beam(0x284e57,[-.04,.13,-.17],[-.115,-.074,-.20],.069,.026,5);
+        0x20515b,[.009,-.017,.008],[x,y,z],[.12,0,-.04]);
+      // Cada plano del canesú sigue la curvatura de la camisa.
+      patch(m,0x163446,[[.161,.391,-.127],[.233,.392,.012],[.216,.122,.01],[.148,.132,-.132]]);
+      patch(m,0x287681,[[.233,.392,.012],[.19,.408,.13],[.165,.137,.129],[.216,.122,.01]]);
+      patch(m,0x26636d,[[.167,.378,-.12],[.237,.378,.015],[.22,.147,.011],[.157,.151,-.122]]);
+      m.beam(0x24394c,[.191,.32,.106],[.105,.498,.142],.045,.031,4);
+      m.box(0xe4ac4b,[.206,.39,.11],[.029,.073,.083],[.07,-.04,.26]);
+      m.box(0x392438,[.223,.387,.11],[.009,.036,.056],[.07,-.04,.26]);
+      // Ribete crema, solapa en pico y botón de latón.
+      patch(m,0xecc880,[[.169,.39,-.124],[.24,.39,.014],[.24,.376,.014],[.169,.376,-.124]]);
+      patch(m,0x152d41,[[.193,.332,-.113],[.245,.333,.026],[.235,.20,.023],[.212,.177,-.04],[.18,.212,-.109]]);
+      patch(m,0x357c86,[[.196,.311,-.106],[.246,.31,.017],[.238,.217,.015],[.215,.189,-.04],[.188,.221,-.101]]);
+      patch(m,0x66ada5,[[.197,.333,-.116],[.25,.331,.033],[.25,.291,.031],[.219,.269,-.041],[.193,.292,-.111]]);
+      m.beam(0xffcc63,[.218,.298,-.043],[.228,.298,-.043],.014,.011,5);
+      // Banda de cuero y remache pulido sobre la bolsa de herramientas.
+      m.shape(shell([[0,.01,.45,.50],[1,.013,.48,.52]],.7,8),0x392c39,[.002,.048,0],[.375,.062,.435]);
+      m.box(0xb98843,[.19,.077,0],[.045,.069,.104]);
+      m.box(0x412f3a,[.215,.077,0],[.01,.04,.062]);
+      m.box(0x8f472f,[.026,.092,-.234],[.169,.171,.096],[-.13,.14,-.12]);
+      m.box(0xd6844d,[.038,.146,-.269],[.178,.067,.053],[-.13,.14,-.12]);
+      m.box(0xf6c059,[.04,.116,-.298],[.036,.051,.016],[-.13,.14,-.12]);
+      m.beam(0x25505b,[-.04,.12,-.17],[.01,-.073,-.23],.058,.039,4);
+      m.beam(0x54968b,[.01,-.071,-.22],[.055,-.165,-.20],.04,.009,4);
       break;
     case 'corredor':
       // Mensajero a contraviento: la correa nace en el hombro derecho, cruza
@@ -216,7 +248,12 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
     soft(ink,[.193,.012,-.072],[.029,.039,.037],[0,.13,0],5);
     m.beam(0x425337,[.154,.071,.015],[.116,.122,.143],.024,.012,5);
     m.beam(0x425337,[.155,.039,-.012],[.107,.070,-.148],.024,.018,5);
-    soft(0x6a9848,[.175,-.019,-.004],[.109,.109,.075],[.16,-.22,-.38],6);
+    // Nariz de planos marcados y una muesca bajo la ceja.
+    m.shape(shell([[-.055,.165,.027,.039],[-.038,.187,.041,.04],[.049,.142,.019,.016]],.54,5),
+      0x71a846,[0,0,0],[1,1,1],[.02,-.04,.025]);
+    patch(m,0x3b552a,[[.205,-.05,-.029],[.224,-.032,-.011],[.211,-.053,.001]]);
+    patch(m,0x385d35,[[.12,-.05,-.139],[.153,-.043,-.104],[.131,-.073,-.117]]);
+    patch(m,0x573636,[[.118,.085,-.12],[.158,.048,-.072],[.149,.066,-.074]]);
     soft(0x739449,[.129,-.137,.005],[.163,.114,.247],[.19,0,-.04]);
     soft(0x332333,[.172,-.10,.002],[.083,.112,.206],[.23,0,-.20]);
     soft(0xffdf9a,[.201,-.066,-.042],[.039,.056,.059],[.20,0,-.12],5);
@@ -282,17 +319,25 @@ export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
   const kneeX=kind==='bruto'?.036:kind==='corredor'?.075:.03;
   m.beam(p.pants,[0,-.012,0],[kneeX,-length*.54,0],width*.63,width*.51,7);
   m.beam(p.pants,[kneeX,-length*.50,0],[-.009,-length*.88,0],width*.50,width*.31,7);
-  m.oval(kind==='corredor'?p.trim:kind==='bruto'?0x695276:0x6b7896,[kneeX+width*.27,-length*.52,0],
+  if(kind!=='comun')m.oval(kind==='corredor'?p.trim:kind==='bruto'?0x695276:0x6b7896,[kneeX+width*.27,-length*.52,0],
     [width*.85,width*.99,width*.94]);
   if(kind==='comun'){
-    // Borceguí de suela plana, caña gastada y puntera ancha: da peso a la
-    // figura incluso cuando los dedos y el rostro no se distinguen.
+    // Rodillera de lona de dos planos, borde cosido y un parche roto.
+    const cap=(u:number,v:number):Triple=>[.122-.029*Math.abs(u),-.231+.077*v,.068*u];
+    patch(m,0x252535,[cap(-1,.74),cap(0,1),cap(0,-1),cap(-1,-.49)]);
+    patch(m,0x383d50,[cap(0,1),cap(1,.74),cap(1,-.48),cap(0,-1)]);
+    patch(m,0x95afb2,[[.10,-.187,-.062],[.129,-.174,0],[.125,-.194,0],[.098,-.2,-.057]]);
+    if(side>0)patch(m,0xdea663,[[.12,-.217,.021],[.11,-.195,.044],[.108,-.238,.052],[.12,-.247,.018]]);
+    // Suela plana, puntera de goma reforzada y cordones.
     m.shape(shell([[0,.12,.43,.48],[.22,.21,.53,.52],[.62,.12,.49,.48],[1,-.15,.28,.40]],.72,7),
-      0x564f48,[width*.44,-length+.012,0],[width*1.95,.126,width*1.32]);
+      0x925332,[width*.44,-length+.012,0],[width*1.95,.126,width*1.32]);
     m.shape(shell([[0,.15,.48,.48],[1,.15,.52,.52]],.68,7),
-      0x353942,[width*.43,-length+.004,0],[width*1.94,.035,width*1.36]);
-    m.beam(0x48475a,[-.008,-length+.11,0],[-.008,-length+.168,0],width*.47,width*.41,7);
-    if(side>0)m.box(0x94886e,[width*.26,-length*.54,width*.38],[width*.4,.057,.024],[-.11,.05,.22]);
+      0x24212f,[width*.43,-length+.004,0],[width*1.94,.035,width*1.36]);
+    m.beam(0x332931,[-.008,-length+.11,0],[-.008,-length+.168,0],width*.47,width*.41,6);
+    m.shape(shell([[0,.02,.50,.5],[1,-.14,.33,.41]],.58,6),0x3e4655,[.209,-length+.032,0],[.143,.053,.18]);
+    m.box(0xceb06b,[.275,-length+.043,0],[.009,.014,.101]);
+    m.box(0xdaac67,[.122,-length+.104,0],[.016,.01,.115],[0,.17,-.47]);
+    m.box(0xdca964,[.091,-length+.116,0],[.017,.012,.104],[0,-.18,-.56]);
     return;
   }
   if(kind==='hinchado'){
@@ -324,9 +369,15 @@ export function sculptArm(m: Sculpture, kind: ZombieKind, side:number) {
     const sleeved=side>0, s=side;
     // Un hombro caído sin manga, otro envuelto en algodón recogido hasta el
     // codo. Son volúmenes del brazo, no una textura estampada.
-    m.beam(sleeved?0xc1aa88:0x859962,[.001,.012,0],[length*.46,elbow-(sleeved?0:.028),s*.013],
+    m.beam(sleeved?0xe47535:0x80a540,[.001,.012,0],[length*.46,elbow-(sleeved?0:.028),s*.013],
       width*(sleeved?.99:.67),width*(sleeved?.73:.45),7);
-    if(sleeved)m.beam(0x9b866f,[length*.35,elbow+.008,s*.012],[length*.465,elbow-.006,s*.015],width*.86,width*.80,6);
+    if(sleeved){
+      m.beam(0x773f3d,[length*.32,elbow+.017,s*.012],[length*.465,elbow-.006,s*.015],width*.92,width*.80,6);
+      m.beam(0xffce73,[length*.35,elbow+.012,s*.012],[length*.415,elbow,s*.014],width*.93,width*.9,6);
+    }else{
+      m.beam(0x284057,[.275,-.073,-.021],[.339,-.051,-.027],.053,.052,6);
+      m.box(0xe9b657,[.308,-.042,-.067],[.052,.055,.022],[-.18,0,.31]);
+    }
     m.beam(0x899969,[length*.44,elbow-(sleeved?0:.028),s*.014],[length*.81,end-.013,s*.030],width*.46,width*.28,6);
     m.beam(0x9baa76,[length*.79,end-.010,s*.03],[length*.95,end-.033,s*.031],width*.33,width*.43,6);
     for(const [j,lane] of [-.30,-.10,.12,.32].entries()) {

@@ -73,9 +73,12 @@ def generate(kind):
         mesh.update()
         obj = bpy.data.objects.new("LOD", mesh)
         bpy.context.collection.objects.link(obj)
-        mod = obj.modifiers.new("Preserve silhouette", "DECIMATE")
-        mod.ratio = .34
-        mod.use_collapse_triangulate = True
+        # Flat seams and chips may only have one or two faces per colour.
+        # Blender cannot decimate those islands; preserve them verbatim.
+        if len(faces) > 3:
+            mod = obj.modifiers.new("Preserve silhouette", "DECIMATE")
+            mod.ratio = .34
+            mod.use_collapse_triangulate = True
         evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
         simple = evaluated.to_mesh()
         simple.calc_loop_triangles()

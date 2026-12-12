@@ -20,7 +20,7 @@ Camillas de San Telmo: bastidor, ruedas y textiles originales generados en `src/
 
 Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
 
-Rostro del común: volúmenes, mechones y expresión originales de `src/render/zombieSculpt.ts`, exportados con el mismo guion de Blender. Sin texturas externas ni recursos de terceros.
+Operario común: rostro, tupé, peto de taller, hebillas, bolsa de cuero, puño reflectante, rodilleras y botas originales de `src/render/zombieSculpt.ts`. Detalles en geometría y color por vértice, sin imágenes ni materiales de terceros; dos niveles de detalle exportados con Blender.
 
 Rebotador experimental: escultura, máscara y arnés originales generados en Blender con `scripts/characters/rebotador.py`, sin recursos externos. Los GLB y la hoja de poses están fuera de la compilación.
 
