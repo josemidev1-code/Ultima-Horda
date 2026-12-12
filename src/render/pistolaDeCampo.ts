@@ -1,6 +1,6 @@
 // Utilería original de la emisora: esmalte, una cantonera naranja y un dial de señal.
 // Las dos superficies comparten lotes cacheados. No representa ni modifica mecanismos de juego.
-import { Group } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group } from 'three';
 import { batch } from './modelBatch';
 
 const inclinacion=.82, radio=.068;
@@ -29,11 +29,15 @@ export class PistolaDeCampo extends Group {
       // Aro de latón: el canto pulido aparece sólo en dos arcos, no como
       // un halo luminoso. El arco interior es tinta sobre el esmalte.
       const arco=(a:number,b:number,r:number,h:number,grosor:number,tinta:number,pasos:number)=>{
-        for(let i=0;i<pasos;i++){
-          const t=a+(b-a)*i/pasos,q=a+(b-a)*(i+1)/pasos;
-          s.beam(tinta,punto(r*Math.sin(t),-r*Math.cos(t),h),
-            punto(r*Math.sin(q),-r*Math.cos(q),h),grosor,grosor,4);
+        const pos:number[]=[], indices:number[]=[];
+        for(let i=0;i<=pasos;i++){
+          const t=a+(b-a)*i/pasos;
+          for(const d of [r-grosor,r+grosor])
+            pos.push(...punto(d*Math.sin(t),-d*Math.cos(t),h));
+          if(i){const j=2*i;indices.push(j-2,j,j-1,j-1,j,j+1);}
         }
+        const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(pos,3));
+        g.setIndex(indices);g.computeVertexNormals();s.shape(g,tinta,[0,0,0],[1,1,1]);
       };
       arco(-Math.PI,Math.PI,.072,.008,.005,0xb88553,16);
       arco(-2.6,-1.2,.073,.011,.003,0xf6d29a,4);
