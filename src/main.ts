@@ -295,6 +295,9 @@ hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
 let paused=false, waitingLobby=false;
 let rankingRunId:string|null=null;
+// Identidad de sesión, no bandera global: volver al menú no contamina campaña.
+let demostracion: Session | undefined;
+const sinRegistro = (s:Session|null) => import.meta.env.DEV && !!s && (s===demostracion || s===reboteDev);
 function newRankingRun() {
   const api=globalThis.crypto;
   if (!api?.getRandomValues) return null;
@@ -352,7 +355,7 @@ function start(sess: Session, heredada=false) {
   if(import.meta.env.DEV){if(sess!==reboteDev)reboteDev=null;visualRebote?.dispose();visualRebote=null;}
   paused=false;
   waitingLobby=!!sess.lobby;
-  if (!heredada) rankingRunId=import.meta.env.DEV&&reboteDev?null:newRankingRun();
+  if (!heredada) rankingRunId=sinRegistro(sess)?null:newRankingRun();
   input.unlock();
   view = 'fps';
   orientOnSpawn = true;
@@ -494,10 +497,10 @@ function showEnd(victory: boolean) {
   const s = hud.screen(`
     <div class="card panel">
       <h1>${victory ? 'SEÑAL <span>A SALVO</span>' : 'SEÑAL <span style="color:var(--danger)">PERDIDA</span>'}</h1>
-      <div class="sub">${victory ? `La radio aguantó las ${CONFIG.oleadas.total} oleadas.` : 'La radio ha caído.'}</div>
-      <div class="stats">${cfgName(session.game.cfg)} · ${victory ? CONFIG.oleadas.total : st.wave} oleadas superadas · ${st.kills} abatidos</div>
-      <div class="endstars">${progress.starText(progress.stars(session.game.cfg.mapa.id, session.game.cfg.nivel))}</div>
-      <div class="note">Récord en este nivel: oleada ${progress.get(session.game.cfg.mapa.id, session.game.cfg.nivel).best}</div>
+      <div class="sub">${victory ? `La radio aguantó las ${session.game.cfg.oleadas.total} oleadas.` : 'La radio ha caído.'}</div>
+      <div class="stats">${cfgName(session.game.cfg)} · ${victory ? session.game.cfg.oleadas.total : st.wave} oleadas superadas · ${st.kills} abatidos</div>
+      ${sinRegistro(session)?'<div class="note">Escenario local · sin progreso ni ranking.</div>':`<div class="endstars">${progress.starText(progress.stars(session.game.cfg.mapa.id, session.game.cfg.nivel))}</div>
+      <div class="note">Récord en este nivel: oleada ${progress.get(session.game.cfg.mapa.id, session.game.cfg.nivel).best}</div>`}
       <button class="btn" id="again">Reiniciar partida</button>
       <button class="btn alt" id="menu">Menú principal</button>
     </div>`, victory ? 'victoria' : 'derrota');
@@ -517,7 +520,7 @@ function cfgName(cfg: GameConfig) {
 
 /** Guarda lo conseguido y avisa de estrellas nuevas o niveles desbloqueados. */
 function saveProgress(waves: number, win: boolean) {
-  if (!session || (import.meta.env.DEV && reboteDev)) return;
+  if (!session || sinRegistro(session)) return;
   const cfg = session.game.cfg;
   const r = progress.record(cfg.mapa.id, cfg.nivel, waves, win);
   if (r.gained > 0) hud.banner(`${progress.starText(r.stars)}`, 'good');
@@ -749,7 +752,7 @@ function frame(now: number) {
         showEnd(st.phase === 'victoria');
       } else if (st.phase !== 'victoria' && st.phase !== 'derrota' && endShown) {
         // Reinicio confirmado: nueva partida y misma perspectiva que al entrar en sala.
-        rankingRunId=newRankingRun();
+        rankingRunId=sinRegistro(session)?null:newRankingRun();
         view = 'fps';
         orientOnSpawn = true;
         pitch = OPENING_PITCH;
@@ -800,6 +803,20 @@ function setMenuBackground() {
 }
 
 showMenu();
+if (import.meta.env.DEV && new URLSearchParams(location.search).get('escenario')==='subestacion') {
+  const url = new URL(location.href);
+  url.searchParams.delete('escenario');
+  history.replaceState(null,'',url);
+  const panel=hud.screen('<div class="card panel"><h1>SUBESTACIÓN</h1><p>Dos acometidas al oeste, un cruce central y dos oleadas. Escenario local sin ranking.</p><button class="btn" id="entrar-estacion">Defender la radio</button><button class="btn alt" id="salir-estacion">Menú principal</button></div>');
+  panel.querySelector('#salir-estacion')!.addEventListener('click',()=>showMenu());
+  const entrar=panel.querySelector<HTMLButtonElement>('#entrar-estacion')!;
+  entrar.addEventListener('click',async()=>{
+    const [{configSubestacion},physics]=await Promise.all([import('./dev/subestacion'),loadPhysics()]);
+    if(!entrar.isConnected)return;
+    demostracion=new LocalSession(configSubestacion(),physics);
+    start(demostracion);
+  },{once:true});
+}
 requestAnimationFrame(frame);
 
 // Acceso para depuración y pruebas automatizadas.
