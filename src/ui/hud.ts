@@ -2,7 +2,7 @@
 import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
-import { teammateLine, equipmentLine } from './feedback';
+import { buildBudget, teammateLine, equipmentLine } from './feedback';
 import { waveBrief } from '../sim/waves';
 import { readPreferences } from './preferences';
 import { mountRankingMenu, mountRankingResult } from './ranking-panel';
@@ -90,6 +90,7 @@ export class Hud {
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
         <kbd>4</kbd>–<kbd>7</kbd> elegir pieza · apunta al suelo cercano y haz clic para colocar<br/>
+        <b>×N</b>: piezas de ese tipo que puedes pagar con la chatarra del equipo. No se reservan.<br/>
         <kbd>X</kbd> / botón oeste del mando: desmontar una pieza propia durante preparación · apunta y usa<br/>
         <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd> elegir mejora<br/>
         <kbd>Q</kbd> / <kbd>Clic der.</kbd> volver al arma · <kbd>Rueda</kbd> cambiar equipo<br/>
@@ -139,7 +140,8 @@ export class Hud {
       const isW = (WEAPON_ORDER as string[]).includes(k);
       const name = isW ? cfg.armas[k as WeaponKind].nombre : short(cfg.piezas[k as PieceKind].nombre);
       const cost = isW ? '' : String(cfg.piezas[k as PieceKind].coste);
-      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span><div class="slot-figure">${icon(k)}</div><div class="name">${name}</div><div class="cost"><span class="cost-icon">${icon(isW ? 'municion' : 'chatarra')}</span><span class="cost-value">${cost}</span><span class="cost-unit">${isW ? ' de munición' : ' de chatarra'}</span></div></div>`;
+      const budget = isW ? '' : `<span class="budget-badge" aria-hidden="true"></span><span class="budget-lock" aria-hidden="true">${icon('candado')}</span><span class="budget-label"></span>`;
+      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span>${budget}<div class="slot-figure">${icon(k)}</div><div class="name">${name}</div><div class="cost"><span class="cost-icon">${icon(isW ? 'municion' : 'chatarra')}</span><span class="cost-value">${cost}</span><span class="cost-unit">${isW ? ' de munición' : ' de chatarra'}</span></div></div>`;
     }).join('');
   }
 
@@ -211,7 +213,7 @@ export class Hud {
       setText(this.el.kitName, 'Desmontar');
       setText(this.el.kitInfo, 'Apunta a una pieza propia · usar para recuperar chatarra');
     } else {
-      setText(this.el.kitMode, usingWeapon ? 'ARMA EQUIPADA' : 'CONSTRUCCIÓN');
+      if (usingWeapon) setText(this.el.kitMode, 'ARMA EQUIPADA');
       setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
       const info = equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo);
       setText(this.el.kitInfo, usingWeapon ? info : pieceAction[active as PieceKind] + ' · ' + info);
@@ -280,14 +282,15 @@ export class Hud {
         setText(slot.querySelector('.cost-value')!, a < 0 ? '∞' : String(a));
         slot.classList.toggle('poor', a === 0);
       } else {
-        const req = this.cfg.piezas[k as PieceKind].requiere;
-        const locked = !!req && !(s.upgrades[req] ?? 0);
-        slot.classList.toggle('locked', locked);
-        const cost = this.cfg.piezas[k as PieceKind].coste;
-        const missing = Math.max(0, cost - s.scrap);
-        slot.classList.toggle('poor', !locked && missing > 0);
-        const price = locked ? 'mejora' : missing > 0 ? (missing === 1 ? 'Falta ' : 'Faltan ') + missing : String(cost);
-        setText(slot.querySelector('.cost-value')!, price);
+        const budget = buildBudget(this.cfg, k as PieceKind, s.scrap, s.upgrades);
+        slot.classList.toggle('locked', budget.locked);
+        slot.classList.toggle('poor', !budget.locked && !budget.badge);
+        setText(slot.querySelector('.cost-value')!, budget.price);
+        // En el reto DEV solo se admite una barricada en una casilla fija.
+        const badge = this.challenge ? '' : budget.badge;
+        setText(slot.querySelector('.budget-badge')!, badge);
+        setText(slot.querySelector('.budget-label')!, badge || budget.locked ? budget.label : '');
+        if (k === active) setText(this.el.kitMode, badge ? budget.label : 'CONSTRUCCIÓN');
       }
     }
 

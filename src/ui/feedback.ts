@@ -11,13 +11,30 @@ export function teammateLine(me: Pick<PlayerState, 'x' | 'y' | 'aim'>, other: Pi
   return directions[((sector % 8) + 8) % 8] + ' · ' + distance + ' casillas';
 }
 
+/** Poder de compra del fondo común, no inventario ni permiso de colocación. */
+export function buildBudget(cfg: GameConfig, kind: PieceKind, scrap: number, upgrades: GameState['upgrades']) {
+  const piece = cfg.piezas[kind];
+  if (piece.requiere && !upgrades[piece.requiere]) {
+    return { price: 'mejora', badge: '', label: 'Desbloquea: ' + cfg.mejoras[piece.requiere].nombre, locked: true };
+  }
+  const missing = piece.coste - scrap;
+  if (missing > 0) {
+    const price = (missing === 1 ? 'Falta ' : 'Faltan ') + missing;
+    return { price, badge: '', label: price + ' de chatarra', locked: false };
+  }
+  const count = Math.floor(scrap / piece.coste);
+  return {
+    price: String(piece.coste), badge: count > 99 ? '×99+' : '×' + count,
+    label: 'Saldo para ' + count + (count === 1 ? ' pieza' : ' piezas'), locked: false,
+  };
+}
+
 export function equipmentLine(cfg: GameConfig, active: WeaponKind | PieceKind, scrap: number, upgrades: GameState['upgrades'], ammo?: PlayerState['ammo']): string {
   if (active in cfg.armas) {
     const rounds = ammo?.[active as WeaponKind];
     if (rounds === undefined) return 'Esperando estado del jugador';
     return rounds < 0 ? '∞ · Munición ilimitada' : rounds === 0 ? 'Sin munición · 1 para pistola' : rounds + (rounds === 1 ? ' disparo' : ' disparos');
   }
-  const piece = cfg.piezas[active as PieceKind];
-  if (piece.requiere && !upgrades[piece.requiere]) return 'Desbloquea: ' + cfg.mejoras[piece.requiere].nombre;
-  return scrap < piece.coste ? 'Faltan ' + (piece.coste - scrap) + ' de chatarra' : piece.coste + ' de chatarra · Clic para colocar';
+  const budget = buildBudget(cfg, active as PieceKind, scrap, upgrades);
+  return budget.badge ? budget.price + ' de chatarra · Clic para colocar' : budget.label;
 }
