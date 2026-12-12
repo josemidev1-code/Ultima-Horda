@@ -7,6 +7,7 @@ import { eyeNear } from './eyeClearance';
 // Renderizado con Three.js. Solo LEE el estado de partida: no decide nada de las reglas.
 import * as THREE from 'three';
 import { PanelRendimiento } from './metricas';
+import { EstelasDeEmisora } from './estelasDeEmisora';
 import { ParticulasImpacto } from './particulasImpacto';
 import { LotesDefensas } from './lotesDefensas';
 import { marcasRuta, liberarMarcas } from './marcasRuta';
@@ -65,6 +66,7 @@ export class Renderer {
   private readonly lotesDefensas = new LotesDefensas();
   private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
   private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
+  private readonly estelas = new EstelasDeEmisora();
   private readonly particulasImpacto = new ParticulasImpacto();
   private fx: Fx[] = [];
   private radio: ReturnType<typeof makeRadio>;
@@ -124,7 +126,7 @@ export class Renderer {
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
     this.scene.add(this.ghost);
-    this.scene.add(this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
+    this.scene.add(this.estelas.mesh, this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -648,18 +650,21 @@ export class Renderer {
         if (mine) {
           this.feel.shot(ev.weapon);
           if (ev.weapon==='pistola') this.pistolaDeCampo?.confirmarPulso();
-          this.muzzle.intensity = this.fp.reducedMotion ? 8 : 30;
+          this.muzzle.intensity = this.fp.reducedMotion ? 0 : 20;
           if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
         }
-        if (ev.weapon === 'bazuca') continue; // el cohete se dibuja aparte
         // En primera persona la bala sale del arma (abajo a la derecha), no de los ojos.
         const start = mine && this.viewMode === 'fps'
           ? new THREE.Vector3(0.2, -0.16, -0.75).applyMatrix4(this.camera.matrixWorld)
           : new THREE.Vector3(ev.x1, 1.0, ev.y1);
-        const geo = new THREE.BufferGeometry().setFromPoints([start, new THREE.Vector3(ev.x2, 1.0, ev.y2)]);
-        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: ev.hit ? 0xfff0b0 : PALETTE.jugador[ev.slot % 2], transparent: true }));
-        this.scene.add(line);
-        this.fx.push({ obj: line, life: 0.07, max: 0.07, update: (kk) => ((line.material as THREE.LineBasicMaterial).opacity = kk) });
+        if (ev.weapon === 'bazuca') {
+          const jugador=Array.from(this.players.values()).find(p=>p.slot===ev.slot);
+          const rumbo=mine && this.viewMode==='fps' ? this.camera.getWorldDirection(new THREE.Vector3())
+            : new THREE.Vector3(Math.cos(jugador?.rotation.y ?? 0),0,-Math.sin(jugador?.rotation.y ?? 0));
+          this.estelas.onda(start,rumbo.x,rumbo.z,this.fp.reducedMotion);
+          continue;
+        }
+        this.estelas.trazar(ev.weapon,start,new THREE.Vector3(ev.x2,1.0,ev.y2),this.fp.reducedMotion);
         if (ev.hit) this.burst(ev.x2, 1.0, ev.y2, 0x9be05a, 3, 0.25);
       } else if (ev.t === 'explosion') {
         this.explosion(ev.x, ev.y, ev.r);
@@ -740,6 +745,7 @@ export class Renderer {
   }
 
   private updateFx(dt: number) {
+    this.estelas.avanzar(dt);
     this.particulasImpacto.avanzar(dt);
     const keep: Fx[] = [];
     for (const f of this.fx) {
@@ -762,6 +768,7 @@ export class Renderer {
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
     this.barrasZombis.limpiar();
+    this.estelas.limpiar();
     this.particulasImpacto.limpiar();
     this.feel = new FirstPersonFeel();
     this.shake = 0;
