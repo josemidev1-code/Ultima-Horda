@@ -26,6 +26,24 @@ export class PistolaDeCampo extends Group {
       s.beam(naranja,[-.095,.018,-.133],[-.056,.025,-.18],.013);
       s.cylinder(sombra,punto(0,0,-.009),radio+.012,radio+.014,.032,14,[inclinacion,0,0]);
       s.cylinder(crema,punto(0,0,.009),radio,radio,.007,14,[inclinacion,0,0]);
+      // Aro de latón: el canto pulido aparece sólo en dos arcos, no como
+      // un halo luminoso. El arco interior es tinta sobre el esmalte.
+      const arco=(a:number,b:number,r:number,h:number,grosor:number,tinta:number,pasos:number)=>{
+        for(let i=0;i<pasos;i++){
+          const t=a+(b-a)*i/pasos,q=a+(b-a)*(i+1)/pasos;
+          s.beam(tinta,punto(r*Math.sin(t),-r*Math.cos(t),h),
+            punto(r*Math.sin(q),-r*Math.cos(q),h),grosor,grosor,4);
+        }
+      };
+      arco(-Math.PI,Math.PI,.072,.008,.005,0xb88553,16);
+      arco(-2.6,-1.2,.073,.011,.003,0xf6d29a,4);
+      arco(.3,1.3,.073,.011,.003,0xffe6b2,3);
+      arco(-1.22,.49,.050,.014,.004,0x337b7e,7);
+      arco(.58,1.14,.050,.014,.004,0xc45c44,3);
+      // La marca de taller queda por debajo de la aguja a lo largo de su recorrido.
+      s.beam(sombra,punto(-.022,.031,.014),punto(.022,.031,.014),.003,.003,4);
+      for(const z of [-.077,-.107,-.137])
+        s.beam(0x293f47,[-.068,.044,z],[-.081,.010,z+.010],.006,.008,5);
       for(let i=0;i<5;i++){
         const a=-.98+i*.49,u=Math.sin(a),v=-Math.cos(a);
         s.beam(i===4?0xb14231:sombra,punto(u*.046,v*.046,.015),punto(u*.058,v*.058,.015),.0025,.0025,4);
