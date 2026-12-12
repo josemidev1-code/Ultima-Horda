@@ -15,6 +15,8 @@
 
 El uso de una referencia de diseño no concede ni requiere por sí solo incorporar sus assets. Si se añade un GLB u otro recurso externo, registrar ruta, autor, origen y licencia antes de integrarlo.
 
+Camillas de San Telmo: bastidor, ruedas y textiles originales generados en `src/render/camillaSanTelmo.ts`, sin recursos externos.
+
 Las cuatro geometrías lejanas de zombis se derivan de los mismos modelos originales en Blender mediante `scripts/characters/lod.py`. No incorporan modelos ni texturas externas.
 
 Rostro del común: volúmenes, mechones y expresión originales de `src/render/zombieSculpt.ts`, exportados con el mismo guion de Blender. Sin texturas externas ni recursos de terceros.

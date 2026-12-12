@@ -3,6 +3,8 @@ import type { MapDef } from '../config';
 import { cupeRuta } from './cupeRuta';
 import {batch, type Sculpture} from './modelBatch';
 
+import { camillaSanTelmo } from './camillaSanTelmo';
+
 const metal=0x9ca8a7, steel=0x4e5e62, dark=0x353c3e;
 function base(s:Sculpture) {
   // Patín continuo: incluso las patas o ruedas se leen como una celda ocupada.
@@ -54,11 +56,7 @@ export function obstaculoVisual(map:MapDef,i:number) {
           s.beam(0xbdced1,[-.36,y,z],[-.335,y,z],.18);
           s.beam(0xbdced1,[.335,y,z],[.36,y,z],.18);
         }break;
-      case 'camilla':
-        for(const x of [-.3,.3])for(const z of [-.30,.30]) s.beam(steel,[x,.13,z],[x*.86,.64,z*.88],.035);
-        s.box(metal,[0,.65,0],[.91,.09,.7]);
-        s.oval(0x829c8c,[0,.73,0],[.86,.19,.62]);s.oval(0xe4ddc9,[-.27,.82,0],[.25,.12,.58]);
-        for(const z of [-.36,.36])s.beam(metal,[-.32,.81,z],[.31,.81,z],.03);break;
+      case 'camilla': camillaSanTelmo(s); break;
       case 'depositos':
         for(const x of [-.235,.235]){
           s.cylinder(x<0?c:steel,[x,.55,0],.202,.202,.80,10);
