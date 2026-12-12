@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { marquesinaRuta } from './marquesinaRuta';
 import { faroDeHielo } from './faroDeHielo';
 import { montarSubestacion } from './subestacion';
+import { depositoBombeo } from './depositoBombeo';
 import { completarGrua, accesoUrgencias, agujaDeGuardia } from './hitosDeMapa';
 import type { MapDef } from '../config';
 
@@ -33,6 +34,8 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
   const x = w * 0.52, z = -6;
   if (import.meta.env.DEV && mapa.id === 'subestacion') {
     montarSubestacion(x,z,pieza,viga);
+  } else if (import.meta.env.DEV && mapa.id === 'bombeo') {
+    depositoBombeo(x,z,pieza,viga);
   } else switch (mapa.id) {
     case 'gasolinera': {
       // La visera ribeteada y el tótem de precios se leen incluso a contraluz.

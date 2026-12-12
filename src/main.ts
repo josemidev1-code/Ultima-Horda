@@ -805,19 +805,28 @@ function setMenuBackground() {
 }
 
 showMenu();
-if (import.meta.env.DEV && new URLSearchParams(location.search).get('escenario')==='subestacion') {
+if (import.meta.env.DEV) {
   const url = new URL(location.href);
-  url.searchParams.delete('escenario');
-  history.replaceState(null,'',url);
-  const panel=hud.screen('<div class="card panel"><h1>SUBESTACIÓN</h1><p>Dos acometidas al oeste, un cruce central y dos oleadas. Escenario local sin ranking.</p><button class="btn" id="entrar-estacion">Defender la radio</button><button class="btn alt" id="salir-estacion">Menú principal</button></div>');
-  panel.querySelector('#salir-estacion')!.addEventListener('click',()=>showMenu());
-  const entrar=panel.querySelector<HTMLButtonElement>('#entrar-estacion')!;
-  entrar.addEventListener('click',async()=>{
-    const [{configSubestacion},physics]=await Promise.all([import('./dev/subestacion'),loadPhysics()]);
-    if(!entrar.isConnected)return;
-    demostracion=new LocalSession(configSubestacion(),physics);
-    start(demostracion);
-  },{once:true});
+  const escenario = url.searchParams.get('escenario');
+  if (escenario === 'subestacion' || escenario === 'bombeo') {
+    url.searchParams.delete('escenario');
+    history.replaceState(null,'',url);
+    const bombeo = escenario === 'bombeo';
+    const titulo = bombeo ? 'ESTACIÓN DE BOMBEO' : 'SUBESTACIÓN';
+    const pista = bombeo ? 'Defiende el patio interior por dos flancos: oeste abajo y este arriba. Dos oleadas.'
+                         : 'Dos acometidas al oeste, un cruce central y dos oleadas.';
+    const panel=hud.screen(`<div class="card panel"><h1>${titulo}</h1><p>${pista} Escenario local sin ranking.</p><button class="btn" id="entrar-estacion">Defender la radio</button><button class="btn alt" id="salir-estacion">Menú principal</button></div>`);
+    panel.querySelector('#salir-estacion')!.addEventListener('click',()=>showMenu());
+    const entrar=panel.querySelector<HTMLButtonElement>('#entrar-estacion')!;
+    entrar.addEventListener('click',async()=>{
+      const config = bombeo ? import('./dev/bombeo').then(m=>m.configBombeo)
+                            : import('./dev/subestacion').then(m=>m.configSubestacion);
+      const [crear,physics]=await Promise.all([config,loadPhysics()]);
+      if(!entrar.isConnected)return;
+      demostracion=new LocalSession(crear(),physics);
+      start(demostracion);
+    },{once:true});
+  }
 }
 requestAnimationFrame(frame);
 
