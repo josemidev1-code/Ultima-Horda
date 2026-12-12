@@ -1,10 +1,11 @@
+import {sello,inventario,emitir} from './albaran';
 import {crearGuardia,avanzarGuardia,iniciarOleada,cobrarAlijo,cederSinBeneficio,ganancias,montarPinchos,PUESTOS,type Opcion} from './guardia';
 import type {WeaponKind} from '../../src/config';
 if(!import.meta.env.DEV)throw Error('Solo disponible en desarrollo');
 const el=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
 const btn=(id:string)=>el<HTMLButtonElement>(id),canvas=document.querySelector('canvas')!,g=canvas.getContext('2d')!;
 let e=crearGuardia(),arma:WeaponKind='pistola',espacio=false,pulsado=false,manual=false,tiro=false,aim=0,tope=0,anterior=0,mostrado=-1;
-const armas:WeaponKind[]=['pistola','escopeta','bazuca'],avisar=(s:string)=>{el('aviso').textContent=s;};
+const armas:WeaponKind[]=['pistola','escopeta','bazuca'],avisar=(s:string,recibo=false)=>{el('aviso').classList.toggle('lectura-recibo',recibo);el('aviso').textContent=s;};
 const tiroLibre=()=>e.game.state.phase==='oleada';
 function soltar(){espacio=pulsado=manual=tiro=false;}
 function mapa(){
@@ -30,11 +31,11 @@ function dibujar(){
  if(mostrado!==(e.pendiente??-1)){
   mostrado=e.pendiente??-1;el('alijo').hidden=mostrado<0;
   if(mostrado>0){
-    soltar();const n=mostrado,b=ganancias(e);el('titulo-alijo').textContent='Alijo ganado · oleada '+n;
+    soltar();el('recibo').hidden=true;const n=mostrado,b=ganancias(e);el('titulo-alijo').textContent='Alijo ganado · oleada '+n;
     el('opciones').replaceChildren();const opciones:[Opcion,string,string,boolean][]=[
       ['municion','Munición','+'+b.cartuchos+' cartuchos · +'+b.cohetes+(b.cohetes===1?' cohete':' cohetes'),!!(b.cartuchos||b.cohetes)],
       ['reparacion','Soldadura','+'+b.radio+' de radio',b.radio>0],['chatarra','Chatarra','+'+b.chatarra+' · pinchos a 25',b.chatarra>0]];
-    for(const [id,nombre,sub,activo] of opciones){const b=document.createElement('button');b.type='button';b.disabled=!activo;b.textContent=nombre;const nota=document.createElement('small');nota.textContent=activo?sub:'Sin beneficio: completo';b.append(nota);b.onclick=()=>{if(cobrarAlijo(e,n,id)){avisar('Entrega recibida: '+nombre+'. Prepara la siguiente oleada.');dibujar();btn('inicio').focus();}};el('opciones').append(b);}
+    for(const [id,nombre,sub,activo] of opciones){const b=document.createElement('button');b.type='button';b.disabled=!activo;b.append(sello(id),document.createTextNode(nombre));const nota=document.createElement('small');nota.textContent=activo?sub:'Sin beneficio: completo';b.append(nota);b.onclick=()=>{const antes=inventario(e);if(cobrarAlijo(e,n,id)){avisar(emitir(e,antes,id,n),true);dibujar();btn('inicio').focus();}};el('opciones').append(b);}
     const llena=opciones.every(o=>!o[3]);
     if(llena){const c=document.createElement('button');c.textContent='Continuar sin entrega';c.onclick=()=>{if(cederSinBeneficio(e,n)){avisar('Puesto abastecido. Entrega cedida.');dibujar();btn('inicio').focus();}};el('opciones').append(c);}
     el('titulo-alijo').focus();avisar(llena?'Puesto completamente abastecido. Puedes continuar sin entrega.':'Has ganado una entrega. Elige antes de continuar.');
@@ -43,10 +44,10 @@ function dibujar(){
  if(fin){btn('inicio').disabled=true;soltar();}
  mapa();
 }
-btn('inicio').onclick=()=>{if(iniciarOleada(e)){avisar('Defiende la radio.');dibujar();}};
+btn('inicio').onclick=()=>{if(iniciarOleada(e)){el('recibo').hidden=true;avisar('Defiende la radio.');dibujar();}};
 btn('pinchos').onclick=()=>{if(montarPinchos(e))avisar('Fila de pinchos instalada por 25.');dibujar();};
 btn('arma').onclick=()=>{arma=armas[(armas.indexOf(arma)+1)%3];dibujar();};
-btn('reiniciar').onclick=()=>{e=crearGuardia();arma='pistola';soltar();avisar('Nueva guardia: no se conservan entregas.');dibujar();btn('inicio').focus();};
+btn('reiniciar').onclick=()=>{e=crearGuardia();el('recibo').hidden=true;arma='pistola';soltar();avisar('Nueva guardia: no se conservan entregas.');dibujar();btn('inicio').focus();};
 btn('disparo').onpointerdown=ev=>{if(tiroLibre()){ev.currentTarget&&btn('disparo').setPointerCapture(ev.pointerId);pulsado=true;tiro=true;}};
 btn('disparo').onpointerup=()=>pulsado=false;
 btn('disparo').onclick=()=>{if(tiroLibre())tiro=true;};
