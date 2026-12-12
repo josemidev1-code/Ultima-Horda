@@ -35,3 +35,5 @@ Faro del espigón sur del Muelle: diseño y geometría procedurales originales e
 Bobina ralentizadora: volumen de carrete original generado por Three.js en `src/render/models.ts`; conserva los lotes y el fantasma de colocación. Sin texturas ni mallas de terceros.
 
 - Plato esmaltado de la antena de la estación: geometría procedural y colores originales del proyecto en `makeRadio`; sin texturas, marcas ni modelos de terceros.
+
+Mochila con eslinga de la operadora de rescate: escultura original en `src/render/operators.ts`, exportada con el mismo guion de Blender y sin texturas ajenas.

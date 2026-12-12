@@ -1,6 +1,6 @@
 import { SkeletalActor } from './skeletalActor';
 import { inkMaterial } from './cartoon';
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, RingGeometry, TorusGeometry } from 'three';
 import { batch, type Sculpture } from './modelBatch';
 
 
@@ -141,7 +141,26 @@ function paintTorso(m:Sculpture, v:Look, field:boolean) {
   // la manta muestran pliegues, sin discos de metal como la bobina del técnico.
   m.shape(perfil([[0,0,.063,.092],[.047,-.012,.101,.144],[.248,-.010,.113,.154],
     [.372,.009,.090,.139],[.417,.014,.050,.09]],8),0x466493,[-.217,.092,0],[1,1,1],[.03,0,-.10]);
-  m.box(0x7996aa,[-.307,.340,-.01],[.056,.150,.228],[0,0,-.18]);
+  // Una eslinga de rescate plegada sobre la solapa. Los dos bucles pasan
+  // por la misma presilla y forman una silueta abierta visible de espaldas.
+  m.shape(perfil([[0,0,.027,.084],[.034,0,.041,.14],[.145,.009,.038,.128]],7),
+    0x228d97,[-.31,.267,0],[1,1,1],[0,0,-.12]);
+  for(const lado of [-1,1]){
+    const color=lado<0?0xe6a348:0xffd268;
+    m.shape(new TorusGeometry(.105,.019,5,10),color,[-.364,.285,.092*lado],
+      [.74,1.22,1],[-.31*lado,Math.PI/2,0]);
+  }
+  // Cincha plana de lona azul, dobladillo y hebilla escalonada de aluminio.
+  // El perfil deja pasar la cuerda por debajo de la cinta, sin uniones flotantes.
+  m.box(0x193b55,[-.391,.299,0],[.024,.236,.065]);
+  for(const z of [-.027,.027])m.box(0x65879a,[-.405,.299,z],[.005,.228,.006]);
+  m.box(0x243b52,[-.358,.414,0],[.097,.064,.138],[0,0,-.15]);
+  m.box(0xb9cacf,[-.410,.412,0],[.017,.053,.110],[0,0,-.15]);
+  m.box(0x314858,[-.421,.410,0],[.008,.031,.071],[0,0,-.15]);
+  m.box(0x91a7ad,[-.427,.413,0],[.008,.013,.081],[0,0,-.15]);
+  m.box(0x288885,[-.359,.184,0],[.085,.044,.090],[0,0,-.21]);
+  // Ribete de la manta asomando por ambos lados del pliegue superior.
+  for(const z of [-.147,.147])m.beam(0xf8e2a1,[-.196,.506,z-.007],[-.196,.506,z+.007],.085,.085,9);
   m.beam(0xb7bd9b,[-.196,.506,-.184],[-.196,.506,.182],.081,.084,9);
   for(const z of [-.103,.103])m.beam(0x5d7274,[-.196,.506,z-.014],[-.196,.506,z+.014],.086,.087,9);
   m.beam(0x879a91,[-.195,.505,.180],[-.195,.505,.190],.047,.048,8);

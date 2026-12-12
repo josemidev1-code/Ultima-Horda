@@ -17,7 +17,7 @@ Los dos operadores y las cuatro especies usan esculturas originales del juego. N
 | bruto.glb | 2 690 | 162 028 |
 | hinchado.glb | 2 516 | 150 580 |
 | operador-0.glb | 3 830 | 256 916 |
-| operador-1.glb | 3 294 | 196 848 |
+| operador-1.glb | 3 688 | 219 652 |
 
 Cada fichero contiene una primitiva visible, colores por vértice, un esqueleto de once huesos y seis clips originales: **Idle, Walk, Run, Attack, Hit, Die**. El peso de los vértices se reparte entre los huesos proximales y distales en codos y rodillas. No hay texturas externas, desplazamiento de la raíz en los clips ni colisiones dependientes del modelo. El paso de 6–7 mallas corporales a una sola no equivale por sí mismo a un FPS garantizado: proyectar sombras, barras, accesorios y geometría del mundo tiene costes adicionales.
 
@@ -137,11 +137,15 @@ local no certifica el proveedor remoto ni FPS en hardware físico.
 ### Operadora 1: exploradora de rescate
 
 La parka bicolor, la capucha abatida, la trenza y la mochila con una manta
-enrollada forman un perfil propio. El color mate y el pañuelo no son
-emblemas reales ni cambian salud, controles o habilidades. El Operador 0
-conserva su modelo y comportamiento.
+enrollada forman un perfil propio. Dos bucles de cuerda amarilla sobre la
+solapa turquesa, una cincha de lona con dobladillo y una hebilla de
+aluminio identifican la mochila desde atrás, sin indicador de estado
+ni piezas que simulen un cambio jugable. El color mate y el pañuelo no son
+emblemas reales ni cambian salud, controles o habilidades. La mochila
+solo modifica la apariencia de la rescatista.
 
-El GLB tiene 3.294 triángulos y 196.848 bytes (antes: 5.680 y 266.196).
+El GLB con cuerda tiene 3.688 triángulos y 219.652 bytes (antes de añadir
+la cuerda: 3.294 y 196.848; diseño inicial: 5.680 y 266.196).
 Se conservan una primitiva, once articulaciones y seis clips con las
 mismas matrices de enlace, claves y tiempos. Para regenerarlo:
 `node scripts/characters/extract.mjs operador-1`.
