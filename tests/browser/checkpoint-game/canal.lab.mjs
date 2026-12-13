@@ -19,4 +19,10 @@ test('BroadcastTransport: el invitado conserva su pedido tras perder el acuse de
   expect(r.duplicados).toBe(1);
   expect(r.ordenesAntiguas).toBe(1);
   expect(r.despues).toEqual(r.antes);
+  const x=r.segunda,recibo={orden:{n:2,cx:6,cy:10},ok:true,motivo:null,saldo:90};
+  expect(x.trasAnteriores).toEqual({aceptado:null,descartados:5});
+  expect(x.aceptado).toEqual(recibo);
+  expect(x.escrito).toMatchObject({epoca:1,rev:3,saldo:90,piezas:2,recibos:[null,recibo]});
+  expect(x.reenvio).toEqual({recibo});expect(x.duplicados).toBe(2);
+  expect(x.despues).toEqual(x.escrito);
 });

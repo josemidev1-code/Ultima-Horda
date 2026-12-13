@@ -1,15 +1,15 @@
-// Adaptador de prueba, sin rutas en el menú: dos documentos de confianza y un único pedido pendiente.
+// Adaptador de prueba, sin rutas en el menú: dos documentos de confianza y un único pedido pendiente a la vez.
 import {BroadcastTransport} from '../../../src/net/transport.ts';
 import {conAutoridad} from './recibos.mjs';
 
 const instancia=crypto.randomUUID(); // no se comparte con otra pestaña ni se copia desde sessionStorage
-const pendiente={n:1,cx:5,cy:10};
+const primera={n:1,cx:5,cy:10};
 const abrir=async sala=>{
   const canal=new BroadcastTransport('lab-recibos:'+sala);
   await canal.connect();
   return canal;
 };
-const mismoPedido=q=>q?.n===pendiente.n&&q.cx===pendiente.cx&&q.cy===pendiente.cy;
+const mismoPedido=(q,pendiente)=>q?.n===pendiente.n&&q.cx===pendiente.cx&&q.cy===pendiente.cy;
 
 export async function anfitrion(sala){
   const canal=await abrir(sala),partida=crypto.randomUUID();
@@ -42,12 +42,15 @@ export async function invitado(sala){
   const sello=await bienvenida;
   let epoca=sello.epoca,aceptado=null,descartados=0,duplicados=0;
   const vigente=m=>m.partida===sello.partida&&m.epoca===epoca&&m.invitado===invitado;
-  const terminado=new Promise(ok=>cliente.on('acuse',m=>{
-    if(!vigente(m)||!mismoPedido(m.recibo?.orden)){descartados++;return;}
+  let pendiente=primera, resolver;
+  const esperar=()=>new Promise(ok=>{resolver=ok;});
+  const terminado=esperar();
+  cliente.on('acuse',m=>{
+    if(!vigente(m)||!mismoPedido(m.recibo?.orden,pendiente)){descartados++;return;}
     if(aceptado){duplicados++;return;}
     aceptado=m.recibo;
-    ok();
-  }));
+    resolver();
+  });
   cliente.send('orden',{...sello,orden:pendiente});
   return async()=>conAutoridad(sala,invitado,async ctx=>{
     if(aceptado||!await ctx.reclamar())throw Error('No hay reintento pendiente o relevo autorizado');
@@ -76,7 +79,35 @@ export async function invitado(sala){
       servidor.send('acuse',{...sello,epoca,recibo:r.recibo});
       servidor.send('fin',null);
       await fin;
-      return {antes,despues:await ctx.inspeccion(),aceptado,descartados,duplicados,ordenesAntiguas};
+      const resultado={antes,despues:await ctx.inspeccion(),aceptado,descartados,duplicados,ordenesAntiguas};
+      // Pedido distinto en la nueva época. Reentregar un recibo auténtico no
+      // debe resolver la siguiente compra, ni siquiera si lleva el sello vigente.
+      pendiente={n:2,cx:6,cy:10};aceptado=null;
+      const confirmado=esperar();
+      const solicitar=async()=>{
+        const recibir=new Promise(ok=>servidor.on('orden',m=>{if(vigente(m))ok(m.orden);}));
+        cliente.send('orden',{...sello,epoca,orden:pendiente});
+        return recibir;
+      };
+      // El servidor YA ha recibido n=2; el invitado aún no ha recibido su respuesta.
+      const nueva=await solicitar();
+      servidor.send('acuse',{...sello,recibo:r.recibo});
+      servidor.send('acuse',{...sello,epoca,recibo:r.recibo});
+      const marcador=new Promise(ok=>cliente.on('leidos',ok));
+      servidor.send('leidos',null);await marcador;
+      const trasAnteriores={aceptado,descartados};
+      // Solo un pedido en vuelo. El marcador del mismo canal elimina esperas por tiempo.
+      const responder=async q=>{
+        const resp=await ctx.compra('jugador-B',q);
+        servidor.send('acuse',{...sello,epoca,...resp});
+        return resp;
+      };
+      await responder(nueva);await confirmado;
+      const escrito=await ctx.inspeccion();
+      const reenvio=await responder(await solicitar());
+      const final=new Promise(ok=>cliente.on('fin-2',ok));servidor.send('fin-2',null);await final;
+      return {...resultado,segunda:{trasAnteriores,aceptado,escrito,reenvio,
+        despues:await ctx.inspeccion(),duplicados}};
     }finally{servidor.close();cliente.close();}
   },sello.partida);
 }

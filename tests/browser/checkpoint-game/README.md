@@ -105,3 +105,5 @@ Es un adaptador de ensayo con dos documentos de confianza y un único pedido,
 no una sesión jugable ni detección automática de caídas. Después del corte
 los dos extremos residen en la misma pestaña. No se prueba autenticación,
 la pérdida de la pestaña invitada, una red entre equipos ni Supabase.
+
+**Dos compras, épocas 0 y 1.** Después del relevo local, el mismo invitado solicita una barricada distinta (6,10; n=2). Antes de confirmar recibe el recibo auténtico de la primera con el sello anterior y con el vigente: ninguno completa el pedido nuevo. La primera compra confirmada deja 105 de chatarra y una pieza; la segunda, 90 y dos. Reenviar n=2 devuelve su recibo sin otra revisión ni cobro. La comparación usa dos extremos BroadcastTransport del documento superviviente tras perder el titular, no dos dispositivos, una tercera autoridad ni migración de campaña.
