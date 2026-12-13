@@ -52,8 +52,7 @@ test('la banda original genera señal, cede a una alarma y vuelve a silencio', a
   if (process.env.BANDA_WAV) await writeFile(process.env.BANDA_WAV, Buffer.from(wav, 'base64'));
 });
 
-test('la partida solo inicia audio con gesto y la música sigue pausa, mute y salida', async ({ page }) => {
-  // Se mide la salida real del compresor; el seguimiento no modifica volumen ni reglas.
+async function instalarMedidor(page) {
   await page.addInitScript(() => {
     const original = AudioContext.prototype.createDynamicsCompressor;
     let analizador;
@@ -71,19 +70,25 @@ test('la partida solo inicia audio con gesto y la música sigue pausa, mute y sa
       return Math.sqrt(muestras.reduce((s, x) => s + x*x,0)/muestras.length);
     };
   });
+}
+
+const picoSostenido = page => page.evaluate(async () => {
+  let pico = 0;
+  for (let i = 0; i < 13; i++) {
+    pico = Math.max(pico, window.medirSonido());
+    await new Promise(resolve => setTimeout(resolve, 120));
+  }
+  return pico;
+});
+
+test('la partida solo inicia audio con gesto y la música sigue pausa, mute y salida', async ({ page }) => {
+  // Se mide la salida real del compresor; el seguimiento no modifica volumen ni reglas.
+  await instalarMedidor(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
   const audio = () => page.evaluate(() => window.medirSonido());
-  const picoSostenido = () => page.evaluate(async () => {
-    let pico = 0;
-    for (let i = 0; i < 13; i++) {
-      pico = Math.max(pico, window.medirSonido());
-      await new Promise(resolve => setTimeout(resolve, 120));
-    }
-    return pico;
-  });
-  const comprobarSilencio = () => expect.poll(picoSostenido,{timeout:10_000}).toBeLessThan(0.00001);
+  const comprobarSilencio = () => expect.poll(() => picoSostenido(page),{timeout:10_000}).toBeLessThan(0.00001);
   expect(await audio()).toBe(-1);
   await page.getByRole('button', { name: 'Jugar en local' }).click();
   await expect.poll(audio).toBeGreaterThan(0.001);
@@ -103,4 +108,74 @@ test('la partida solo inicia audio con gesto y la música sigue pausa, mute y sa
   await expect(page.getByRole('button', { name: 'Jugar en local' })).toBeVisible();
   await comprobarSilencio();
   expect(errors).toEqual([]);
+});
+
+
+test.describe('mezcla local persistente', () => {
+  test.use({ hasTouch: true, viewport: { width: 667, height: 375 } });
+  test('el control separado migra, admite teclado y toque y no silencia la sirena', async ({ page }) => {
+    await instalarMedidor(page);
+    await page.addInitScript(() => {
+      const key = 'ultima-senal-ajustes-v1';
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ volume: 0.6 }));
+    });
+    const music = page.getByRole('slider', { name: 'Volumen de música' });
+    const master = page.getByRole('slider', { name: 'Volumen general' });
+    const ajustes = page.getByText('Ajustes y controles', { exact: true });
+    const empezar = () => page.getByRole('button', { name: 'Jugar en local' }).click();
+    const medir = () => page.evaluate(() => window.medirSonido());
+    const silencio = () => expect.poll(() => picoSostenido(page), { timeout: 10_000 }).toBeLessThan(0.00001);
+    const esperaOv = () => expect(page.locator('#phase')).toContainText('OLEADA');
+
+    await page.goto('/');
+    await ajustes.click();
+    await expect(master).toHaveValue('0.6');
+    await expect(music).toHaveAttribute('aria-valuetext', '100 %');
+    await music.press('Home');
+    await expect(music).toHaveAttribute('aria-valuetext', '0 %');
+    await page.reload();
+    await ajustes.click();
+    await expect(music).toHaveValue('0');
+    await expect(master).toHaveValue('0.6');
+    await empezar();
+    await silencio();
+    await page.keyboard.press('Enter');
+    await esperaOv();
+    let picoSirena = 0;
+    await expect.poll(async () => {
+      picoSirena = Math.max(picoSirena, await medir());
+      return picoSirena;
+    }, { timeout: 4500 }).toBeGreaterThan(0.01); // sirena de inicio de oleada real
+    console.log({ picoSirenaConMusicaCero: picoSirena });
+
+    await page.locator('#pauseSwitch').tap();
+    await ajustes.tap();
+    await expect(music).toHaveValue('0');
+    await music.scrollIntoViewIfNeeded();
+    const caja = await music.boundingBox();
+    await page.touchscreen.tap(caja.x + caja.width * 0.65, caja.y + caja.height * 0.5);
+    await expect(music).not.toHaveValue('0');
+    const musicaGuardada = await music.inputValue();
+    await expect(master).toHaveValue('0.6');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(music).toBeVisible();
+    await expect(master).toBeVisible();
+    await page.reload();
+    await ajustes.click();
+    await expect(music).toHaveValue(musicaGuardada);
+    await expect(master).toHaveValue('0.6');
+    await empezar();
+    await expect.poll(medir).toBeGreaterThan(0.001);
+
+    await page.locator('#pauseSwitch').tap();
+    await ajustes.tap();
+    await master.press('Home');
+    await expect(music).toHaveValue(musicaGuardada);
+    await page.locator('#leaveMatch').tap();
+    await empezar();
+    await page.keyboard.press('Enter');
+    await esperaOv();
+    await silencio(); // volumen general 0: ni música ni sirena
+  });
 });

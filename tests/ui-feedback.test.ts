@@ -4,7 +4,7 @@ import { normalizePreferences } from '../src/ui/preferences';
 describe('preferencias de accesibilidad', () => {
   it('restaura los valores iniciales cuando los datos no son válidos', () => {
     expect(normalizePreferences({ sensitivity: NaN, volume: 'alto', reducedMotion: 1 }, true))
-      .toEqual({ sensitivity: 1, volume: 1, fov: 72, reducedMotion: true });
+      .toEqual({ sensitivity: 1, volume: 1, musicVolume: 1, fov: 72, reducedMotion: true });
   });
   it('mantiene FOV vertical compatible al migrar y respeta los extremos seguros', () => {
     expect(normalizePreferences({ fov: 0 }, false).fov).toBe(55);
@@ -12,9 +12,17 @@ describe('preferencias de accesibilidad', () => {
     expect(normalizePreferences({ fov: 85 }, false).fov).toBe(85);
     expect(normalizePreferences({ fov: '80' }, false).fov).toBe(72);
   });
+  it('migra el volumen general sin reescalarlo y limita el musical por separado', () => {
+    const legado = normalizePreferences({ volume: 0.4 }, false);
+    expect(legado).toMatchObject({ volume: 0.4, musicVolume: 1 });
+    expect(normalizePreferences({ ...legado, musicVolume: 0 }, false)).toMatchObject({ volume: 0.4, musicVolume: 0 });
+    for (const [valor, esperado] of [[-1, 0], [1.4, 1], [Infinity, 1], ['0', 1], [0.35, 0.35]]) {
+      expect(normalizePreferences({ musicVolume: valor }, false).musicVolume).toBe(esperado);
+    }
+  });
   it('limita los controles y permite silencio y movimiento reducido', () => {
     expect(normalizePreferences({ sensitivity: 4, volume: -1, reducedMotion: true }, false))
-      .toEqual({ sensitivity: 2, volume: 0, fov: 72, reducedMotion: true });
+      .toEqual({ sensitivity: 2, volume: 0, musicVolume: 1, fov: 72, reducedMotion: true });
   });
 });
 

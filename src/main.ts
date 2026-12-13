@@ -551,6 +551,7 @@ function frame(now: number) {
   last = now;
   const preferences = readPreferences();
   sfx.setVolume(preferences.volume);
+  sfx.setMusicVolume(preferences.musicVolume);
   sfx.musica(paused || waitingLobby || document.hidden || session?.lobby ? null : session?.game.state.phase ?? null);
 
   if (session) {

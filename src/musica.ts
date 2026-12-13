@@ -8,17 +8,25 @@ const frecuencia = (n: number) => 440 * 2 ** ((n - 69) / 12);
 export class BandaDeGuardia {
   private readonly mezcla: GainNode;
   private readonly prioridad: GainNode;
+  private readonly volumen: GainNode;
   private readonly voces = new Set<OscillatorNode>();
   private fase: FaseMusical | null = null;
   private siguiente = 0;
   private paso = 0;
   private recupera = 0;
 
-  constructor(private readonly contexto: BaseAudioContext, salida: AudioNode) {
+  constructor(private readonly contexto: BaseAudioContext, salida: AudioNode, volumen = 1) {
     this.mezcla = contexto.createGain();
     this.mezcla.gain.value = 0;
     this.prioridad = contexto.createGain();
-    this.mezcla.connect(this.prioridad).connect(salida);
+    this.volumen = contexto.createGain();
+    this.volumen.gain.value = volumen;
+    this.mezcla.connect(this.prioridad).connect(this.volumen).connect(salida);
+  }
+
+  ajustarVolumen(volumen: number) {
+    const t = this.contexto.currentTime;
+    this.volumen.gain.setTargetAtTime(volumen, t, 0.015);
   }
 
   actualizar(fase: FaseMusical | null) {

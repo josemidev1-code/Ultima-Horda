@@ -21,6 +21,7 @@ export class Sfx {
   private buses: StereoPannerNode[] = [];
   private output!: AudioNode;
   private level = 1;
+  private musicLevel = 1;
   get volume() { return this.level; }
 
   setVolume(value: number) {
@@ -29,6 +30,15 @@ export class Sfx {
     if (next === this.level) return;
     this.level = next;
     this.applyVolume();
+    if (!next) this.banda?.actualizar(null);
+  }
+
+  setMusicVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(1, value));
+    if (next === this.musicLevel) return;
+    this.musicLevel = next;
+    this.banda?.ajustarVolumen(next);
     if (!next) this.banda?.actualizar(null);
   }
 
@@ -54,7 +64,7 @@ export class Sfx {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.level * 0.55;
     this.output = this.master;
-    this.banda = new BandaDeGuardia(this.ctx, this.master);
+    this.banda = new BandaDeGuardia(this.ctx, this.master, this.musicLevel);
     // Cinco buses fijos para toda la horda: no se crean nodos de panorama por impacto.
     if (this.ctx.createStereoPanner) {
       for (const pan of [-0.8, -0.4, 0, 0.4, 0.8]) {
@@ -80,7 +90,7 @@ export class Sfx {
   }
 
   musica(fase: GameState['phase'] | null) {
-    if (this.ctx?.state === 'running' && !this.muted && this.level && (fase === 'preparacion' || fase === 'oleada')) {
+    if (this.ctx?.state === 'running' && !this.muted && this.level && this.musicLevel && (fase === 'preparacion' || fase === 'oleada')) {
       this.banda?.actualizar(fase);
     } else this.banda?.actualizar(null);
   }

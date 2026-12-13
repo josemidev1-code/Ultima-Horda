@@ -2,6 +2,8 @@
 export interface Preferences {
   sensitivity: number;
   volume: number;
+  /** Multiplicador de la mezcla musical calibrada; no cambia los efectos. */
+  musicVolume: number;
   /** Campo de visión vertical de la cámara FPS (grados). */
   fov: number;
   reducedMotion: boolean;
@@ -18,6 +20,7 @@ export function normalizePreferences(raw: unknown, systemReduced: boolean): Pref
     sensitivity: bounded(values.sensitivity, 0.4, 2, 1),
     fov: bounded(values.fov, FOV_RANGE.min, FOV_RANGE.max, FOV_RANGE.base),
     volume: bounded(values.volume, 0, 1, 1),
+    musicVolume: bounded(values.musicVolume, 0, 1, 1),
     reducedMotion: typeof values.reducedMotion === 'boolean' ? values.reducedMotion : systemReduced,
   };
 }
