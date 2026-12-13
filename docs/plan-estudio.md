@@ -49,3 +49,9 @@ En el Patio, mira el mástil de la radio desde un lateral del recinto y cambia d
 - **Dirección musical:** [Señal de guardia](musica.md), un motivo original que añade pulso en oleada y cede ante disparos y avisos. Prueba señal, mezcla, volumen, pausa y vuelta al menú.
 - **Programación, arte y UI:** [Subestación, efectos y recompensas](plan-mapas-y-efectos.md), con rutas y partida separadas de la campaña, modelos y señales a distancia de juego y albaranes de lo que se recibió.
 - **QA independiente:** comprueba el SHA candidato, Web Audio tras un gesto, flujo de sala y build. El trabajo no se aprueba en nombre del propietario.
+
+En Hospital, coloca tres barricadas y compáralas de cerca y a distancia normal:
+los sacos tienen costura y el tablón distingue herrajes de madera. Con **C**
+se mantiene la silueta; el acabado no agranda la colisión ni cambia costes.
+En **Ajustes**, pon la música en cero y el general por encima de cero: la banda
+se apaga y la sirena sigue sonando. El ajuste se conserva al recargar.
