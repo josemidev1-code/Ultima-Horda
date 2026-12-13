@@ -139,14 +139,62 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
         0xae643d,[0,.685,.04],[1,1,1],[0,0,inclinacion]);
       for(const cara of [-1,1]) {
         const z=cara===1?.04+espesor:.04;
+        // Desconchones y veta en el propio plano del listón, también por detrás.
+        const chapa=(color:number, puntos:number[][])=>{
+          const forma=new THREE.Shape(puntos.map(([x,y])=>new THREE.Vector2(cara*x,y)));
+          const geo=new THREE.ShapeGeometry(forma);
+          s.shape(geo,color,[0,.685,z+cara*.003],[1,1,1],[0,cara<0?Math.PI:0,cara*inclinacion]);
+        };
         for(const x of [-.25,-.06,.13])
-          s.box(x===-.25?0xffdc92:x===.13?0xe2a961:0xf4cb81,[x,.685+x*inclinacion,z+cara*.003],[.084,.190,.007],[0,0,-.39]);
-        for(const x of [-.367,.366])
-          s.cylinder(iron,[x,.686+x*inclinacion,z+cara*.012],.031,.031,.023,6,[Math.PI/2,0,0]);
+          chapa(x===-.25?0xffdc92:x===.13?0xe2a961:0xf4cb81,[
+            [x-.082,-.10],[x+.002,.10],[x+.078,.10],[x+.058,.047],
+            [x+.014,.032],[x+.049,.026],[x-.006,-.10],
+          ]);
+        chapa(0x592e2c,[[.104,.075],[.111,.025],[.04,.008],[.088,.039],[.101,.103]]);
+        chapa(0x572d2c,[[-.447,-.108],[-.17,-.118],[-.386,-.128]]);
+        chapa(0xffac58,[[-.376,.113],[-.31,.085],[-.092,.118]]);
+        for(const x of [-.367,.366]) {
+          s.box(0x384254,[x,.685+x*inclinacion,z+cara*.006],[.092,.227,.014],[0,0,inclinacion]);
+          s.cylinder(iron,[x,.686+x*inclinacion,z+cara*.019],.031,.031,.023,6,[Math.PI/2,0,0]);
+        }
       }
     }),bo('sacos-de-apoyo',s=>{
-      for(let j=0;j<2;j++) for(let i=0;i<(j?2:3);i++)
-        s.oval(j?0xa38d69:0x897957,[(i-(j?.5:1))*.31,.11+j*.15,0],[.40,.23,.55],[0,(i%2-.5)*.23,0]);
+      // Cuatro secciones de lona: vientre relleno, costura tirante y hombros planos.
+      const aro=[[-.11,.26],[.11,.26],[.18,.15],[.18,-.15],[.11,-.26],[-.11,-.26],[-.18,-.15],[-.18,.15]];
+      for(let j=0;j<2;j++) for(let i=0;i<(j?2:3);i++) {
+        const centro:[number,number,number]=[(i-(j?.5:1))*.31,.11+j*.15,0];
+        const giro:[number,number,number]=[0,(i%2-.5)*.23,0];
+        const tela=(c:number,vertices:number[])=>{
+          const geo=new THREE.BufferGeometry();
+          geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+          geo.computeVertexNormals();
+          s.shape(geo,c,centro,[1,1,1],giro);
+        };
+        const filas=[[-.11,.76],[-.026,1],[.006,1],[.106,.72]].map(([y,k])=>
+          aro.map(([x,z])=>[x*k,y===-.11?y:y+z*x*.28,z*k]));
+        for(let n=0;n<3;n++) {
+          const puntos:number[]=[];
+          const a=filas[n], b=filas[n+1];
+          for(let k=0;k<8;k++) {
+            const l=(k+1)%8;
+            puntos.push(...a[k],...a[l],...b[l],...a[k],...b[l],...b[k]);
+          }
+          tela(n===1?0x705543:n===0?0x89644a:j?0xd4ad71:0xb38b5e,puntos);
+        }
+        const tapa:number[]=[], base:number[]=[];
+        for(let k=0;k<8;k++) {
+          tapa.push(...filas[3][k],...filas[3][(k+1)%8],0,.115,0);
+          base.push(...filas[0][(k+1)%8],...filas[0][k],0,-.11,0);
+        }
+        tela(0x89644a,base);
+        tela(j?0xe6c78c:0xc2a078,tapa);
+        const puntadas:number[]=[];
+        for(const lado of [-1,1]) for(const x of [-.073,0,.073]){
+          const z=lado*.262, y=x*.262*.28;
+          puntadas.push((x-.017)*lado,y-.025,z,(x+.008)*lado,y-.025,z,(x+.018)*lado,y+.005,z);
+        }
+        tela(0xffdf96,puntadas);
+      }
     }));
   } else if (kind==='pinchos') {
     g.add(bo('rastrillo-de-pinchos',s=>{
