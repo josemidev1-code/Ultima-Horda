@@ -153,7 +153,11 @@ export class Renderer {
   setMap(cfg: GameConfig, modoEnsayo=false) {
     // El patio dev usa el mismo id pero distinta geometría/oclusión.
     const ensayo=import.meta.env.DEV&&modoEnsayo;
-    if (cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo) return;
+    if (cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo &&
+        cfg.mapa.ancho===this.map.w && cfg.mapa.alto===this.map.h) {
+      this.cfg=cfg;
+      return;
+    }
     this.mapaEnsayo=ensayo;
     this.cfg = cfg;
     this.map = new YardMap(cfg);
@@ -867,6 +871,26 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
     g.strokeStyle = 'rgba(242,194,48,0.35)';
     g.lineWidth = 8;
     for (let k = -c.width - c.height; k < c.width + c.height; k += 28) (g.beginPath(), g.moveTo(k, 0), g.lineTo(k + c.height, c.height), g.stroke());
+    g.restore();
+  }
+  // Los flancos nuevos se leen como zonas de maniobra, no como más muros.
+  // Va en la misma textura: no añade colisiones ni objetos de escena.
+  if (cfg.patio) {
+    g.save();
+    for (const [y, color] of [[2.3,'rgba(151,192,246,.60)'],[26.35,'rgba(246,209,146,.66)']] as const) {
+      g.strokeStyle=color;
+      g.lineWidth=2;
+      for (const x of [6,12,18,24]) {
+        for (const sign of [-1,1]) {
+          const start=(x+sign*1.1)*S;
+          g.beginPath();
+          g.moveTo(start,(y+.6)*S);
+          g.lineTo(start,(y-.53)*S);
+          g.lineTo(start-sign*.43*S,(y-.53)*S);
+          g.stroke();
+        }
+      }
+    }
     g.restore();
   }
   // Círculo pintado alrededor de la radio.

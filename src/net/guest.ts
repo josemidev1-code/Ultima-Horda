@@ -145,9 +145,8 @@ export class GuestSession implements Session {
         if(m.modo!==fabrica?.modo || (fabrica && ((m.carril!=='norte' && m.carril!=='sur') || m.mandato?.suplente!==myId || m.mandato?.sala!==room))){reject(Error('incompatible'));return;}
         if(fabrica){g.game=new Game(fabrica.config());g.carril=m.carril;}
         else if (m.mapa) {
-          const cfg = buildConfig(m.mapa, m.nivel ?? 2);
-          // Hosts base/de ensayo antiguos no activan contenido por inferencia.
-          cfg.patio = cfg.patio && m.patio === true;
+          // Un host con variante desactivada conserva el plano base, no solo el catálogo.
+          const cfg = buildConfig(m.mapa, m.nivel ?? 2, m.patio === true);
           g.game = new Game(cfg);
         }
         g.game.state.players = [];

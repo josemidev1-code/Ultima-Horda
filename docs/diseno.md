@@ -350,10 +350,21 @@ nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una config
 
 | Mapa | Entradas | Idea |
 | --- | --- | --- |
-| Patio de la emisora | Oeste y este | El mapa original, para aprender |
+| Patio de la emisora | Oeste y este | 30 × 30; dos flancos abiertos y una explanada al sur para retroceder |
 | Gasolinera de la nacional | Oeste, este y norte | Tres frentes: hay que repartir la defensa |
 | Muelle helado | Norte y sur | Dos calles entre contenedores: las hordas giran hacia la radio desde lados opuestos |
 | Hospital San Telmo | Las cuatro | Urgencias al oeste: dos alas dejan cuatro celdas para trampas; los otros tres frentes siguen abiertos |
+
+**Patio ampliado.** Pasa de 30 × 22 a 30 × 30: tres filas al norte y cinco al sur,
+224 casillas transitables nuevas y 208 construibles (496 → 704). Las puertas, la
+radio y los cuatro obstáculos conservan su posición relativa; se prolongan los
+flancos del carril de combate oeste–este en vez de alejar las puertas. La primera
+oleada mantiene el coste de ruta de las ocho apariciones y, en una comparación
+de simulación sin defensa con cuatro semillas, el primer impacto a la radio en
+Normal sigue ocurriendo a 9,80 s tras entrar en oleada. No es una zona segura:
+los zombis pueden recorrerla y seguir haciendo daño. **C** permite ver el nuevo
+espacio en táctica; en FPS las marcas de suelo señalan los flancos sin añadir
+obstáculos. En cooperativo, ambos necesitan la misma versión para compartir plano.
 
 **Qué cambia al defender.** En el Muelle, las rutas de los comunes desde el centro de las puertas norte/sur pasaron de 13/14 a 19/19 casillas contando inicio y fin; no son segundos ni metros. Hay que elegir entre minar ambas calles o concentrarse en sus giros. En el Hospital se conserva el acceso directo a la radio desde las cuatro puertas, pero se estrecha el paso oeste entre los edificios. Es posible fortificar esa entrada sin que la misma defensa proteja el este.
 

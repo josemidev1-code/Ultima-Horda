@@ -71,6 +71,9 @@ export function crearPerimetro(grid:YardMap,mapa:MapDef) {
   }
   const group=new T.Group();
   group.name='perimetro-'+mapa.id;
-  group.add(batch(group.name+'-estructura',s=>draw(s,false)),batch(group.name+'-balizas',s=>draw(s,true),undefined,true));
+  // Menú, campaña y laboratorio pueden compartir id, pero no plano.
+  const entradas = mapa.entradas.map(e=>`${e.lado}:${e.desde}-${e.hasta}`).join('/');
+  const key = `${group.name}:${grid.w}x${grid.h}:${entradas}`;
+  group.add(batch(key+'-estructura',s=>draw(s,false)),batch(key+'-balizas',s=>draw(s,true),undefined,true));
   return group;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAPAS, NIVELES, buildConfig } from '../src/maps';
+import { MAPAS, NIVELES, PATIO_CORRIMIENTO, buildConfig } from '../src/maps';
 import { Game } from '../src/sim/game';
 import { CONFIG } from '../src/config';
 import { playLong } from './bot';
@@ -79,13 +79,29 @@ describe('mapas y niveles', () => {
     for(let y=10;y<=19;y++) expect(g.map.staticBlocked(24,y)).toBe(false);
   });
 
+  it('Patio añade 224 casillas transitables y 208 construibles sin alargar la entrada', () => {
+    const base = new Game(buildConfig('emisora', 2, false));
+    const nuevo = new Game(buildConfig('emisora', 2));
+    expect([base.map.w,base.map.h,nuevo.map.w,nuevo.map.h]).toEqual([30,22,30,30]);
+    const walkable=(g:Game)=>Array.from(g.map.cells).filter(c=>c===0).length;
+    const buildable=(g:Game)=>Array.from(g.map.buildable).reduce((a,c)=>a+c,0);
+    expect(walkable(nuevo)-walkable(base)).toBe(224);
+    expect(buildable(nuevo)-buildable(base)).toBe(208);
+    for(const sy of [1,2,3,24,25,26,27,28]) for(let x=2;x<28;x++)
+      expect(nuevo.map.buildable[nuevo.map.idx(x,sy)]).toBe(1);
+    expect(nuevo.map.spawns).toEqual(base.map.spawns.map(g=>({...g,y:g.y+PATIO_CORRIMIENTO})));
+    for(const kind of ['comun','corredor','bruto','hinchado','lanzador'] as const)
+      expect(nuevo.map.spawns.map(g=>nuevo.flowFor(kind)[nuevo.map.idx(g.x,g.y)]))
+        .toEqual(base.map.spawns.map(g=>base.flowFor(kind)[base.map.idx(g.x,g.y)]));
+  });
+
   it('los niveles cambian la dificultad', () => {
     const [f, n, p] = NIVELES.map((l) => buildConfig('emisora', l.n));
     expect(f.zombis.bruto.vida).toBeLessThan(n.zombis.bruto.vida);
     expect(p.zombis.bruto.vida).toBeGreaterThan(n.zombis.bruto.vida);
     expect(f.economia.chatarraInicial).toBeGreaterThan(p.economia.chatarraInicial);
     expect(p.oleadas.zombisPorOleada).toBeGreaterThan(f.oleadas.zombisPorOleada);
-    // El mapa por defecto en nivel normal es exactamente la configuración base.
-    expect(n).toEqual({...CONFIG,patio:true});
+    // Normal conserva reglas y balance; solo cambia el plano y activa sus novedades.
+    expect({...n,mapa:CONFIG.mapa}).toEqual({...CONFIG,patio:true});
   });
 });

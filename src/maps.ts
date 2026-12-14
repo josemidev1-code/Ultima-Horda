@@ -2,7 +2,18 @@
 // así las reglas (src/sim) no saben nada de mapas: solo leen cfg.mapa y los números ya ajustados.
 import { CONFIG, type GameConfig, type MapDef } from './config';
 
-const PATIO = CONFIG.mapa;
+const patioBase = CONFIG.mapa;
+export const PATIO_CORRIMIENTO = 3;
+const PATIO: MapDef = {
+  ...patioBase,
+  // Ensancha los flancos del carril de combate oeste–este: la radio y las puertas
+  // se desplazan juntas. Quedan tres filas nuevas al norte y cinco al sur.
+  alto: 30,
+  descripcion: 'Dos puertas enfrentadas y espacio para retroceder por ambos flancos. El sitio para aprender.',
+  entradas: patioBase.entradas.map(e=>({...e,desde:e.desde+PATIO_CORRIMIENTO,hasta:e.hasta+PATIO_CORRIMIENTO})),
+  radio: {...patioBase.radio,y:patioBase.radio.y+PATIO_CORRIMIENTO},
+  obstaculos: patioBase.obstaculos.map(o=>({...o,y:o.y+PATIO_CORRIMIENTO})),
+};
 
 const GASOLINERA: MapDef = {
   id: 'gasolinera',
@@ -137,11 +148,12 @@ export function findMap(id: string) {
 }
 
 /** Configuración de juego para un mapa y nivel concretos. */
-export function buildConfig(mapId: string, nivel: number): GameConfig {
+export function buildConfig(mapId: string, nivel: number, activarPatio = true): GameConfig {
   const cfg: GameConfig = structuredClone(CONFIG);
   const lv = NIVELES.find((l) => l.n === nivel) ?? NIVELES[1];
-  cfg.mapa = structuredClone(findMap(mapId));
-  cfg.patio = mapId==='emisora';
+  const mapa = findMap(mapId);
+  cfg.patio = activarPatio && mapa.id === PATIO.id;
+  cfg.mapa = structuredClone(mapa.id === PATIO.id && !cfg.patio ? patioBase : mapa);
   cfg.nivel = lv.n;
   for (const z of Object.values(cfg.zombis)) z.vida = Math.round(z.vida * lv.vida);
   cfg.oleadas.zombisBase *= lv.cantidad;

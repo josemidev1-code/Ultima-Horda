@@ -63,6 +63,7 @@ describe('cooperativo por sala', () => {
     for(let i=0;i<5;i++){await Promise.resolve();bus.flush();}
     const guest=await join;
     expect(guest.game.cfg.patio).toBe(true);
+    expect([guest.game.map.w,guest.game.map.h]).toEqual([30,30]);
     guest.dispose();bus.flush();host.dispose();
   });
 

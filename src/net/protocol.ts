@@ -11,7 +11,7 @@ import type { YardMap } from '../sim/grid';
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 20;
 export const TIMEOUT_S = 6;
-export const PATIO_WIRE = 1;
+export const PATIO_WIRE = 2; // la cuadrícula del Patio cambia de 30×22 a 30×30
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L para leerlo en voz alta
 export function newRoomCode(len = 5) {

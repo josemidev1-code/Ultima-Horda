@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {buildConfig} from '../src/maps';
+import {buildConfig,PATIO_CORRIMIENTO} from '../src/maps';
 import {CONFIG} from '../src/config';
 import {Game} from '../src/sim/game';
 import {waveBrief} from '../src/sim/waves';
@@ -9,8 +9,8 @@ const cfg=buildConfig('emisora',2);
 const pasos=(g:Game,n:number)=>{for(let i=0;i<n;i++)g.step(1/60,{})};
 function encuentro(){
  const g=new Game(cfg);g.state.phase='oleada';g.addPlayer('uno',0);
- expect(g.apply({t:'construir',kind:'barricada',slot:0,cx:9,cy:8}).ok).toBe(true);
- const l=g.spawnZombie('lanzador',8.01,8.01),p=g.spawnZombie('corredor',8.5,8.5);return {g,l,p};
+ expect(g.apply({t:'construir',kind:'barricada',slot:0,cx:9,cy:8+PATIO_CORRIMIENTO}).ok).toBe(true);
+ const l=g.spawnZombie('lanzador',8.01,8.01+PATIO_CORRIMIENTO),p=g.spawnZombie('corredor',8.5,8.5+PATIO_CORRIMIENTO);return {g,l,p};
 }
 it('una sustitución, nunca un enemigo adicional, solo cada cuarta oleada de Patio en solo y cooperativo',()=>{
  for(const id of ['emisora','hospital','muelle','gasolinera'])for(const n of [1,2,3])for(const players of [1,2]){
@@ -34,21 +34,21 @@ it('la IA inicia y aterriza al pasajero existente, con replay determinista a mit
 });
 it('un impacto durante el aviso lo cancela, y una huella ocupada impide siquiera avisar',()=>{
  const {g,l,p}=encuentro();pasos(g,2);l.hp--;pasos(g,1);expect(g.state.ensayoRebote?.arco.fase).toBe('cancelado');
- expect(p.x).toBe(8.5);const z=encuentro();z.g.spawnZombie('comun',10.5,8.5);pasos(z.g,1);
+ expect(p.x).toBe(8.5);const z=encuentro();z.g.spawnZombie('comun',10.5,8.5+PATIO_CORRIMIENTO);pasos(z.g,1);
  expect(z.l.lanzamientoUsado).toBeUndefined();
 });
 it('la Baliza exige Patio y saldo; un pulso autoritativo cambia la marcha real de comunes, no la del bruto',()=>{
  const game=(activar:boolean)=>{
   const g=new Game(cfg);g.addPlayer('uno',0);g.state.phase='oleada';
-  if(activar)expect(g.apply({t:'construir',slot:0,kind:'baliza',cx:6,cy:8}).ok).toBe(true);
-  g.spawnZombie('comun',6.5,10.5);g.spawnZombie('bruto',3.5,12.5);return g;
+  if(activar)expect(g.apply({t:'construir',slot:0,kind:'baliza',cx:6,cy:8+PATIO_CORRIMIENTO}).ok).toBe(true);
+  g.spawnZombie('comun',6.5,10.5+PATIO_CORRIMIENTO);g.spawnZombie('bruto',3.5,12.5+PATIO_CORRIMIENTO);return g;
  };
  const g=game(true),base=game(false);expect(g.state.scrap).toBe(base.state.scrap-30);
  pasos(g,35);pasos(base,35);
  expect(g.state.zombies[0].y).toBeLessThan(base.state.zombies[0].y-.5);
  expect(g.state.zombies[1]).toEqual(base.state.zombies[1]);const f=crearCheckpoint(g);
  const c=restaurarCheckpoint(f,cfg);pasos(g,55);pasos(c,55);
- expect(g.state).toEqual(c.state);expect(g.pieceAt(6,8)?.sos?.fase).toBe('agotada');
+ expect(g.state).toEqual(c.state);expect(g.pieceAt(6,8+PATIO_CORRIMIENTO)?.sos?.fase).toBe('agotada');
  const h=new Game(buildConfig('hospital',2));
  expect(h.canBuild('baliza',4,4)).toBe('bloqueada');expect(h.state.scrap).toBe(buildConfig('hospital',2).economia.chatarraInicial);
  g.state.scrap=0;expect(g.canBuild('baliza',5,9)).toBe('chatarra');
@@ -56,7 +56,7 @@ it('la Baliza exige Patio y saldo; un pulso autoritativo cambia la marcha real d
 it('oleada 4 real: un Lanzador del generador avisa y salva una barricada sin introducir ni recolocar a ningún zombi',()=>{
  // Salto de capítulo únicamente. Cola, apariciones, marcha, elección y colocación son normales.
  const g=new Game(cfg,6);g.addPlayer('p',0);g.state.wave=3;
- for(let y=7;y<=14;y++)expect(g.apply({t:'construir',kind:'barricada',cx:20,cy:y,slot:0}).ok).toBe(true);
+ for(let y=7;y<=14;y++)expect(g.apply({t:'construir',kind:'barricada',cx:20,cy:y+PATIO_CORRIMIENTO,slot:0}).ok).toBe(true);
  g.apply({t:'listo',slot:0});
  let aviso=false,vuelo=false,aterrizado=false;
  for(let i=0;i<60*15;i++){
@@ -65,7 +65,7 @@ it('oleada 4 real: un Lanzador del generador avisa y salva una barricada sin int
    if(a?.fase==='aviso')aviso=true;
    if(a?.fase==='vuelo')vuelo=true;
    if(a?.fase==='aterrizado'){
-     expect(a.destino).toEqual({x:19.5,y:7.5});
+     expect(a.destino).toEqual({x:19.5,y:7.5+PATIO_CORRIMIENTO});
      expect(g.state.zombies.find(z=>z.id===a.pasajero)?.x).toBe(a.destino.x);
      aterrizado=true;break;
    }
