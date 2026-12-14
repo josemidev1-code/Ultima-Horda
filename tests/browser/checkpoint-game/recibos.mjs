@@ -62,8 +62,9 @@ export async function conAutoridad(nombre,id,fn,partida='recibo-game-v1'){
           await corte?.('despues-de-commit'); // todavía no se ha devuelto un ACK a quien llamó
           return {recibo};
         },
-        inspeccion:async()=>{const r=await cargar(),g=restaurar(r.punto);return {rev:r.revision,epoca:r.epoca,saldo:g.state.scrap,
-          piezas:Object.keys(g.state.pieces).length,recibos:r.punto.ultimos,anteriores:g.state.events.length};},
+        inspeccion:async(conReloj=false)=>{const r=await cargar(),g=restaurar(r.punto);return {rev:r.revision,epoca:r.epoca,saldo:g.state.scrap,
+          piezas:Object.keys(g.state.pieces).length,recibos:r.punto.ultimos,anteriores:g.state.events.length,
+          ...(conReloj?{fase:g.state.phase,tick:Math.round(g.state.time*60)}:{})};},
         comparar:async()=>{
           const g=restaurar((await cargar()).punto),ref=inicio();
           if(!ref.apply({t:'construir',kind:'barricada',slot:0,cx:5,cy:10}).ok)throw Error('Oráculo inválido');
