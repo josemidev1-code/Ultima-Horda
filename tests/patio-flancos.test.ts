@@ -40,7 +40,8 @@ it.each([2, 26])('Patio: rodear por la fila %i y regresar a la radio con el cent
 });
 
 function primerImpacto(ampliado: boolean, seed: number) {
-  const g = new Game(buildConfig('emisora', 2, ampliado), seed);
+  // Aislamos geometría: las dos versiones usan la misma anticipación de golpe.
+  const g = new Game({ ...buildConfig('emisora', 2, ampliado), patio: true }, seed);
   g.addPlayer('local', 0);
   const hp = g.state.radioHp;
   g.apply({ t: 'listo', slot: 0 });

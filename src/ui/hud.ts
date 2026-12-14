@@ -87,7 +87,7 @@ export class Hud {
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel interactive hidden" id="help" role="region" aria-labelledby="helpTitle" tabindex="0">
         <h4 id="helpTitle">Controles</h4>
-        <p class="repair-help" data-patio-guide hidden><b>Patio · Entradas oeste y este.</b> Al norte, mantenimiento. Al sur, zona de maniobra. <kbd>C</kbd> cambia la vista · <kbd>B</kbd> selecciona la Baliza.</p>
+        <p class="repair-help" data-patio-guide hidden><b>Patio · Entradas oeste y este.</b> Al norte, mantenimiento. Al sur, zona de maniobra. <kbd>C</kbd> cambia la vista · <kbd>B</kbd> selecciona la Baliza. Las puntas ámbar avisan de un golpe: abate al zombi antes de que descargue el golpe.</p>
         <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> apuntar / mirar en FPS<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>

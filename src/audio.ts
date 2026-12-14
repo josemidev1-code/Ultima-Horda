@@ -165,11 +165,13 @@ export class Sfx {
     if (toxic) this.burst(0.4 * v, 0.5, 'bandpass', 600, 3, 0.05, 200); // chapoteo
   }
 
-  hit(v: number) {
+  hit(v: number, propio = false) {
     const now = performance.now();
     if (now - this.lastHit < 40) return;
     this.lastHit = now;
     this.burst(0.25 * v, 0.06, 'bandpass', 700, 2);
+    // Clic de confirmación corto y discreto, solo para impacto directo local confirmado.
+    if(propio) this.tone(.10*v,'triangle',760,530,.038);
   }
 
   groan(v: number, deep: boolean) {
@@ -220,7 +222,7 @@ export class Sfx {
           if (ev.hit) {
             const target = { x: ev.x2, y: ev.y2 };
             place(target);
-            this.hit(this.att(target, me));
+            this.hit(this.att(target, me),ev.slot===mySlot);
           }
           break;
         case 'torreta':

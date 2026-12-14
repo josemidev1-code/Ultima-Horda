@@ -17,20 +17,34 @@ const gait = {
   hinchado: { stride:4.1, swing:.47, sway:.24, arms:.32, bounce:.041, fall:.49, reach:.8,  limp:.81, prep:.28, draw:.096, strike:.13, compress:.071 },
 } satisfies Record<ZombieKind|'lanzador', object>;
 
+// Acentos en el pivote que comparten la piel, su LOD y la geometría de respaldo.
+// Inclinación hacia +X, torsión de hombros, asimetría del apoyo y velocidad de caída.
+const accent = {
+  comun:    { lean:.045, twist:.095, drag:.70, drop:1.04 },
+  corredor: { lean:.145, twist:.155, drag:.08, drop:1.27 },
+  bruto:    { lean:.080, twist:.070, drag:.04, drop:.85 },
+  hinchado: { lean:-.04, twist:.105, drag:.21, drop:.93 },
+  lanzador: { lean:.055, twist:.175, drag:.35, drop:1 },
+} satisfies Record<ZombieKind, object>;
+
+type PoseState = Readonly<ZombieState> & {
+  readonly windup?: { readonly remaining:number; readonly duration:number; readonly target:number };
+};
+
 export function createZombieMotion(z: Readonly<ZombieState>) {
   return {
     phase: ((z.id * .61803398875) % 1) * TAU, age: 0,
-    x: z.x, y: z.y, hp: z.hp, hit: 0, attack: 0, pace: 0, fallbackClock: 0, sawCooldown: false,
+    x: z.x, y: z.y, hp: z.hp, hit: 0, attack: 0, pace: 0, fallbackClock: 0, sawCooldown: false, telegraphed: false,
   };
 }
 export type ZombieMotion = ReturnType<typeof createZombieMotion>;
 
 /** La pose acompaña al reloj autoritativo; no adelanta el daño ni cambia la posición del juego. */
 export function poseZombie(
-  r: ZombieRig, m: ZombieMotion, z: Readonly<ZombieState>, cadence: number, dt: number, reducedMotion = false, avisoLanzador?:number,
+  r: ZombieRig, m: ZombieMotion, z: PoseState, cadence: number, dt: number, reducedMotion = false, avisoLanzador?:number, conAviso = false,
 ) {
   const d = Math.min(.12, Math.max(0, dt));
-  const style = gait[z.kind], walking = z.mode === 'andar';
+  const style = gait[z.kind], body = accent[z.kind], walking = z.mode === 'andar';
   const heavy=z.kind==='bruto', runner=z.kind==='corredor';
   const x = r.group.position.x, y = r.group.position.z;
   const traveled = Math.min(.5, Math.hypot(x - m.x, y - m.y));
@@ -47,11 +61,19 @@ export function poseZombie(
   if (z.attackCd > 0) m.sawCooldown = true;
   if (walking) m.fallbackClock = 0;
   else m.fallbackClock = (m.fallbackClock + d) % period;
-  const phase = m.sawCooldown ? clamp(1 - z.attackCd / period) : m.fallbackClock / period;
+  // Separar preparación de recuperación: en Patio el primer aviso tiene CD=0.
+  // El clip de Blender contiene contacto en 0 y 1, con retroceso entre .90 y 1.
+  const cue = walking ? undefined : z.windup;
+  if (cue) m.telegraphed = true;
+  const timed = m.telegraphed || (conAviso && z.kind !== 'hinchado');
+  const progress = cue ? clamp(1 - cue.remaining / Math.max(.001, cue.duration)) : 0;
+  const recovery = z.attackCd > 0 ? Math.min(.22, clamp(1 - z.attackCd / period)) : .22;
+  const phase = timed ? (cue ? (heavy ? .23 : .45) + (heavy ? .65 : .43) * progress : recovery)
+    : m.sawCooldown ? clamp(1 - z.attackCd / period) : m.fallbackClock / period;
   // El bruto recoge ambos puños y sostiene la pose hasta que el contador vuelve al comienzo.
   // El corredor prepara un solo brazo tarde; el común tira de un hombro antes que del otro.
-  const wind = smooth((phase - style.prep) / (1 - style.prep));
-  const thump = 1 - smooth(phase / (heavy ? .24 : .17));
+  const wind = timed ? smooth(progress / .85) : smooth((phase - style.prep) / (1 - style.prep));
+  const thump = cue || (timed && walking) ? 0 : 1 - smooth(phase / (heavy ? (timed ? .22 : .24) : .17));
   const amp = heavy ? 2.03 : runner ? 1.26 : 1.38;
   const support=heavy?.24:.16;
   r.legL.rotation.z = moving * step * style.swing + support * weight;
@@ -77,12 +99,20 @@ export function poseZombie(
   const acting = reducedMotion ? .39 : 1;
   const compress = acting * (style.compress * weight * wind + (heavy ? .07 : .04) * m.hit);
   r.torso.scale.set(1 + .38 * compress, 1 - compress, 1 + .46 * compress);
-  r.inner.rotation.z = acting * m.hit * .22 + weight * ((heavy ? .25 : .13) * wind - .18 * thump);
+  // El apoyo corto pierde altura; en el contrario el hombro arrastra el cuerpo.
+  // La torsión y el retroceso no alteran el rumbo ni el centro de colisión.
+  const side = z.id % 2 ? 1 : -1;
+  const supportStep = 1 - body.drag * Math.max(0, side * step);
+  const travel = moving * acting;
+  const recoil = smooth(m.hit);
+  r.inner.rotation.y = travel * body.twist * counter + acting * side * recoil * .12;
+  r.inner.rotation.z = -travel * body.lean * (.8 + .2 * supportStep)
+    + acting * recoil * (heavy ? .14 : .22) + weight * ((heavy ? .25 : .13) * wind - .18 * thump);
   r.inner.position.x = weight * (style.strike * thump - style.draw * wind) - acting * m.hit * .06;
   const rise = 1 - smooth(m.age / .6);
-  const landing = (.5 - .5 * Math.cos(2 * m.phase)) * style.bounce;
-  r.inner.position.y = -1.2 * rise + (1 - rise) * (moving * landing - (heavy ? .095 : .045) * wind * weight);
-  r.inner.rotation.x = step * style.sway * .45 * moving;
+  const landing = step * step * style.bounce * supportStep;
+  r.inner.position.y = -1.2 * rise + (1 - rise) * (travel * landing - (heavy ? .095 : .045) * wind * weight);
+  r.inner.rotation.x = step * style.sway * (1 - .5 * supportStep) * travel;
 
   // El destello y las transformaciones son locales y no crean objetos cada fotograma.
   if (m.hit > 0 || r.mats[0].emissiveIntensity) {
@@ -103,7 +133,7 @@ export function poseZombie(
     r.head.rotation.z-=.18*carga*amplitud;
   }
   if(r.skin.ready){
-    const clip=preparando?'Attack':m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
+    const clip=preparando || cue || (timed && !walking && thump > 0) ? 'Attack':m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
     // El reloj de pisadas existe incluso antes de cargar el GLB. Caminar, recibir
     // un golpe y volver a caminar no reinicia el pie de apoyo. Contra un muro,
     // sin desplazamiento, la fase se congela mientras la mezcla vuelve a Idle.
@@ -124,17 +154,19 @@ export function beginZombieFall(r: ZombieRig, kind: ZombieKind, id: number) {
   const legL = r.legL.rotation.z, legR = r.legR.rotation.z;
   const pitch = r.inner.rotation.z, roll = r.inner.rotation.x, y = r.inner.position.y;
   const side = id % 2 ? 1 : -1;
+  const twist = r.inner.rotation.y, offset = r.inner.position.x;
   const sx=r.torso.scale.x, sy=r.torso.scale.y, sz=r.torso.scale.z;
   for (const mat of r.mats) mat.emissiveIntensity = 0;
   if(r.skin.ready){
-    r.skin.play('Die');
+    r.skin.play('Die', accent[kind].drop);
     let elapsed=0;
     return (lifeFraction:number)=>{
       const t=2.2*(1-clamp(lifeFraction));
       r.skin.step(Math.max(0,t-elapsed)); elapsed=t;
       // Blender anima la caída completa; no duplicarla con la inclinación del fallback.
       const level=smooth(t/.2);
-      r.inner.rotation.set(roll*(1-level),0,pitch*(1-level));
+      r.inner.rotation.set(roll*(1-level),twist*(1-level),pitch*(1-level));
+      r.inner.position.x=offset*(1-level);
       r.inner.position.y=y*(1-level)-.72*smooth((t-1.4)/.8);
     };
   }
@@ -145,6 +177,8 @@ export function beginZombieFall(r: ZombieRig, kind: ZombieKind, id: number) {
     const u = clamp(t / gait[kind].fall);
     const fall = u*u;
     const settle = Math.sin(Math.PI * clamp((t - gait[kind].fall) / .15));
+    r.inner.rotation.y = mix(twist, 0, fall);
+    r.inner.position.x = mix(offset, 0, fall);
     r.inner.rotation.z = mix(pitch, 1.51, fall) - settle * .075;
     r.torso.scale.set(mix(sx,1,fall),mix(sy,.98,fall),mix(sz,1,fall));
     r.inner.rotation.x = mix(roll, side * .29, fall);

@@ -222,6 +222,25 @@ La campaña del Patio (los tres niveles) estrena tres decisiones sin cambiar las
 
 **Cómo probar:** selecciona **Patio de la emisora** en el menú normal, compra una Baliza en preparación y defiende la primera oleada. Elige un envío y comprueba el recibo y la cifra del HUD (en sala, también desde el invitado). En la cuarta oleada, prepara una línea de barricadas con espacio libre detrás; observa el aviso de salto en **C** (táctica) y compáralo desde primera persona. El modelo original tiene dos LOD; el laboratorio sigue siendo un modo aparte. Los resultados de bot o navegador local no sustituyen una partida humana ni la prueba de Supabase entre dos equipos.
 
+### Anticipación de golpes en el Patio
+
+En campaña del Patio, los zombis preparan el golpe antes de dañar la radio o
+una barricada. Dos marcas ámbar y la postura señalan al enemigo que está
+preparándose. El común tarda 0,30 s, el corredor 0,15 s, el bruto 0,55 s y el
+Lanzador 0,35 s. Abatir al zombi durante el aviso evita el golpe. El hinchado
+no usa esta preparación: conserva el estallido, y el Lanzador conserva su
+aviso de salto separado. Con contacto continuo, el intervalo entre golpes y el
+daño se mantienen. Un microempujón junto al mismo objetivo pausa el aviso sin
+hacer daño fuera de alcance; si se aleja más, el zombi debe prepararlo otra vez. Los otros tres mapas mantienen las reglas anteriores.
+
+La simulación del anfitrión decide aviso, cancelación e impacto. El invitado
+recibe la fase para dibujarla, nunca aplica daño por su cuenta. La animación
+de locomoción, impacto y caída se distingue por clase en ambos niveles de
+detalle; con movimiento reducido se conserva la señal sin el cierre animado.
+Para probar: entra en Patio, coloca una barricada cerca de un paso, deja llegar a
+un enemigo y compara lo que ves con **C**. No confundas el amago con un golpe
+ya aplicado: el daño solo llega cuando se consuma el ataque.
+
 ### Equilibrio comprobado
 
 Las medidas históricas de este apartado, incluido el perfil de la oleada 30, usaron el plano anterior del Muelle y del Hospital. Las medidas comparables del rediseño están en [Mapas y niveles](#mapas-y-niveles).
@@ -359,9 +378,10 @@ nivel al unirse. Los mapas están en `src/maps.ts` y se convierten en una config
 224 casillas transitables nuevas y 208 construibles (496 → 704). Las puertas, la
 radio y los cuatro obstáculos conservan su posición relativa; se prolongan los
 flancos del carril de combate oeste–este en vez de alejar las puertas. La primera
-oleada mantiene el coste de ruta de las ocho apariciones y, en una comparación
-de simulación sin defensa con cuatro semillas, el primer impacto a la radio en
-Normal sigue ocurriendo a 9,80 s tras entrar en oleada. No es una zona segura:
+oleada mantiene el coste de ruta de las ocho apariciones. En las comparaciones de
+simulación sin defensa en Normal, el primer enemigo llega a la radio a los 9,80 s;
+con la anticipación nueva, el primer golpe del común llega a los 10,10 s en la
+repetición comprobada. No es una zona segura:
 los zombis pueden recorrerla y seguir haciendo daño. **C** permite ver el nuevo
 espacio en táctica; en FPS las marcas de suelo señalan los flancos sin añadir
 obstáculos. En cooperativo, ambos necesitan la misma versión para compartir plano.

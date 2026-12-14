@@ -10,6 +10,11 @@ import type { BuildBlock, Command, GameState, PlayerInput, ZombieState } from '.
 
 export const BUILD_REACH = CONFIG.economia.alcanceDesmontaje;
 
+/** Segundos de aviso antes del impacto en Patio. El hinchado revienta al contacto. */
+export const WINDUP: Readonly<Record<ZombieKind, number>> = {
+  comun: 0.30, corredor: 0.15, bruto: 0.55, lanzador: 0.35, hinchado: 0,
+};
+
 function rand(state: GameState) {
   // mulberry32: aleatorio reproducible guardado en el propio estado.
   let t = (state.rng = (state.rng + 0x6d2b79f5) | 0);
@@ -738,10 +743,31 @@ export class Game {
     }
   }
 
+  // El primer golpe exige contacto continuo. Los siguientes se preparan DURANTE
+  // el enfriamiento, no después: el intervalo entre impactos no aumenta.
+  private puedeGolpear(z: ZombieState, target: number, dt: number) {
+    if (!this.cfg.patio) return z.attackCd <= 0;
+    if (z.hp <= 0) return false;
+    const duration = WINDUP[z.kind];
+    if (z.attackCd > duration + 1e-8) return false;
+    if (z.windup?.target !== target) {
+      z.windup = { target, duration, remaining: duration };
+      return false;
+    }
+    z.windup.remaining = Math.max(0, z.windup.remaining - dt);
+    if (z.windup.remaining > 1e-8 || z.attackCd > 0) return false;
+    delete z.windup;
+    return true;
+  }
+
   private updateZombies(dt: number, congelados?: { pasajero: number; lanzador: number }) {
     const s = this.state;
     const map = this.map;
     const desvios=this.cfg.patio?this.desviosPatio(congelados):undefined;
+    // El aviso del Lanzador y el vuelo del pasajero interrumpen la acción de suelo.
+    if (congelados) for (const z of s.zombies) {
+      if (z.id === congelados.pasajero || z.id === congelados.lanzador) delete z.windup;
+    }
     const zs = congelados ? s.zombies.filter(z => z.id !== congelados.pasajero && z.id !== congelados.lanzador) : s.zombies;
     for (const z of zs) {
       const st = this.cfg.zombis[z.kind];
@@ -775,7 +801,7 @@ export class Game {
         if (st.explota) {
           z.hp = 0;
           z.selfDestruct = true;
-        } else if (z.attackCd <= 0) {
+        } else if (this.puedeGolpear(z, -1, dt)) {
           z.attackCd = st.cadenciaGolpe;
           s.radioHp -= st.danoRadio;
           s.events.push({ t: 'golpe', target: 'radio', x: z.x, y: z.y });
@@ -795,7 +821,7 @@ export class Game {
             if (st.explota) {
               z.hp = 0;
               z.selfDestruct = true;
-            } else if (z.attackCd <= 0) {
+            } else if (this.puedeGolpear(z, map.idx(next.x, next.y), dt)) {
               z.attackCd = st.cadenciaGolpe;
               const cell = map.idx(next.x, next.y);
               const b = s.pieces[cell];
@@ -811,12 +837,23 @@ export class Game {
         }
       }
 
+      // La separación entre vecinos puede sacar al atacante del contacto por
+      // centésimas. En ese margen se acerca sin avanzar el aviso ni hacer daño.
+      const acercarse = z.mode === 'andar';
+      if (acercarse && z.windup) {
+        const target = z.windup.target;
+        const margen = st.radio + 0.15 + 0.04;
+        if (target === -1 && dRadio < margen) z.mode = 'radio';
+        else if (target >= 0 && map.idx(Math.floor(tx), Math.floor(ty)) === target &&
+          distToRect(z.x, z.y, Math.floor(tx), Math.floor(ty), 1, 1) < margen) z.mode = 'barricada';
+        else delete z.windup;
+      }
       const dx = tx - z.x;
       const dy = ty - z.y;
       const d = Math.hypot(dx, dy);
       if (d > 0.001) {
         z.heading = Math.atan2(dy, dx);
-        if (z.mode === 'andar') {
+        if (acercarse) {
           const stepLen = Math.min(d, speed * dt);
           z.x += (dx / d) * stepLen;
           z.y += (dy / d) * stepLen;
@@ -898,7 +935,12 @@ export class Game {
       }
     }
     const alive: ZombieState[] = [];
-    for (const z of s.zombies) if (z.hp > 0) alive.push(z);
+    for (const z of s.zombies) if (z.hp > 0) {
+      // Otro atacante pudo romper el objetivo este mismo tick. Reconstruir en
+      // la misma casilla no debe heredar la preparación contra la pieza anterior.
+      if (z.windup && z.windup.target !== -1 && !s.pieces[z.windup.target]) delete z.windup;
+      alive.push(z);
+    }
     s.zombies = alive;
   }
 }

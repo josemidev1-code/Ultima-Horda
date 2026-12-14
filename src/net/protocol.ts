@@ -11,7 +11,7 @@ import type { YardMap } from '../sim/grid';
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 20;
 export const TIMEOUT_S = 6;
-export const PATIO_WIRE = 2; // la cuadrícula del Patio cambia de 30×22 a 30×30
+export const PATIO_WIRE = 3; // el Patio sincroniza también la anticipación de golpes
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L para leerlo en voz alta
 export function newRoomCode(len = 5) {
@@ -122,7 +122,7 @@ export interface PackedState {
   q: number;
   p: [string, number, number, number, number, number, number, number, number][];
   r: [number, number, number, number, number, number, number][];
-  z: [number, number, number, number, number, number, number, number, number, number?][];
+  z: [number, number, number, number, number, number, number, number, number, number?, [number,number,number]?][];
   c: [number, number, number, number, number, number?][];
   balizas?: [number, 'pulso' | 'agotada'][];
   autores?: string[];
@@ -154,7 +154,12 @@ export function packState(s: GameState): PackedState {
     q: s.spawnQueue.length,
     p: s.players.map((p) => [p.id, p.slot, r2(p.x), r2(p.y), r2(p.aim), WK.indexOf(p.weapon), p.ammo.pistola, p.ammo.escopeta, p.ammo.bazuca]),
     r: s.rockets.map((r) => [r.id, r.slot, r2(r.x), r2(r.y), r2(r.dx), r2(r.dy), r2(r.dist)]),
-    z: s.zombies.map((z) => [z.id, ZK.indexOf(z.kind), r2(z.x), r2(z.y), r2(z.hp), MODES.indexOf(z.mode), z.slowTimer > 0 ? 1 : 0, r2(z.heading), z.maxHp, r2(z.attackCd)]),
+    z: s.zombies.map((z) => {
+      const row:PackedState['z'][number] = [z.id,ZK.indexOf(z.kind),r2(z.x),r2(z.y),r2(z.hp),
+        MODES.indexOf(z.mode),z.slowTimer>0?1:0,r2(z.heading),z.maxHp,r2(z.attackCd)];
+      if(z.windup && z.mode!=='andar') row[10]=[Math.max(.01,r2(z.windup.remaining)),r2(z.windup.duration),z.windup.target];
+      return row;
+    }),
     c: Object.entries(s.pieces).map(([cell, pc]) => [Number(cell), PK.indexOf(pc.kind), r2(pc.hp), pc.owner, r2(pc.aim ?? 0), indices.get(pc.builderId??'')]),
     rm: s.radioMax,
     up: s.upgrades,
@@ -197,7 +202,19 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
       ammo: { pistola: a0, escopeta: a1, bazuca: a2 },
     })),
     rockets: p.r.map(([id, slot, x, y, dx, dy, dist]) => ({ id, slot, x, y, dx, dy, dist })),
-    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp, attackCd = 0]) => ({
+    zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp, attackCd = 0, carga]) => {
+      // La foto se usa para la pose, nunca para aplicar daño. Solo retener un aviso válido.
+      let windup:GameState['zombies'][number]['windup'];
+      if(world?.cfg.patio && p.ph==='oleada' && ZK[k] && ZK[k]!=='hinchado' && Array.isArray(carga)) {
+        const [remaining,duration,target]=carga;
+        const toRadio=target===-1 && MODES[m]==='radio';
+        const toBarricade=MODES[m]==='barricada' && Number.isInteger(target) && target>=0 &&
+          target<world.map.w*world.map.h && pieces[target]?.kind==='barricada';
+        if((toRadio||toBarricade) && Number.isFinite(duration) && duration>0 && duration<=1 &&
+          Number.isFinite(remaining) && remaining>0 && remaining<=duration)
+          windup={remaining,duration,target};
+      }
+      return {
       id,
       kind: ZK[k],
       x,
@@ -209,7 +226,9 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
       slowed: slow === 1,
       slowTimer: slow,
       heading,
-    })),
+      ...(windup ? {windup} : {}),
+      };
+    }),
     pieces,
     spawnQueue: new Array(p.q).fill('comun'),
     spawnTimer: 0,

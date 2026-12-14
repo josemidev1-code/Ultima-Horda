@@ -3,7 +3,7 @@ import { alijoValido } from './alijoPatio';
 import type { GameConfig } from '../config';
 import type { GameState } from './types';
 import { ensayoValido } from './validar-rebote';
-import { Game } from './game';
+import { Game, WINDUP } from './game';
 
 export interface Checkpoint {
   version: 1;
@@ -16,7 +16,7 @@ export interface Checkpoint {
 // Marca de compatibilidad; NO es una firma, prueba de identidad ni protección antitrampas.
 function huella(cfg: GameConfig) {
   let h=2166136261;
-  for (const c of JSON.stringify(cfg)) h=Math.imul(h^c.charCodeAt(0),16777619);
+  for (const c of JSON.stringify(cfg.patio ? [cfg, WINDUP] : cfg)) h=Math.imul(h^c.charCodeAt(0),16777619);
   return (h>>>0).toString(16).padStart(8,'0');
 }
 
@@ -81,19 +81,28 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
     requireValue(int(id,1,(s.nextZombieId as number)-1)&&!ids.has(id));
     ids.add(id);
   };
+  const pieces=obj(s.pieces), area=cfg.mapa.ancho*cfg.mapa.alto;
   for(const rawZombie of list(s.zombies,4096)){
-    const z=obj(rawZombie);keys(z,'id kind x y hp maxHp attackCd mode slowed slowTimer heading','selfDestruct lanzamientoUsado');
+    const z=obj(rawZombie);keys(z,'id kind x y hp maxHp attackCd mode slowed slowTimer heading','selfDestruct lanzamientoUsado windup');
     requireValue(z.lanzamientoUsado===undefined||(cfg.patio&&z.kind==='lanzador'&&z.lanzamientoUsado===true));
     registerId(z.id);
     requireValue(known(z.kind,cfg.zombis) && (cfg.patio||z.kind!=='lanzador') && position(z) && num(z.maxHp,1) && num(z.hp,0,z.maxHp) &&
       num(z.attackCd) && num(z.slowTimer) && num(z.heading) && ['andar','barricada','radio'].includes(String(z.mode)) &&
       typeof z.slowed==='boolean' && (z.selfDestruct===undefined||typeof z.selfDestruct==='boolean'));
+    if (z.windup !== undefined) {
+      const w = obj(z.windup);
+      keys(w, 'duration remaining target');
+      const duration = WINDUP[z.kind as keyof typeof WINDUP];
+      requireValue(cfg.patio && duration > 0 && w.duration === duration &&
+        num(w.remaining, 0, duration) && num(z.attackCd, 0, duration + 1e-8) &&
+        ((z.mode === 'radio' && w.target === -1) ||
+          (z.mode === 'barricada' && int(w.target, 0, area - 1) && cfg.piezas[obj(pieces[w.target]).kind as keyof typeof cfg.piezas]?.bloquea)));
+    }
   }
   for(const rawRocket of list(s.rockets,1024)){
     const r=obj(rawRocket);keys(r,'id slot x y dx dy dist');registerId(r.id);
     requireValue(int(r.slot,0,1) && position(r) && num(r.dx,-1,1) && num(r.dy,-1,1) && num(r.dist,0));
   }
-  const pieces=obj(s.pieces), area=cfg.mapa.ancho*cfg.mapa.alto;
   requireValue(Object.keys(pieces).length<=area);
   for(const [cell,value] of Object.entries(pieces)){
     const p=obj(value);keys(p,'kind hp owner','cd aim builderId sos');

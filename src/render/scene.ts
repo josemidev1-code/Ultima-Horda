@@ -1,3 +1,4 @@
+import { AvisosGolpe } from './avisosGolpe';
 import { poseRebote, REBOTE } from '../sim/rebote';
 import { poseBaliza } from './models';
 import { reservaDeCinta } from './reservaDeCinta';
@@ -65,6 +66,7 @@ export class Renderer {
   private dying = new Set<number>();
   private pieces = new Map<number, { obj: THREE.Group; kind: PieceKind; bar?: THREE.Mesh }>();
   private readonly barrasZombis = new BarrasZombis();
+  private readonly avisosGolpe = new AvisosGolpe();
   private readonly lotesDefensas = new LotesDefensas();
   private readonly barraDefensa = new THREE.PlaneGeometry(0.8, 0.07);
   private readonly matBarraDefensa = new THREE.MeshBasicMaterial({ color: PALETTE.peligro, depthTest: false });
@@ -134,7 +136,7 @@ export class Renderer {
     this.saltoAviso.rotation.x=-Math.PI/2;
     this.saltoAviso.visible=false;
     this.scene.add(this.ghost,this.saltoAviso);
-    this.scene.add(this.estelas.mesh, this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
+    this.scene.add(this.estelas.mesh, this.barrasZombis.grupo, this.avisosGolpe.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
     this.scene.add(this.camera);
@@ -481,6 +483,7 @@ export class Renderer {
     const sombras=sombrasDeHorda(state.zombies,foco,this.map.radioCenter,id=>this.zombies.get(id)?.rig.skin?.mesh?.castShadow===true);
     // Zombis
     this.barrasZombis.limpiar();
+    this.avisosGolpe.limpiar();
     const seenZ = new Set<number>();
     const arco = this.mapaEnsayo ? undefined : state.ensayoRebote?.arco;
     const salto = arco && (arco.fase==='aviso' || arco.fase==='vuelo' || arco.fase==='retorno') ? arco : undefined;
@@ -532,12 +535,16 @@ export class Renderer {
       rig.group.rotation.y += dh * Math.min(1, dt * 10);
 
       const aviso = salto?.fase==='aviso' && salto.lanzador===z.id ? salto.tick/REBOTE.aviso : undefined;
-      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion, aviso);
+      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion, aviso, this.cfg.patio && z.kind!=='hinchado');
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
       this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
+      if(z.windup && z.mode!=='andar' && z.id!==salto?.pasajero && aviso===undefined)
+        this.avisosGolpe.agregar(rig.group.position,z.kind==='bruto',1-z.windup.remaining/z.windup.duration,
+          this.camera.quaternion,this.fp.reducedMotion);
     }
     this.barrasZombis.terminar();
+    this.avisosGolpe.terminar();
     for (const [id, e] of this.zombies) {
       if (seenZ.has(id)) continue;
       this.zombies.delete(id);
@@ -805,6 +812,7 @@ export class Renderer {
   clearTransient() {
     this.saltoAviso.visible=false;
     this.barrasZombis.limpiar();
+    this.avisosGolpe.limpiar();
     this.estelas.limpiar();
     this.particulasImpacto.limpiar();
     this.feel = new FirstPersonFeel();

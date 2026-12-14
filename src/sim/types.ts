@@ -35,6 +35,8 @@ export interface ZombieState {
   hp: number;
   maxHp: number;
   attackCd: number;
+  /** Preparación de golpe en segundos. -1 = radio; si no, índice de la pieza bloqueante. */
+  windup?: { remaining: number; duration: number; target: number };
   /** Qué está haciendo: andar, golpear barricada o golpear radio. */
   mode: 'andar' | 'barricada' | 'radio';
   slowed: boolean;
