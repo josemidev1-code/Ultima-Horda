@@ -251,7 +251,11 @@ export class Renderer {
     const tex = new THREE.CanvasTexture(concreteCanvas(W, H, this.map, this.cfg));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), inkMaterial({ map: tex }));
+    const sueloMat = inkMaterial({ map: tex });
+    const sueloGeo = new THREE.PlaneGeometry(W, H);
+    // El suelo no comparte ni el lienzo ni el material entre mapas.
+    sueloGeo.addEventListener('dispose',()=>{tex.dispose();sueloMat.dispose();});
+    const ground = new THREE.Mesh(sueloGeo, sueloMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
     ground.receiveShadow = true;
@@ -873,25 +877,43 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
     for (let k = -c.width - c.height; k < c.width + c.height; k += 28) (g.beginPath(), g.moveTo(k, 0), g.lineTo(k + c.height, c.height), g.stroke());
     g.restore();
   }
-  // Los flancos nuevos se leen como zonas de maniobra, no como más muros.
-  // Va en la misma textura: no añade colisiones ni objetos de escena.
+  // Serigrafía propia en la textura, sin mallas. Ambos flancos quedan abiertos:
+  // cable con pulsos al norte y marcas de giro al sur, no recintos ni rutas.
   if (cfg.patio) {
-    g.save();
-    for (const [y, color] of [[2.3,'rgba(151,192,246,.60)'],[26.35,'rgba(246,209,146,.66)']] as const) {
-      g.strokeStyle=color;
-      g.lineWidth=2;
-      for (const x of [6,12,18,24]) {
-        for (const sign of [-1,1]) {
-          const start=(x+sign*1.1)*S;
-          g.beginPath();
-          g.moveTo(start,(y+.6)*S);
-          g.lineTo(start,(y-.53)*S);
-          g.lineTo(start-sign*.43*S,(y-.53)*S);
-          g.stroke();
-        }
-      }
+    // Letras en coordenadas de losa: mismo estarcido aunque no haya fuentes locales.
+    const norte = new Path2D(
+      'M-3.1 .8 V-.8 L-2.3 .8 V-.8 M-1.6 -.8 h.56 l.16 .16 V.64 l-.16 .16 h-.56 l-.16 -.16 V-.64 Z ' +
+      'M-.36 .8 V-.8 h.68 l.14 .14 V-.1 L.32 .04 h-.68 M.03 .04 L.5 .8 ' +
+      'M.9 -.8 h.94 M1.37 -.8 V.8 M3.1 -.8 h-.8 V.8 h.8 M2.3 0 h.67'
+    );
+    const sur = new Path2D(
+      'M-.92 -.8 h-.72 l-.16 .16 V-.16 l.16 .16 h.56 l.16 .16 V.64 l-.16 .16 h-.72 ' +
+      'M-.44 -.8 V.62 l.18 .18 h.52 l.18 -.18 V-.8 ' +
+      'M.98 .8 V-.8 h.68 l.14 .14 V-.1 L1.66 .04 H.98 M1.37 .04 L1.84 .8'
+    );
+    const cable = new Path2D('M3.9 0 H6.4 l.28 -.4 .38 1.04 .48 -1.32 .34 .68 H10 l.55 -.55 h.95');
+    const giro = new Path2D('M2.65 .55 H8 Q10.35 .55 11.45 -1.45 M2.65 .94 H8 Q10.65 .94 11.8 -1.26');
+    for (const [y, color, texto, marca] of [
+      [3.4, '#93d6ff', norte, cable],
+      [H - 4.5, '#ffc078', sur, giro],
+    ] as const) {
+      g.save();
+      g.scale(S, S);
+      g.translate(W / 2, y);
+      g.globalAlpha = .78;
+      g.strokeStyle = color;
+      g.lineWidth = .23;
+      g.lineCap = 'square';
+      g.lineJoin = 'bevel';
+      g.stroke(texto);
+      g.lineWidth = .14;
+      g.lineCap = 'butt';
+      if (marca === giro) g.setLineDash([.68, .2]);
+      g.stroke(marca);
+      g.scale(-1, 1);
+      g.stroke(marca);
+      g.restore();
     }
-    g.restore();
   }
   // Círculo pintado alrededor de la radio.
   const r = cfg.mapa.radio;

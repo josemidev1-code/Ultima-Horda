@@ -1111,3 +1111,36 @@ body {
     max-height:38vh;overflow-y:auto;
   }
 }
+
+.mission-brief:has(.patio-plan) { grid-template-columns:minmax(8em,22%) 1fr; }
+.mission-brief .patio-plan {
+  color: #e2f5ee;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.patio-plan > span {
+  display:block;
+  color:#ffdc80;
+  text-transform:uppercase;
+  letter-spacing:.12em;
+  font-weight:800;
+}
+.patio-plan img { margin:4px auto; }
+.patio-plan figcaption {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:2px 8px;
+  margin-top:5px;
+  padding-top:4px;
+  border-top:1px solid #44626a;
+}
+.patio-plan figcaption span::before {
+  content:"";
+  display:inline-block;
+  margin-right:4px;
+  width:7px;
+  height:7px;
+  background:#ff4a3a;
+}
+.patio-plan figcaption span:last-child::before { background:#4ff0d0; border-radius:50%; }

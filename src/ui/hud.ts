@@ -87,6 +87,7 @@ export class Hud {
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel interactive hidden" id="help" role="region" aria-labelledby="helpTitle" tabindex="0">
         <h4 id="helpTitle">Controles</h4>
+        <p class="repair-help" data-patio-guide hidden><b>Patio · Entradas oeste y este.</b> Al norte, mantenimiento. Al sur, zona de maniobra. <kbd>C</kbd> cambia la vista · <kbd>B</kbd> selecciona la Baliza.</p>
         <kbd>W A S D</kbd> moverse · <kbd>Ratón</kbd> apuntar / mirar en FPS<br/>
         <kbd>Clic izq.</kbd> disparar / colocar pieza<br/>
         <kbd>1</kbd> Pistola <kbd>2</kbd> Escopeta <kbd>3</kbd> Bazuca<br/>
@@ -163,6 +164,8 @@ export class Hud {
         slot.classList.toggle('hidden', !!challenge && slot.dataset.k !== 'pistola' && slot.dataset.k !== 'barricada');
       }
     }
+    const guide = this.el.help.querySelector<HTMLElement>('[data-patio-guide]');
+    if (guide) guide.hidden = !cfg.patio;
     this.cfg = cfg;
     this.brief = null;
   }

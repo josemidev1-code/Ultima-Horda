@@ -366,6 +366,16 @@ los zombis pueden recorrerla y seguir haciendo daño. **C** permite ver el nuevo
 espacio en táctica; en FPS las marcas de suelo señalan los flancos sin añadir
 obstáculos. En cooperativo, ambos necesitan la misma versión para compartir plano.
 
+**Leer los flancos.** El plano del menú y las marcas pintadas distinguen
+**Norte · Mantenimiento** y **Sur · Maniobra**. Norte sirve para rodear la
+radio; sur tiene más fondo para tomar distancia. Son
+referencias, no zonas seguras: si te persiguen, sigue moviéndote alrededor de
+la radio. El equipo industrial del Patio conserva sus huellas; ni los modelos
+ni la pintura cambian el movimiento, las oleadas o el cooperativo. Para probarlo,
+abre Patio de campaña, alterna **C**, construye una defensa junto a la radio y
+comprueba que puedes salir y volver por ambos flancos. Coloca otra defensa en
+la explanada sur para comprobar que es jugable y no solo decorado.
+
 **Qué cambia al defender.** En el Muelle, las rutas de los comunes desde el centro de las puertas norte/sur pasaron de 13/14 a 19/19 casillas contando inicio y fin; no son segundos ni metros. Hay que elegir entre minar ambas calles o concentrarse en sus giros. En el Hospital se conserva el acceso directo a la radio desde las cuatro puertas, pero se estrecha el paso oeste entre los edificios. Es posible fortificar esa entrada sin que la misma defensa proteja el este.
 
 **Medición antes/después** (Normal, semillas 1–3, una y dos personas simuladas, tres estrategias, 36 partidas por versión). Oleada alcanzada por un bot o pareja con expansión: Muelle solo **1–2 → 2**, en pareja **1–2 → 1–3**; Hospital solo **1 → 1**, en pareja **1–30 → 27–30**. Las 72 partidas terminaron en derrota: alcanzar la 30 no significa ganarla. Otras tres semillas (7, 11, 19) en Hospital/pareja/expansión dieron **30/30/28 → 28/29/28**. Se descartó bloquear las dos líneas de tiro laterales: con semillas 1–3 aquella versión restringía esa misma pareja a las oleadas 1–2. No se han repetido aquí todas las pruebas de Tranquilo y Pesadilla; no son estimaciones para personas.

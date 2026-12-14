@@ -1,4 +1,5 @@
 // Cada lote se ajusta al rectángulo de la simulación. No añade colisiones ni caminos.
+import { maquinasPatio } from './maquinasPatio';
 import type { MapDef } from '../config';
 import { cupeRuta } from './cupeRuta';
 import {batch, type Sculpture} from './modelBatch';
@@ -23,8 +24,10 @@ function profile(map:string,i:number) {
 }
 export function obstaculoVisual(map:MapDef,i:number) {
   const rect=map.obstaculos[i], k=profile(map.id,i), c=map.tema.contenedores[i%map.tema.contenedores.length];
-  const mesh=batch('obstaculo:'+k+':'+c,s=>{
+  const patio=map.id==='emisora' && map.ancho===30 && map.alto===30 && (k==='generador' || k==='climatizador');
+  const mesh=batch((patio?'patio30:':'obstaculo:')+k+':'+c,s=>{
     base(s);
+    if(patio) return maquinasPatio(s,k==='generador');
     switch(k) {
       case 'surtidor':
         for(const x of [-.24,.24]){

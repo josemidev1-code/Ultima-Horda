@@ -6,7 +6,7 @@ import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
 import { BUILD_REACH, OPENING_PITCH, FirstClickGate, openingHeading, buildAim, rangeLabel } from './ui/survivalFps';
-import { mapTactics } from './ui/mapTactics';
+import { mapTactics, missionPlan } from './ui/mapTactics';
 import { postalMapa } from './ui/postalMapa';
 import { icon, mapIcons } from './ui/icons';
 import { Renderer } from './render/scene';
@@ -188,7 +188,7 @@ function showMenu(message = '') {
       </section>
       <div class="label">Elegir mapa</div>
       <div class="maps">${maps}</div>
-      <div class="mapdesc mission-brief"><figure><img src="${minimap(cur.id)}" alt="Plano del terreno: las puertas aparecen en rojo y la radio en turquesa."/><figcaption>Plano del terreno</figcaption></figure>
+      <div class="mapdesc mission-brief">${missionPlan(cur.id, minimap(cur.id))}
         <div><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p>${cur.id==='emisora' ? '<p><strong>Solo en el Patio:</strong> Baliza de desvío (una carga, hasta 3 comunes a 5 casillas), alijo entre oleadas y Lanzador desde la oleada 4.</p>' : ''}</div></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
