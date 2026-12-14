@@ -93,7 +93,7 @@ it.runIf(study === 'pico-30')('mide todos los pasos hasta el fin de la última o
         peak=s.zombies.length;
         tick=n;
         queueAtPeak=s.spawnQueue.length;
-        const counts = {comun:0,corredor:0,bruto:0,hinchado:0};
+        const counts = {comun:0,corredor:0,bruto:0,hinchado:0,lanzador:0};
         for (const z of s.zombies) counts[z.kind]++;
         composition=counts;
         if (dump) snapshot=JSON.stringify(s);

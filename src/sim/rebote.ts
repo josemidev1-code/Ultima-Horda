@@ -32,13 +32,22 @@ function corredor(c: CampoRebote, origen: Punto, destino: Punto) {
 }
 /** El director de IA proporciona dirección cardinal, hacia una defensa concreta. */
 export function prepararRebote(c: CampoRebote, lanzador: Punto & { id: number }, candidatos: readonly Actor[],
-  dx: number, dy: number, reservados: ReadonlySet<number>): Rebote | null {
+  dx: number, dy: number, reservados: ReadonlySet<number>, cercano=false): Rebote | null {
   if (!Number.isInteger(dx) || !Number.isInteger(dy) || Math.abs(dx) + Math.abs(dy) !== 1) return null;
   let elegido: Rebote | null = null;
   for (const z of candidatos) {
     if (z.hp <= 0 || z.id === lanzador.id || reservados.has(z.id) || (z.kind !== 'comun' && z.kind !== 'corredor')) continue;
     // Ambos deben compartir suelo, no alcanzarse a través de una pared.
-    if (Math.floor(z.x) !== Math.floor(lanzador.x) || Math.floor(z.y) !== Math.floor(lanzador.y)) continue;
+    const ax=Math.floor(lanzador.x),ay=Math.floor(lanzador.y),bx=Math.floor(z.x),by=Math.floor(z.y);
+    if(ax!==bx||ay!==by){
+      // Ayuda de campaña: un corredor de suelo conectado, sin atravesar el obstáculo.
+      // El ayudante debe estar en el mismo lado de la defensa que el pasajero.
+      if(!cercano||Math.hypot(z.x-lanzador.x,z.y-lanzador.y)>2.6||
+        Math.abs(ax-bx)+Math.abs(ay-by)>2||(ax-bx)*dx+(ay-by)*dy>0)continue;
+      const libreAyuda=(x:number,y:number)=>libre(c,x,y)&&!c.ocupado(x,y)&&!c.barricada(x,y);
+      const mx=ax+Math.sign(bx-ax),my=ay+Math.sign(by-ay);
+      if(!libreAyuda(bx,by)||!(ax!==bx&&libreAyuda(mx,ay)||ay!==by&&libreAyuda(ax,my)))continue;
+    }
     const origen = { x: z.x, y: z.y };
     const destino = { x: Math.floor(z.x) + 2 * dx + .5, y: Math.floor(z.y) + 2 * dy + .5 };
     if (corredor(c, origen, destino) && (!elegido || z.id < elegido.pasajero))

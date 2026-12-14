@@ -10,7 +10,7 @@ function baseWave(cfg: GameConfig, n: number): WaveDef {
   const boss = (n + 1) % O.jefeCada === 0;
   // Reparto que va cambiando: menos comunes y más brutos según avanza la partida.
   const t = Math.min(1, k / 24);
-  const share: Record<ZombieKind, number> = {
+  const share: Record<Exclude<ZombieKind,'lanzador'>, number> = {
     comun: 0.5 - 0.22 * t,
     corredor: 0.32 - 0.04 * t,
     bruto: 0.1 + 0.12 * t + (boss ? 0.12 : 0),
@@ -18,7 +18,7 @@ function baseWave(cfg: GameConfig, n: number): WaveDef {
   };
   const sum = Object.values(share).reduce((a, b) => a + b, 0);
   // Reparto por restos mayores: el redondeo individual cambiaba el total de la oleada.
-  const quotas = (Object.keys(share) as ZombieKind[]).map((tipo) => {
+  const quotas = (Object.keys(share) as (keyof typeof share)[]).map((tipo) => {
     const exact = total * share[tipo] / sum;
     return { tipo, cantidad: Math.floor(exact), resto: exact - Math.floor(exact) };
   });
@@ -48,6 +48,7 @@ export function waveInterval(cfg: GameConfig, n: number): number {
 }
 
 const THREATS = {
+  lanzador: { title:'Carga de lanzador', tip:'Un impacto durante el aviso corta el salto.' },
   comun: { title: 'Marea de comunes', tip: 'Concentra los pinchos en el paso estrecho.' },
   corredor: { title: 'Incursión veloz', tip: 'Cierra los huecos y ralentiza a los corredores.' },
   bruto: { title: 'Asedio de brutos', tip: 'Prepara una segunda línea detrás de las barricadas.' },
@@ -83,6 +84,11 @@ export function waveBrief(cfg: GameConfig, waveIndex: number, players: number) {
       donor.cantidad -= transfer;
       dest.cantidad += transfer;
     }
+  }
+  if(cfg.patio && (waveIndex+1)%4===0){
+    const comun=groups.find(g=>g.tipo==='comun');
+    if(comun && comun.cantidad>1){comun.cantidad--;groups.push({tipo:'lanzador',cantidad:1});
+      return {...THREATS.lanzador,groups,total};}
   }
   return { ...THREATS[role], groups, total };
 }

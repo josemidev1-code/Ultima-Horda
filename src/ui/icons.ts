@@ -16,6 +16,7 @@ const glyphs = {
   pinchos: '<path fill-rule="evenodd" d="M1 22l3-13 6 11L16 2l4 17 7-14-1 15 4-2 1 5-5 5H7l-6-3Z M6 23l3 2h15l2-2Z"/>',
   ralentizador: '<path fill-rule="evenodd" d="M10 3h12l2 3-2 2H10L8 6Z M21 9l4 2-1 3-16 5-2-3 1-3Z M22 16l3 2-1 3-6 2v2h7l4 4H3l4-4h7v-2l-5 1-2-3Z"/>',
   torreta: '<path fill-rule="evenodd" d="M4 7l4-4h11l4 4h7v5l-7 2-3 4H9l-5-4Z M9 10a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0Z M12 19h8v3l9 5v3h-5l-7-5v5h-4v-5l-6 5H2v-3l10-6Z"/>',
+  baliza: '<path fill-rule="evenodd" d="M2 5h4v11H2Zm24 0h4v11h-4ZM8 8h4v6H8Zm12 0h4v6h-4ZM14 3h4v16l7 6v4H7v-4l7-6Zm2 20-3 3h6Z"/>',
   antena: '<path d="m15 8-4 19H6v3h20v-3h-5L17 8Z"/><path d="M10 5C5 9 5 16 9 20M22 5c5 4 5 11 1 15m-4-12c3 2 3 6 1 9m-8-9c-3 2-3 6-1 9" class="icon-line icon-bright"/>',
   reparacion: '<path d="m21 3-2 6 4 4 6-2-1 7-5 3-5-1L9 29l-6-5 10-10-1-5 3-5Z"/><path d="m7 25 8-8" class="icon-line"/>',
   municion: '<path d="M5 11 10 3l5 8v15h-2v3H7v-3H5Zm12 5 5-8 5 8v10h-2v3h-6v-3h-2Z"/><path d="M7 14h6m6 6h6" class="icon-line"/>',

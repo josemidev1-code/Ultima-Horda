@@ -1,3 +1,4 @@
+import { alijoValido } from './alijoPatio';
 // Un relevo necesita estado de *reglas*, no la foto compacta y redondeada para el dibujo.
 import type { GameConfig } from '../config';
 import type { GameState } from './types';
@@ -54,7 +55,7 @@ function known(v: unknown, choices: object): v is string {
 }
 function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint['state'] {
   const s=obj(raw);
-  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion','ensayoRebote');
+  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion','ensayoRebote alijo');
   requireValue(num(s.time,0) && ['preparacion','oleada','victoria','derrota'].includes(String(s.phase)) &&
     num(s.phaseTimer) && int(s.wave,0,cfg.oleadas.total-1) && num(s.scrap,0) && num(s.radioMax,1) && num(s.radioHp,0,s.radioMax) &&
     num(s.spawnTimer) && int(s.nextZombieId,1) && int(s.rng,-2147483648,2147483647) && int(s.kills) && int(s.gridVersion));
@@ -81,9 +82,10 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
     ids.add(id);
   };
   for(const rawZombie of list(s.zombies,4096)){
-    const z=obj(rawZombie);keys(z,'id kind x y hp maxHp attackCd mode slowed slowTimer heading','selfDestruct');
+    const z=obj(rawZombie);keys(z,'id kind x y hp maxHp attackCd mode slowed slowTimer heading','selfDestruct lanzamientoUsado');
+    requireValue(z.lanzamientoUsado===undefined||(cfg.patio&&z.kind==='lanzador'&&z.lanzamientoUsado===true));
     registerId(z.id);
-    requireValue(known(z.kind,cfg.zombis) && position(z) && num(z.maxHp,1) && num(z.hp,0,z.maxHp) &&
+    requireValue(known(z.kind,cfg.zombis) && (cfg.patio||z.kind!=='lanzador') && position(z) && num(z.maxHp,1) && num(z.hp,0,z.maxHp) &&
       num(z.attackCd) && num(z.slowTimer) && num(z.heading) && ['andar','barricada','radio'].includes(String(z.mode)) &&
       typeof z.slowed==='boolean' && (z.selfDestruct===undefined||typeof z.selfDestruct==='boolean'));
   }
@@ -94,11 +96,18 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
   const pieces=obj(s.pieces), area=cfg.mapa.ancho*cfg.mapa.alto;
   requireValue(Object.keys(pieces).length<=area);
   for(const [cell,value] of Object.entries(pieces)){
-    const p=obj(value);keys(p,'kind hp owner','cd aim builderId');
-    requireValue(int(Number(cell),0,area-1) && String(Number(cell))===cell && known(p.kind,cfg.piezas) && num(p.hp,0) &&
+    const p=obj(value);keys(p,'kind hp owner','cd aim builderId sos');
+    if(p.sos!==undefined){
+      const b=obj(p.sos);keys(b,'x y fase ticks ids');
+      const activos=list(b.ids,3);
+      requireValue(cfg.patio&&p.kind==='baliza'&&b.x===Number(cell)%cfg.mapa.ancho&&b.y===Math.floor(Number(cell)/cfg.mapa.ancho)&&
+        (b.fase==='pulso'&&int(b.ticks,0,89)||b.fase==='agotada'&&b.ticks===90&&!activos.length)&&
+        activos.every(id=>int(id,1,(s.nextZombieId as number)-1))&&new Set(activos).size===activos.length);
+    }
+    requireValue(int(Number(cell),0,area-1) && String(Number(cell))===cell && known(p.kind,cfg.piezas) && (cfg.patio||p.kind!=='baliza') && num(p.hp,0) &&
       int(p.owner,0,1) && (p.builderId===undefined || (typeof p.builderId==='string' && p.builderId.length>0 && p.builderId.length<=128)) && (p.cd===undefined||num(p.cd)) && (p.aim===undefined||num(p.aim)));
   }
-  requireValue(list(s.spawnQueue,4096).every(kind=>known(kind,cfg.zombis)));
+  requireValue(list(s.spawnQueue,4096).every(kind=>known(kind,cfg.zombis)&&(cfg.patio||kind!=='lanzador')));
 }
 
 /** Recibe siempre una configuración de confianza local. La sesión debe validar remitente, época y secuencia. */
@@ -106,6 +115,8 @@ export function restaurarCheckpoint(raw: unknown, cfg: GameConfig): Game {
   const c=obj(raw);keys(c,'version mapa nivel reglas state');
   requireValue(c.version===1 && c.mapa===cfg.mapa.id && c.nivel===cfg.nivel && c.reglas===huella(cfg));
   validateState(c.state,cfg);
+  if (Object.hasOwn(c.state, 'alijo')) requireValue(cfg.patio &&
+    alijoValido(c.state.alijo,c.state.wave,c.state.phase));
   const game=new Game(cfg,1); // Mundo y cachés de rutas nuevos, nunca los del anfitrión anterior.
   if(Object.hasOwn(c.state,'ensayoRebote')) requireValue(ensayoValido(
     c.state.ensayoRebote,game,c.state.phase,c.state.zombies,0,c.state.nextZombieId-1));

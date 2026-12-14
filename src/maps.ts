@@ -141,6 +141,7 @@ export function buildConfig(mapId: string, nivel: number): GameConfig {
   const cfg: GameConfig = structuredClone(CONFIG);
   const lv = NIVELES.find((l) => l.n === nivel) ?? NIVELES[1];
   cfg.mapa = structuredClone(findMap(mapId));
+  cfg.patio = mapId==='emisora';
   cfg.nivel = lv.n;
   for (const z of Object.values(cfg.zombis)) z.vida = Math.round(z.vida * lv.vida);
   cfg.oleadas.zombisBase *= lv.cantidad;

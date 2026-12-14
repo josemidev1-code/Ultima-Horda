@@ -17,6 +17,8 @@ import { GuestSession } from './net/guest';
 import { roomPeerId, newRoomCode, newPeerId, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
+import { PatioPanel } from './ui/patio-panel';
+import type { AlijoId, OpcionAlijo } from './sim/alijoPatio';
 import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent, GameState } from './sim/types';
 import { YardMap } from './sim/grid';
@@ -37,6 +39,20 @@ const input = new Input(canvas);
 const renderer = new Renderer(canvas, new YardMap(CONFIG), CONFIG);
 
 let session: Session | null = null;
+let patioPanel: PatioPanel | null = null;
+const ALIJO_NOMBRES: Record<AlijoId, string> = {municion:'Munición',soldadura:'Soldadura',chatarra:'Chatarra'};
+function eligeAlijo(wave:number, id:AlijoId) {
+  if (session?.mySlot === 0 && !paused && !session.lobby)
+    session.send({t:'alijo',slot:0,wave,id});
+}
+function seleccionaBaliza() {
+  if (session?.game.cfg.patio && !paused && !session.lobby && !endShown)
+    selected = selected === 'baliza' ? null : 'baliza';
+}
+function etiquetaAlijo(o:OpcionAlijo) {
+  if (o.id === 'municion') return `+${o.escopeta} cartuchos y +${o.bazuca} cohete por jugador`;
+  return o.id === 'soldadura' ? `+${o.value} vida de radio` : `+${o.value} chatarra del equipo`;
+}
 type CarrilReto='norte'|'sur';
 type ReboteConRed = Session & {
   readonly modoReto?: 'rebote-dev/1';
@@ -173,7 +189,7 @@ function showMenu(message = '') {
       <div class="label">Elegir mapa</div>
       <div class="maps">${maps}</div>
       <div class="mapdesc mission-brief"><figure><img src="${minimap(cur.id)}" alt="Plano del terreno: las puertas aparecen en rojo y la radio en turquesa."/><figcaption>Plano del terreno</figcaption></figure>
-        <div><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p></div></div>
+        <div><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p>${cur.id==='emisora' ? '<p><strong>Solo en el Patio:</strong> Baliza de desvío (una carga, hasta 3 comunes a 5 casillas), alijo entre oleadas y Lanzador desde la oleada 4.</p>' : ''}</div></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
       <div class="stars-help">1 estrella: oleada 10 · 2: oleada 20 · 3: las 30. Las estrellas desbloquean el siguiente nivel.</div>
@@ -281,13 +297,14 @@ function showMenu(message = '') {
       guest.onLost = () => {
         session?.dispose();
         session = null;
+        patioPanel?.dispose(); patioPanel=null;
         showMenu('Se ha perdido la conexión con el anfitrión.');
       };
       start(guest);
     } catch (e) {
       const m = (e as Error).message;
       msg.style.color = 'var(--danger)';
-      msg.textContent = m === 'llena' ? 'Esa sala ya tiene dos jugadores.' : m === 'no-encontrada' ? 'No hay ninguna sala con ese código.' : `Error: ${m}`;
+      msg.textContent = m === 'llena' ? 'Esa sala ya tiene dos jugadores.' : m === 'no-encontrada' ? 'No hay ninguna sala con ese código.' : m === 'incompatible' ? 'La sala usa otra versión. Abrid ambos la misma versión del juego.' : `Error: ${m}`;
     }
   };
   s.querySelector('#join')!.addEventListener('click', doJoin);
@@ -316,6 +333,7 @@ const neutralInput = () => ({ mx:0,my:0,aim:yaw,shoot:false,weapon });
 function leaveToMenu() {
   const prior=session;
   session=null;
+  patioPanel?.dispose(); patioPanel=null;
   prior?.dispose();
   if(import.meta.env.DEV){reboteDev=null;visualRebote?.dispose();visualRebote=null;}
   showMenu();
@@ -356,6 +374,9 @@ function start(sess: Session, heredada=false) {
   session?.dispose();
   session = sess;
   if(import.meta.env.DEV){if(sess!==reboteDev)reboteDev=null;visualRebote?.dispose();visualRebote=null;}
+  patioPanel?.dispose();
+  patioPanel=sess.game.cfg.patio ? new PatioPanel(document.querySelector<HTMLElement>('.readout')!,
+    {onBaliza:seleccionaBaliza,onClaim:eligeAlijo}) : null;
   paused=false;
   waitingLobby=!!sess.lobby;
   if (!heredada) rankingRunId=sinRegistro(sess)?null:newRankingRun();
@@ -580,6 +601,7 @@ function frame(now: number) {
       togglePause();input.endFrame(); // no propagar teclas de pausa a controles de partida
     }
     if (paused) {
+      patioPanel?.update({baliza:null,alijo:null});
       input.setPlaying(false);
       // En sala, no congelar latidos, fotos ni órdenes de quien sigue jugando.
       if (!(activeSession instanceof LocalSession)) {
@@ -637,6 +659,12 @@ function frame(now: number) {
           (session as ReboteConRed).comprarBobinaReto?.(ensayo.carril);
         }else hud.toast((session as ReboteSession).comprarBobina()?'Bobina armada':'No hay una compra de bobina disponible');
       }
+      else if (k === 'b' && game.cfg.patio) seleccionaBaliza();
+      else if (k === 'j' || k === 'k' || k === 'l') {
+        const a = game.state.alijo;
+        const o = a?.options[['j','k','l'].indexOf(k)];
+        if (a && !a.chosen && o) eligeAlijo(a.wave,o.id);
+      }
       else if (k === 'h') hud.toggleHelp();
       else if (k === 'm') hud.toast(sfx.toggleMute() ? 'Sonido apagado (M)' : 'Sonido encendido (M)');
       else if (k === 'v') showRoutes = !showRoutes;
@@ -645,7 +673,7 @@ function frame(now: number) {
     }
     if (input.wheel) {
       if(ensayo)pickSlot(SLOTS.indexOf(selected==='barricada'?'pistola':'barricada'));
-      else pickSlot(SLOTS.indexOf(selected === 'desmontar' ? weapon : selected ?? weapon) + input.wheel);
+      else pickSlot(SLOTS.indexOf((selected === 'desmontar' || selected === 'baliza') ? weapon : selected ?? weapon) + input.wheel);
     }
     if (input.rightClicked) selected = null;
 
@@ -735,6 +763,7 @@ function frame(now: number) {
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
       if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
+      if (ev.t === 'avisoLanzador') hud.toast('¡Lanzador preparando el salto! Un impacto lo interrumpe.');
       if (ev.t === 'oleada' && !ensayo) hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
       if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
       if (ev.t === 'desmontado') {
@@ -784,6 +813,12 @@ function frame(now: number) {
     renderer.sync(retoActual?st:(session.visualState?.() ?? st), dt, retoActual?1:session.smooth);
     if(import.meta.env.DEV&&retoActual)presentarRebote(retoActual,st);
     hud.update(st, selected ?? weapon, me, dt, presentationYaw);
+    const a=st.alijo;
+    patioPanel?.update({
+      baliza:ended ? null : {cost:game.cfg.piezas.baliza.coste,selected:selected==='baliza',disabled:!game.isUnlocked('baliza')},
+      alijo:a&&!a.chosen ? {id:a.wave,canClaim:session.mySlot===0,choices:a.options.map(o=>({kind:o.id,label:etiquetaAlijo(o)}))} : null,
+      receipt:a?.chosen ? `Alijo recibido: ${ALIJO_NOMBRES[a.chosen]}` : undefined,
+    });
     hud.net(retoActual?estadoRebote(retoActual):session.status());
     hud.view(fps, input.looking, !endShown);
   } else {

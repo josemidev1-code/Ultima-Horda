@@ -270,6 +270,15 @@ export class Sfx {
             this.tone(0.14, 'triangle', 110, ev.jefe ? 80 : 165, 0.55, i * 0.6, 0.15);
           }
           break;
+        case 'avisoLanzador':
+          prioridadMusical = Math.max(prioridadMusical,.38);
+          place(ev);
+          this.tone(.26*this.att(ev,me),'triangle',245,405,.16);
+          this.tone(.22*this.att(ev,me),'triangle',405,530,.16,.17);
+          break;
+        case 'alijo':
+          [659, 988].forEach((f,i)=>this.tone(0.13,'sine',f,f,.13,i*.085));
+          break;
         case 'mejora':
           [523, 659, 784, 1046].forEach((f, i) => this.tone(0.16, 'triangle', f, f, 0.18, i * 0.07));
           break;

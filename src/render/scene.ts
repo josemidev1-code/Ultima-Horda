@@ -1,3 +1,5 @@
+import { poseRebote, REBOTE } from '../sim/rebote';
+import { poseBaliza } from './models';
 import { reservaDeCinta } from './reservaDeCinta';
 import { maletaDeGuardia } from './maletaDeGuardia';
 import { PistolaDeCampo } from './pistolaDeCampo';
@@ -82,6 +84,10 @@ export class Renderer {
   private routeDots = new THREE.Group();
   private routeKey = '';
   private ringTimer = 0;
+  // Un único aviso en suelo: no añade dibujadas fuera de un lanzamiento activo.
+  private saltoAviso = new THREE.Mesh(new THREE.RingGeometry(.35,.47,24),
+    new THREE.MeshBasicMaterial({ color:0xffbe55, transparent:true, opacity:.88, depthWrite:false }));
+
   private shake = 0;
   private tactical!: ReturnType<typeof frameYard>;
   // Primera persona
@@ -125,7 +131,9 @@ export class Renderer {
     this.ghostTile.position.y = 0.03;
     this.ghost.add(this.ghostTile);
     this.ghost.visible = false;
-    this.scene.add(this.ghost);
+    this.saltoAviso.rotation.x=-Math.PI/2;
+    this.saltoAviso.visible=false;
+    this.scene.add(this.ghost,this.saltoAviso);
     this.scene.add(this.estelas.mesh, this.barrasZombis.grupo, this.routeDots, this.lotesDefensas.grupo, this.particulasImpacto.mesh);
 
     // Arma en la mano: cuelga de la cámara.
@@ -466,6 +474,14 @@ export class Renderer {
     // Zombis
     this.barrasZombis.limpiar();
     const seenZ = new Set<number>();
+    const arco = this.mapaEnsayo ? undefined : state.ensayoRebote?.arco;
+    const salto = arco && (arco.fase==='aviso' || arco.fase==='vuelo' || arco.fase==='retorno') ? arco : undefined;
+    this.saltoAviso.visible=!!salto;
+    if (salto) {
+      this.saltoAviso.position.set(salto.destino.x,.05,salto.destino.y);
+      this.saltoAviso.scale.setScalar(this.fp.reducedMotion ? 1 : .9+.18*(salto.fase==='aviso' ? salto.tick/REBOTE.aviso : 1));
+    }
+    const altura = salto ? poseRebote(salto).altura : 0;
     for (const z of state.zombies) {
       seenZ.add(z.id);
       let e = this.zombies.get(z.id);
@@ -488,6 +504,16 @@ export class Renderer {
       if(rig.skin?.ready)rig.skin.mesh.castShadow=!sombras||sombras.has(z.id);
       e.rig.group.position.x += (z.x - rig.group.position.x) * k;
       e.rig.group.position.z += (z.y - rig.group.position.z) * k;
+      if(!this.mapaEnsayo) {
+        const vuelo=salto?.pasajero===z.id;
+        rig.group.position.y=vuelo ? altura : 0;
+        if(vuelo) {
+          // El arco usa el mismo progreso para XYZ; no arrastrar el pasajero con el filtro terrestre.
+          const p=poseRebote(salto);
+          rig.group.position.x=p.x;
+          rig.group.position.z=p.y;
+        }
+      }
       if(rig.skin?.ready){
         const p=rig.group.position,c=this.camera.position;
         rig.skin.usarDistancia((p.x-c.x)**2+(p.y+1-c.y)**2+(p.z-c.z)**2);
@@ -497,7 +523,8 @@ export class Renderer {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       rig.group.rotation.y += dh * Math.min(1, dt * 10);
 
-      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion);
+      const aviso = salto?.fase==='aviso' && salto.lanzador===z.id ? salto.tick/REBOTE.aviso : undefined;
+      poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion, aviso);
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
       this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
@@ -546,6 +573,7 @@ export class Renderer {
         this.lotesDefensas.registrar(obj);
       }
       if (e.obj.scale.x < 1) e.obj.scale.setScalar(Math.min(1, e.obj.scale.x + dt * 6));
+      if (pc.kind === 'baliza') poseBaliza(e.obj,pc.sos?.fase);
       if (pc.kind === 'torreta' && pc.aim !== undefined) {
         const head = e.obj.getObjectByName('cabeza');
         if (head) {
@@ -767,6 +795,7 @@ export class Renderer {
 
   /** Limpia restos visuales al reiniciar. */
   clearTransient() {
+    this.saltoAviso.visible=false;
     this.barrasZombis.limpiar();
     this.estelas.limpiar();
     this.particulasImpacto.limpiar();

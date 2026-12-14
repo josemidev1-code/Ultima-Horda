@@ -8,7 +8,7 @@ import { EleccionRelevo, type Mandato } from './relevo';
 import { CONFIG, type GameConfig } from '../config';
 import type { BuildBlock, Command, GameEvent, PlayerInput, PlayerState } from '../sim/types';
 import { FIXED_DT, type Session } from './session';
-import { newPeerId, packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady, type MsgAdios } from './protocol';
+import { PATIO_WIRE, newPeerId, packState, SNAPSHOT_HZ, TIMEOUT_S, type MsgCmd, type MsgHello, type MsgInput, type MsgSnap, type MsgLobbyReady, type MsgAdios } from './protocol';
 import type { Transport } from './transport';
 
 import type {FabricaReto} from './protocol';
@@ -73,7 +73,7 @@ export class HostSession implements Session {
     }
     transport.on('hola', (m: MsgHello) => {
       if (this.closed || !m || typeof m.from!=='string' || !m.from || m.from.length>128 || m.from===this.myId) return;
-      if(m.modo!==this.modoReto){transport.send('incompatible',{to:m.from});return;}
+      if(m.modo!==this.modoReto || (this.game.cfg.patio && m.patioWire!==PATIO_WIRE)){transport.send('incompatible',{to:m.from});return;}
       if (this.guestId && this.guestId !== m.from) {
         transport.send('llena', { to: m.from });
         return;
@@ -86,7 +86,7 @@ export class HostSession implements Session {
       } else this.game.addPlayer(m.from, 1);
       if (isNew) this.reservado = null;
       this.mandato={...this.mandato,suplente:m.from};
-      transport.send('bienvenida', { ...(this.director?{modo:this.modoReto,carril:this.carrilReto}:{}), mandato: this.mandato, to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, lobby: this.waiting });
+      transport.send('bienvenida', { ...(this.director?{modo:this.modoReto,carril:this.carrilReto}:{}), mandato: this.mandato, to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, patio:this.game.cfg.patio, lobby: this.waiting });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
     });

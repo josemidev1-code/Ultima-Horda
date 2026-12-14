@@ -1,8 +1,8 @@
 // Configuración de juego en un único sitio.
 // Cambia aquí velocidades, vidas, daños, costes y oleadas sin tocar la lógica.
 
-export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado';
-export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta';
+export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado' | 'lanzador';
+export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta' | 'baliza';
 export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
 
 export type Lado = 'oeste' | 'este' | 'norte' | 'sur';
@@ -120,6 +120,7 @@ export interface WaveDef {
 }
 
 export const CONFIG = {
+  patio: false, // solo buildConfig activa la vertical de campaña
   mapa: {
     id: 'emisora',
     nombre: 'Patio de la emisora',
@@ -252,6 +253,8 @@ export const CONFIG = {
       costeRomper: 6, // prefiere ir recto y destrozar
       recompensa: 20,
     },
+    lanzador: { nombre:'Lanzador', velocidad:1.28, vida:115, danoRadio:7, danoBarricada:12,
+      cadenciaGolpe:1.1, radio:.30, costeRomper:4, recompensa:9 },
     hinchado: {
       nombre: 'Hinchado',
       velocidad: 1.1,
@@ -267,6 +270,8 @@ export const CONFIG = {
   } as Record<ZombieKind, ZombieStats>,
 
   piezas: {
+    baliza: { nombre:'Baliza de desvío', coste:30, vida:1, bloquea:false, danoPorSegundo:0,
+      factorVelocidad:1, duracionLento:0 },
     barricada: {
       nombre: 'Barricada',
       coste: 15,

@@ -86,6 +86,6 @@ describe('mapas y niveles', () => {
     expect(f.economia.chatarraInicial).toBeGreaterThan(p.economia.chatarraInicial);
     expect(p.oleadas.zombisPorOleada).toBeGreaterThan(f.oleadas.zombisPorOleada);
     // El mapa por defecto en nivel normal es exactamente la configuración base.
-    expect(n).toEqual(CONFIG);
+    expect(n).toEqual({...CONFIG,patio:true});
   });
 });

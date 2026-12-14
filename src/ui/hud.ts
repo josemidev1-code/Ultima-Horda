@@ -17,7 +17,8 @@ const setText = (node: HTMLElement, value: string) => {
   if (node.textContent !== value) node.textContent = value;
 };
 
-const pieceAction: Record<PieceKind, string> = {
+const pieceAction: Record<PieceKind | 'baliza', string> = {
+  baliza: '1 carga · desvía hasta 3 comunes a 5 casillas',
   barricada: 'Bloquea el paso', pinchos: 'Hacen más daño si el zombi aún lleva pegamento',
   ralentizador: 'Frena al pisarlo. Coloca pinchos después para aprovechar el pegamento', torreta: 'Dispara sola',
 };

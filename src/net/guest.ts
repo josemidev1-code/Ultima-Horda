@@ -11,7 +11,7 @@ import { Game, resolveCircle } from '../sim/game';
 import { buildConfig } from '../maps';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 import type { Session } from './session';
-import { INPUT_HZ, TIMEOUT_S, unpackState, type MsgCmdResult, type MsgSnap, type MsgWelcome } from './protocol';
+import { PATIO_WIRE, INPUT_HZ, TIMEOUT_S, unpackState, type MsgCmdResult, type MsgSnap, type MsgWelcome } from './protocol';
 import type { Transport } from './transport';
 
 export type JoinError = 'llena' | 'no-encontrada';
@@ -144,7 +144,12 @@ export class GuestSession implements Session {
         clearInterval(timer);
         if(m.modo!==fabrica?.modo || (fabrica && ((m.carril!=='norte' && m.carril!=='sur') || m.mandato?.suplente!==myId || m.mandato?.sala!==room))){reject(Error('incompatible'));return;}
         if(fabrica){g.game=new Game(fabrica.config());g.carril=m.carril;}
-        else if (m.mapa) g.game = new Game(buildConfig(m.mapa, m.nivel ?? 2));
+        else if (m.mapa) {
+          const cfg = buildConfig(m.mapa, m.nivel ?? 2);
+          // Hosts base/de ensayo antiguos no activan contenido por inferencia.
+          cfg.patio = cfg.patio && m.patio === true;
+          g.game = new Game(cfg);
+        }
         g.game.state.players = [];
         g.lobbyReady = m.lobby ? [] : null;
         if(m.mandato && m.mandato.sala===room && m.mandato.suplente===myId) g.eleccion=new EleccionRelevo(m.mandato);
@@ -167,7 +172,7 @@ export class GuestSession implements Session {
           reject(new Error('no-encontrada'));
           return;
         }
-        transport.send('hola', { from: myId,...(fabrica?{modo:fabrica.modo}:{}) });
+        transport.send('hola', { from: myId,patioWire:PATIO_WIRE,...(fabrica?{modo:fabrica.modo}:{}) });
       };
       const timer = setInterval(hello, 700);
       hello();

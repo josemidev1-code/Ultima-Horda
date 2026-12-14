@@ -1,6 +1,8 @@
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
 import { SkeletalActor } from './skeletalActor';
 import * as THREE from 'three';
+import { crearBalizaPatio } from './balizaPatio';
+export { poseBaliza } from './balizaPatio';
 import { batch } from './modelBatch';
 import { OperatorRig } from './operators';
 import { inkMaterial, zombieColors } from './cartoon';
@@ -114,7 +116,8 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
 }
 
 // ---------- Piezas ----------
-export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
+export function makePiece(kind: PieceKind|'baliza', materialOverride?: THREE.Material) {
+  if(kind==='baliza')return crearBalizaPatio(materialOverride);
   const g = new THREE.Group();
   const bo = (name:string, fn:Parameters<typeof batch>[1], glow=false) => batch(name,fn,materialOverride,glow);
   const wood=0xdd9650, dark=0x584255, iron=0xaac6de, straw=0xf5c777;

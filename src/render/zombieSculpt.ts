@@ -14,7 +14,10 @@ interface Profile {
   arm: Pair; shoulder: number; armRest: number;
 }
 
-export const zombieProfiles: Record<ZombieKind, Profile> = {
+export const zombieProfiles: Record<ZombieKind|'lanzador', Profile> = {
+  lanzador: { jacket:0x216266,trim:0xc48651,pants:0x344b61,shoes:0x3b4656,leg:[.39,.14],hip:.144,
+    torso:[.38,.42,.48],tilt:.33, head:[.32,.30,.32],headOffset:[.21,.48],square:.85,
+    arm:[.63,.105],shoulder:.235,armRest:-.78 },
   comun: { jacket: 0x327c75, trim: 0xb9db8a, pants: 0x40406a, shoes: 0x474454,
     leg: [.46,.143], hip: .108, torso: [.35,.51,.42], tilt: .13,
     head: [.35,.362,.34], headOffset: [.118,.64], square: .78,
@@ -76,18 +79,27 @@ function patch(m:Sculpture,c:number,points:Triple[]) {
   m.shape(geo,c,[0,0,0],[1,1,1]);
 }
 
-const bodyLines: Record<ZombieKind, Ring[]> = {
+const bodyLines: Record<ZombieKind|'lanzador', Ring[]> = {
+  lanzador: [[0,-.13,.34,.36],[.25,-.06,.43,.45],[.72,.02,.50,.53],[1,.09,.38,.43]],
   comun: [[-.01,-.05,.30,.35],[.20,-.02,.41,.42],[.53,.03,.49,.45],[.81,.02,.46,.56],[1,.09,.31,.36]],
   corredor: [[-.02,-.05,.29,.29],[.30,-.04,.34,.32],[.56,.00,.44,.39],[.83,.08,.51,.55],[1,.17,.29,.28]],
   bruto: [[-.05,.06,.24,.25],[.10,.065,.30,.31],[.29,.055,.35,.36],[.52,.005,.48,.48],[.72,-.06,.59,.56],[.88,-.12,.61,.58],[1.00,-.17,.48,.42],[1.08,-.18,.27,.25]],
   hinchado: [[-.23,.16,.24,.31],[-.16,.22,.52,.52],[-.01,.22,.68,.67],[.20,.19,.77,.71],[.40,.145,.715,.685],[.55,.09,.63,.61],[.71,.012,.51,.49],[.84,-.04,.38,.38],[1,-.10,.23,.22]],
 };
 
-export function sculptBody(m: Sculpture, kind: ZombieKind) {
+export function sculptBody(m: Sculpture, kind: ZombieKind|'lanzador') {
   const p=zombieProfiles[kind], [x,y,z]=p.torso;
   m.shape(shell(bodyLines[kind],kind==='bruto'?.97:kind==='hinchado'?1:.85),kind==='hinchado'?0xd3a44e:p.jacket,[0,0,0],[x,y,z]);
 
   switch(kind) {
+    case 'lanzador':
+      m.box(0x382f49,[-.18,.245,0],[.19,.34,.295],[0,0,-.19]);
+      for(const l of [-1,1]){
+        m.beam(0xbc724a,[-.237,.09,l*.117],[-.17,.439,l*.117],.059,.063,7);
+        m.beam(0xfaad65,[-.171,.40,l*.142],[.137,.32,l*.137],.031,.034,6);
+      }
+      m.beam(0x345467,[-.17,.41,-.119],[-.235,.60,-.16],.023,.014,6);
+      break;
     case 'comun':
       // Peto encerado: pieza frontal de tela, no una caja pegada al torso.
       // El tirante intacto sostiene una hebilla de latón sobre la camisa.
@@ -186,14 +198,15 @@ export function sculptBody(m: Sculpture, kind: ZombieKind) {
   }
 }
 
-const headLines: Record<ZombieKind, Ring[]> = {
+const headLines: Record<ZombieKind|'lanzador', Ring[]> = {
+  lanzador: [[-.50,.11,.21,.31],[-.34,.10,.38,.43],[.06,0,.49,.5],[.36,-.09,.45,.48],[.52,-.07,.26,.30]],
   comun: [[-.50,.13,.20,.27],[-.34,.10,.41,.44],[-.07,.00,.49,.51],[.23,-.04,.48,.48],[.46,-.08,.31,.35],[.54,-.09,.16,.19]],
   corredor: [[-.49,.26,.18,.22],[-.31,.17,.39,.39],[-.02,.05,.49,.50],[.28,-.06,.53,.49],[.46,-.15,.33,.34]],
   bruto: [[-.57,.26,.29,.34],[-.41,.29,.45,.53],[-.24,.17,.48,.55],[.01,.06,.44,.49],[.22,-.03,.51,.55],[.42,-.16,.38,.40],[.51,-.18,.22,.26]],
   hinchado: [[-.45,.11,.23,.29],[-.28,.08,.38,.44],[.03,-.01,.46,.51],[.28,-.05,.41,.46],[.50,-.09,.15,.25]],
 };
 
-export function sculptFace(m: Sculpture, kind: ZombieKind) {
+export function sculptFace(m: Sculpture, kind: ZombieKind|'lanzador') {
   const first=m.parts.length;
   const p=zombieProfiles[kind], [x,y,z]=p.head, skin=zombieColors[kind];
   m.shape(shell(headLines[kind],p.square,kind==='comun'?10:12),skin,[0,0,0],p.head);
@@ -202,6 +215,11 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
   const soft = (c:number,at:Triple,size:Triple,angle:Triple=[0,0,0],sides=7) =>
     m.shape(shell([[-.48,0,.23,.23],[0,0,.51,.51],[.48,0,.24,.24]],.91,sides),
       c,at,size,angle);
+  if(kind==='lanzador') {
+    m.oval(0x243b50,[.131,.031,0],[.092,.091,.268]);
+    m.beam(0xf5c377,[.174,.038,-.100],[.174,.038,.100],.015,.015,5);
+    return;
+  }
   if(kind==='bruto') {
     // Casco de farero partido en diagonal. Un único ojo, bajo una gran lente
     // de calibración inclinada hacia arriba, se lee desde el patio y desde FPS.
@@ -328,7 +346,7 @@ export function sculptFace(m: Sculpture, kind: ZombieKind) {
 
 }
 
-export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
+export function sculptLeg(m: Sculpture, kind: ZombieKind|'lanzador', side: number) {
   const p=zombieProfiles[kind], [length,width]=p.leg;
   const kneeX=kind==='bruto'?.036:kind==='corredor'?.075:.03;
   m.beam(p.pants,[0,-.012,0],[kneeX,-length*.54,0],width*.63,width*.51,7);
@@ -376,7 +394,7 @@ export function sculptLeg(m: Sculpture, kind: ZombieKind, side: number) {
   m.beam(0xa99291,[width*.45,-length+.113,-width*.30],[width*.52,-length+.113,width*.31],.014);
 }
 
-export function sculptArm(m: Sculpture, kind: ZombieKind, side:number) {
+export function sculptArm(m: Sculpture, kind: ZombieKind|'lanzador', side:number) {
   const p=zombieProfiles[kind], [length,width]=p.arm, skin=zombieColors[kind];
   const elbow=-width*(kind==='corredor'?1.14:.62), end=elbow*.29;
   if(kind==='comun') {

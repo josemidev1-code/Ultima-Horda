@@ -49,3 +49,5 @@ Postales vectoriales de los cuatro mapas: ilustración original del proyecto, tr
 Lona y madera de barricada: geometría original del proyecto, con pliegues, costura y remaches procedurales. Sin recursos externos.
 
 Chapa, desgaste y facetas de los pinchos: geometría original del proyecto en `makePiece`, sin imágenes ni mallas externas.
+
+- **Patio, lanzador y baliza:** el arnés del lanzador y sus seis animaciones proceden del modelo Rebotador original generado con `scripts/characters/rebotador.py` y `rig.py`; La Llamona se modela en `src/render/balizaPatio.ts` a partir del concepto propio. Sin activos o texturas de terceros.

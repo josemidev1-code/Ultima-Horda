@@ -1,3 +1,4 @@
+import { alijoValido } from '../sim/alijoPatio';
 // Mensajes de red y codificación compacta de la "foto" de la partida que envía el anfitrión.
 import type { GameConfig, PieceKind, WeaponKind, ZombieKind } from '../config';
 import type { Checkpoint } from '../sim/checkpoint';
@@ -10,6 +11,7 @@ import type { YardMap } from '../sim/grid';
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 20;
 export const TIMEOUT_S = 6;
+export const PATIO_WIRE = 1;
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L para leerlo en voz alta
 export function newRoomCode(len = 5) {
@@ -52,6 +54,7 @@ export interface FabricaReto {
 export interface ExtraReto {modo:ModoReto;director:FotoDirector}
 export interface MsgHello {
   modo?:ModoReto;
+  patioWire?: number;
   from: string;
 }
 export type Sello = Pick<Mandato, 'partida' | 'epoca' | 'anfitrion'>;
@@ -65,6 +68,8 @@ export interface MsgWelcome {
   /** Mapa y nivel que ha elegido el anfitrión. */
   mapa?: string;
   nivel?: number;
+  /** Selección de la variante del Patio de la autoridad. */
+  patio?: boolean;
 }
 export interface MsgFull {
   to: string;
@@ -97,13 +102,14 @@ export interface MsgSnap {
 }
 
 // ---------- Foto compacta ----------
-const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto', 'hinchado'];
-const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta'];
+const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto', 'hinchado', 'lanzador'];
+const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta', 'baliza'];
 const MODES = ['andar', 'barricada', 'radio'] as const;
 const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
 const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
 
 export interface PackedState {
+  alijo?: NonNullable<GameState['alijo']>;
   rebote?: NonNullable<GameState['ensayoRebote']>;
   t: number;
   ph: GameState['phase'];
@@ -118,6 +124,7 @@ export interface PackedState {
   r: [number, number, number, number, number, number, number][];
   z: [number, number, number, number, number, number, number, number, number, number?][];
   c: [number, number, number, number, number, number?][];
+  balizas?: [number, 'pulso' | 'agotada'][];
   autores?: string[];
   rm: number;
   up: GameState['upgrades'];
@@ -128,8 +135,13 @@ export interface PackedState {
 export function packState(s: GameState): PackedState {
   const autores=[...new Set(Object.values(s.pieces).flatMap(pc=>pc.builderId?[pc.builderId]:[]))];
   const indices=new Map(autores.map((id,i)=>[id,i]));
+  const balizas: NonNullable<PackedState['balizas']> = [];
+  for (const [i,pc] of Object.entries(s.pieces))
+    if (pc.kind==='baliza' && pc.sos && pc.sos.fase!=='lista') balizas.push([Number(i),pc.sos.fase]);
   return {
+    ...(balizas.length ? {balizas} : {}),
     ...(s.ensayoRebote ? {rebote:structuredClone(s.ensayoRebote)} : {}),
+    ...(s.alijo ? {alijo:structuredClone(s.alijo)} : {}),
     ...(autores.length ? {autores} : {}),
     t: r2(s.time),
     ph: s.phase,
@@ -155,6 +167,14 @@ export function packState(s: GameState): PackedState {
 export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}): GameState {
   const pieces: GameState['pieces'] = {};
   for (const [cell,k,hp,owner,aim,author] of p.c) pieces[cell]={kind:PK[k],hp,owner,aim, builderId:typeof author==='number'?p.autores?.[author]:undefined};
+  // El invitado solo necesita la fase para dibujar; destinos y ticks son del host.
+  if (world?.cfg.patio && Array.isArray(p.balizas))
+    for (const item of p.balizas) {
+      if (!Array.isArray(item)) continue;
+      const [i,fase] = item;
+      if (Number.isInteger(i) && pieces[i]?.kind==='baliza' && (fase==='pulso'||fase==='agotada'))
+        pieces[i].sos = {x:i%world.map.w,y:Math.floor(i/world.map.w),fase,ticks:0,ids:[]};
+    }
   const state:GameState={
     time: p.t,
     phase: p.ph,
@@ -199,6 +219,7 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
     gridVersion: p.gv,
     events: [],
   };
+  if(world?.cfg.patio && alijoValido(p.alijo, p.w, p.ph)) state.alijo = structuredClone(p.alijo);
   if(world && p.rebote && ensayoValido(p.rebote,world,state.phase,state.zombies,.005001)) state.ensayoRebote=structuredClone(p.rebote);
   return state;
 }

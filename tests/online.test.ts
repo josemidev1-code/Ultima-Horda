@@ -47,6 +47,25 @@ describe('cooperativo por sala', () => {
     expect(guest.game.state.kills).toBe(7);
   });
 
+  it('la sala de Patio negocia la variante y rechaza clientes sin el formato nuevo', async () => {
+    const bus = new MemoryBus();
+    const ht = new MemoryTransport(bus), viejo = new MemoryTransport(bus);
+    await ht.connect(); await viejo.connect();
+    const host = new HostSession(ht,'TEST1','anfitrion',buildConfig('emisora',1));
+    let incompatible = '';
+    viejo.on('incompatible',(m:{to:string})=>incompatible=m.to);
+    viejo.send('hola',{from:'viejo'});
+    bus.flush();bus.flush(); // solicitud y respuesta viajan en turnos distintos
+    expect(incompatible).toBe('viejo');
+    expect(host.hasGuest).toBe(false);
+    viejo.close();
+    const join = GuestSession.join(new MemoryTransport(bus),'TEST1','invitado');
+    for(let i=0;i<5;i++){await Promise.resolve();bus.flush();}
+    const guest=await join;
+    expect(guest.game.cfg.patio).toBe(true);
+    guest.dispose();bus.flush();host.dispose();
+  });
+
   it('el invitado juega en el mapa y nivel que eligió el anfitrión', async () => {
     const { host, guest, bus } = await room(buildConfig('hospital', 3));
     host.tick(1 / 60, idle);

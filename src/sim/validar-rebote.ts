@@ -25,7 +25,7 @@ export function ensayoValido(v:unknown,{map,cfg}:{map:YardMap;cfg:GameConfig},ph
   const x=Math.floor(o.x),y=Math.floor(o.y),dx=Math.floor(d.x)-x,dy=Math.floor(d.y)-y;
   if(!((Math.abs(dx)===2 && dy===0)||(Math.abs(dy)===2 && dx===0)) || map.staticBlocked(x+dx/2,y+dy/2)) return false;
   const l=zombies.find(z=>z.id===a.lanzador),p=zombies.find(z=>z.id===a.pasajero);
-  if((l && l.kind!=='bruto') || (p && p.kind!=='comun' && p.kind!=='corredor') || (!l && f==='aviso') ||
+  if((l && l.kind!==(cfg.patio?'lanzador':'bruto')) || (p && p.kind!=='comun' && p.kind!=='corredor') || (!l && f==='aviso') ||
     (!p && f!=='cancelado' && f!=='aterrizado')) return false;
   if(p && (f==='aviso' || f==='vuelo' || f==='retorno')){
     if(phase!=='oleada') return false;
@@ -45,6 +45,7 @@ export function ensayoValido(v:unknown,{map,cfg}:{map:YardMap;cfg:GameConfig},ph
   }
   const b=v.bobina;
   if(b===null) return true;
+  if(cfg.patio)return false; // la bobina antiaérea es exclusiva del ensayo DEV
   return keys(b,['id','x','y','cargada']) && integer(b.id,0,map.w*map.h-1) && number(b.x) && number(b.y) &&
     b.x===b.id%map.w+.5 && b.y===Math.floor(b.id/map.w)+.5 && !!map.buildable[b.id] && typeof b.cargada==='boolean'
     && !(b.cargada===false && (f==='aviso'||f==='vuelo'||f==='aterrizado'));

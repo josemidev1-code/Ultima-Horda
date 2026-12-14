@@ -10,11 +10,12 @@ function smooth(v: number) { const t = clamp(v); return t * t * (3 - 2 * t); }
 
 // Cada cuerpo tiene un ritmo y una preparación que funcionan aun sin ver el color.
 const gait = {
+  lanzador: { stride:3.1, swing:.52, sway:.13, arms:.42, bounce:.036, fall:.48, reach:.83, limp:.79, prep:.34, draw:.13, strike:.19, compress:.075 },
   comun:    { stride:3.7, swing:.57, sway:.17, arms:.32, bounce:.044, fall:.46, reach:.89, limp:.52, prep:.34, draw:.085, strike:.15, compress:.055 },
   corredor: { stride:5.7, swing:1.04,sway:.06, arms:.89, bounce:.088, fall:.34, reach:2.55,limp:.85, prep:.56, draw:.069, strike:.19, compress:.045 },
   bruto:    { stride:2.75,swing:.44, sway:.15, arms:.26, bounce:.071, fall:.57, reach:.58, limp:.96, prep:.19, draw:.162, strike:.23, compress:.090 },
   hinchado: { stride:4.1, swing:.47, sway:.24, arms:.32, bounce:.041, fall:.49, reach:.8,  limp:.81, prep:.28, draw:.096, strike:.13, compress:.071 },
-} satisfies Record<ZombieKind, object>;
+} satisfies Record<ZombieKind|'lanzador', object>;
 
 export function createZombieMotion(z: Readonly<ZombieState>) {
   return {
@@ -26,7 +27,7 @@ export type ZombieMotion = ReturnType<typeof createZombieMotion>;
 
 /** La pose acompaña al reloj autoritativo; no adelanta el daño ni cambia la posición del juego. */
 export function poseZombie(
-  r: ZombieRig, m: ZombieMotion, z: Readonly<ZombieState>, cadence: number, dt: number, reducedMotion = false,
+  r: ZombieRig, m: ZombieMotion, z: Readonly<ZombieState>, cadence: number, dt: number, reducedMotion = false, avisoLanzador?:number,
 ) {
   const d = Math.min(.12, Math.max(0, dt));
   const style = gait[z.kind], walking = z.mode === 'andar';
@@ -90,13 +91,24 @@ export function poseZombie(
       mat.emissiveIntensity = m.hit * (reducedMotion ? .29 : .78);
     }
   }
+  // El ataque del GLB recoge ambas manos hasta el 60%; sólo el arco
+  // confirmado permite superar ese punto. Una cancelación no simula un envío.
+  const preparando=avisoLanzador!==undefined && Number.isFinite(avisoLanzador);
+  const carga=preparando?clamp(avisoLanzador!):0;
+  if(preparando && !r.skin.ready){
+    const amplitud=reducedMotion?.48:1;
+    r.armL.rotation.z=r.armRest+(1.02+.26*carga)*amplitud;
+    r.armR.rotation.z=r.armRest+(.95+.28*carga)*amplitud;
+    r.torso.rotation.y+=(.13+.20*carga)*amplitud;
+    r.head.rotation.z-=.18*carga*amplitud;
+  }
   if(r.skin.ready){
-    const clip=m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
+    const clip=preparando?'Attack':m.hit>.035?'Hit':!walking?'Attack':m.pace<.10?'Idle':runner?'Run':'Walk';
     // El reloj de pisadas existe incluso antes de cargar el GLB. Caminar, recibir
     // un golpe y volver a caminar no reinicia el pie de apoyo. Contra un muro,
     // sin desplazamiento, la fase se congela mientras la mezcla vuelve a Idle.
     const locomocion=clip==='Walk'||clip==='Run';
-    const faseClip=locomocion ? (m.phase % TAU)/TAU : clip==='Attack' ? phase : undefined;
+    const faseClip=preparando ? .16+.44*carga : locomocion ? (m.phase % TAU)/TAU : clip==='Attack' ? phase : undefined;
     r.skin.play(clip,1,faseClip,reducedMotion);
     r.skin.step(d);
   }

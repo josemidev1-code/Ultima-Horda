@@ -1,3 +1,5 @@
+import { opcionesAlijo } from './alijoPatio';
+import { emitirSOS, nuevaBaliza, pasoSOS, SOS } from './baliza';
 import { prepararRebote, pasoRebote, poseRebote, REBOTE } from './rebote';
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
 import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
@@ -114,6 +116,7 @@ export class Game {
     return this.cfg.jugador.velocidad * (1 + 0.12 * this.lvl('botas'));
   }
   isUnlocked(kind: PieceKind) {
+    if(kind==='baliza'&&!this.cfg.patio)return false;
     const req = this.cfg.piezas[kind].requiere;
     return !req || this.lvl(req) > 0;
   }
@@ -150,6 +153,7 @@ export class Game {
         p.ammo.bazuca += 2;
       }
     s.offer = null;
+    if (s.alijo && !s.alijo.chosen) s.alijo.options = opcionesAlijo(s);
     s.events.push({ t: 'mejora', id, slot });
   }
 
@@ -208,6 +212,25 @@ export class Game {
   apply(cmd: Command): { ok: boolean; reason?: BuildBlock } {
     const s = this.state;
     switch (cmd.t) {
+      case 'alijo': {
+        const a = s.alijo;
+        if (!this.cfg.patio || cmd.slot !== 0 ||
+            !s.players.some(p => p.slot === 0) || s.phase !== 'preparacion' ||
+            !a || a.wave !== cmd.wave || a.chosen || !a.options.some(o => o.id === cmd.id)) return { ok: false };
+        const options = opcionesAlijo(s);
+        const choice = options.find(o => o.id === cmd.id);
+        if (!choice) return { ok: false };
+        if (choice.id === 'municion') for (const p of s.players) {
+          p.ammo.escopeta += choice.escopeta;
+          p.ammo.bazuca += choice.bazuca;
+        }
+        else if (choice.id === 'soldadura') s.radioHp = Math.min(s.radioMax, s.radioHp + choice.value);
+        else s.scrap += choice.value;
+        a.options = options;
+        a.chosen = choice.id;
+        s.events.push({ t: 'alijo', id: choice.id, slot: cmd.slot });
+        return { ok: true };
+      }
       case 'desmontar': {
         const {slot,cx,cy}=cmd;
         const reason=this.canDismantle(slot,cx,cy);
@@ -330,23 +353,73 @@ export class Game {
 
   /** Una única activación por reset. El bruto ya existente actúa de suplente del
    * lanzador, sin ampliar el catálogo normal. Solo host, pasos fijos de 1/60 s. */
-  iniciarEnsayoRebote(id: number, dx: number, dy: number, bobina?: {x: number;y: number}) {
+  iniciarEnsayoRebote(id: number, dx: number, dy: number, bobina?: {x: number;y: number}, pasajeroPreferido?: number) {
     const s = this.state;
-    const lanzador = s.zombies.find(z => z.id === id && z.kind === 'bruto' && z.hp > 0);
+    const lanzador = s.zombies.find(z => z.id === id && (z.kind === 'bruto' || (this.cfg.patio && z.kind==='lanzador' && !z.lanzamientoUsado)) && z.hp > 0);
     if (!lanzador || s.ensayoRebote || s.phase !== 'oleada') return false;
     const x = Math.floor(lanzador.x), y = Math.floor(lanzador.y);
     if (this.pieceAt(x,y)) return false;
     if (bobina && (!Number.isInteger(bobina.x) || !Number.isInteger(bobina.y) ||
       !this.map.inside(bobina.x,bobina.y) || !this.map.buildable[this.map.idx(bobina.x,bobina.y)] ||
       this.pieceAt(bobina.x,bobina.y))) return false;
-    const arco = prepararRebote(this.campoEnsayo(),lanzador,s.zombies,dx,dy,new Set());
+    const arco = prepararRebote(this.campoEnsayo(),lanzador,pasajeroPreferido===undefined?s.zombies:s.zombies.filter(a=>a.id===pasajeroPreferido),dx,dy,new Set(),lanzador.kind==='lanzador');
     if (!arco) return false;
     const pasajero=s.zombies.find(z=>z.id===arco.pasajero)!;
     const radio=this.cfg.zombis[pasajero.kind].radio;
     if (![arco.origen,arco.destino].every(e=>this.extremoLibre(e,pasajero.id,radio))) return false;
+    if(lanzador.kind==='lanzador')lanzador.lanzamientoUsado=true;
     s.ensayoRebote = { arco, vidaLanzador: lanzador.hp,
       bobina: bobina ? {id:this.map.idx(bobina.x,bobina.y),x:bobina.x+.5,y:bobina.y+.5,cargada:true} : null };
     return true;
+  }
+
+  private lanzamientoPatio(){
+    const s=this.state;if(s.phase!=='oleada')return;
+    if(s.ensayoRebote){
+      const f=s.ensayoRebote.arco.fase;
+      if(f==='aterrizado'||f==='cancelado')delete s.ensayoRebote;
+      else return;
+    }
+    for(const z of s.zombies){
+      if(z.kind!=='lanzador'||z.lanzamientoUsado||z.hp<=0)continue;
+      const d=this.flowFor(z.kind);
+      for(const p of s.zombies){
+        if(p.hp<=0||(p.kind!=='comun'&&p.kind!=='corredor')||Math.abs(p.x-z.x)>2.6||Math.abs(p.y-z.y)>2.6)continue;
+        const x=Math.floor(p.x),y=Math.floor(p.y),actual=d[this.map.idx(x,y)];
+        for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const tx=x+2*dx,ty=y+2*dy;
+          if(!this.map.inside(tx,ty)||d[this.map.idx(tx,ty)]>=actual||
+            this.pieceAt(x+dx,y+dy)?.kind!=='barricada')continue;
+          if(this.iniciarEnsayoRebote(z.id,dx,dy,undefined,p.id)){
+            s.events.push({t:'avisoLanzador',x:z.x,y:z.y});
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  private desviosPatio(congelados?:{pasajero:number;lanzador:number}){
+    const s=this.state, desvio=new Map<number,{x:number;y:number;barricade:false}>();
+    if(!this.cfg.patio||s.phase!=='oleada')return desvio;
+    const reservados=new Set(congelados?[congelados.pasajero,congelados.lanzador]:[]);
+    const campo={mapa:this.map,bloqueada:this.isBarricade};
+    // Claves numéricas de casilla en orden ascendente: el primer pulso tiene prioridad.
+    for(const [clave,pc] of Object.entries(s.pieces)){
+      if(pc.kind!=='baliza'||pc.sos?.fase==='agotada')continue;
+      const i=Number(clave), x=i%this.map.w,y=Math.floor(i/this.map.w);
+      let b=pc.sos??nuevaBaliza(x,y);
+      if(b.fase==='lista'){
+        if(!s.zombies.some(z=>z.kind==='comun'&&z.hp>0&&!reservados.has(z.id)&&
+          Math.abs(Math.floor(z.x)-x)+Math.abs(Math.floor(z.y)-y)<=SOS.alcance))continue;
+        const candidato=emitirSOS(campo,b,s.zombies,reservados);
+        if(!candidato.ids.length)continue;
+        b=candidato;
+      }
+      const paso=pasoSOS(campo,b,s.zombies,reservados);pc.sos=paso.estado;
+      for(const o of paso.destinos){reservados.add(o.id);desvio.set(o.id,{...o.celda,barricade:false});}
+    }
+    return desvio;
   }
 
   private avanzarEnsayo() {
@@ -372,10 +445,20 @@ export class Game {
 
   step(dt: number, inputs: Record<string, PlayerInput | undefined>) {
     const s = this.state;
+    if(this.cfg.patio){
+      // Herramientas/bot pueden agrupar ticks; nunca avanza un arco dos ticks de golpe.
+      const n=Math.round(dt*REBOTE.hz);
+      if(n>1&&Math.abs(n/REBOTE.hz-dt)<1e-8){
+        const eventos:GameState['events']=[];
+        for(let i=0;i<n;i++){this.step(1/REBOTE.hz,inputs);eventos.push(...s.events);}
+        s.events=eventos;return;
+      }
+    }
+    s.events = [];
+    if(this.cfg.patio) this.lanzamientoPatio();
     const arco = s.ensayoRebote?.arco;
     const ensayoActivo = arco && arco.fase !== 'aterrizado' && arco.fase !== 'cancelado';
     if (ensayoActivo && Math.abs(dt - 1 / REBOTE.hz) > 1e-8) throw new RangeError('El ensayo requiere pasos de 1/60 s');
-    s.events = [];
     s.time += dt;
     if (s.phase === 'victoria' || s.phase === 'derrota') {
       this.movePlayers(dt, inputs, false);
@@ -431,6 +514,8 @@ export class Game {
           for (const k of Object.keys(p.ammo) as WeaponKind[])
             if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada + (k === 'escopeta' ? 4 : k === 'bazuca' ? 1 : 0) * extra;
         s.offer = this.makeOffer();
+        if (this.cfg.patio)
+          s.alijo = { wave: s.wave, options: opcionesAlijo(s) };
         s.ready = [];
         s.phase = 'preparacion';
         s.phaseTimer = this.cfg.tiempos.entreOleadas;
@@ -440,6 +525,7 @@ export class Game {
 
   private startWave() {
     const s = this.state;
+    delete s.alijo;
     const forecast = waveBrief(this.cfg, s.wave, s.players.length);
     // Si nadie eligió mejora, se aplica la primera ofrecida para no perderla.
     if (s.offer && s.offer.length) this.applyUpgrade(s.offer[0], -1);
@@ -655,6 +741,7 @@ export class Game {
   private updateZombies(dt: number, congelados?: { pasajero: number; lanzador: number }) {
     const s = this.state;
     const map = this.map;
+    const desvios=this.cfg.patio?this.desviosPatio(congelados):undefined;
     const zs = congelados ? s.zombies.filter(z => z.id !== congelados.pasajero && z.id !== congelados.lanzador) : s.zombies;
     for (const z of zs) {
       const st = this.cfg.zombis[z.kind];
@@ -696,7 +783,7 @@ export class Game {
       } else {
         const here = map.inside(cx, cy) ? this.flowFor(z.kind)[map.idx(cx, cy)] : INF;
         // En una casilla pegada a la radio: ir directo a por ella.
-        const next = here === 0 ? null : this.nextCell(z.kind, cx, cy);
+        const next = desvios?.get(z.id) ?? (here === 0 ? null : this.nextCell(z.kind, cx, cy));
         if (!next) {
           tx = map.radioCenter.x;
           ty = map.radioCenter.y;

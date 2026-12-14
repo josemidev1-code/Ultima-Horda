@@ -12,7 +12,7 @@ Este filtro define qué debe poder demostrar el alumno. Es una especificación d
 
 ### Versión 1.0
 
-- **Juego completo:** 30 oleadas, cuatro tipos de zombi, barricadas, trampas, torretas, armas y mejoras; cuatro mapas y tres niveles. Audio, impactos, ayuda con H y progreso local. Menú, vestíbulo, preparación, oleada, elección de mejora, victoria, derrota y pausa. Ajustes de sensibilidad, volumen y FOV; temblor al dañar la radio. Teclado/ratón, mando y controles táctiles expresan las mismas intenciones (R9).
+- **Juego completo:** 30 oleadas, cuatro zombis base y un Lanzador exclusivo del Patio, barricadas, trampas, torretas, armas y mejoras; cuatro mapas y tres niveles. Audio, impactos, ayuda con H y progreso local. Menú, vestíbulo, preparación, oleada, elección de mejora, victoria, derrota y pausa. Ajustes de sensibilidad, volumen y FOV; temblor al dañar la radio. Teclado/ratón, mando y controles táctiles expresan las mismas intenciones (R9).
 - **Cooperativo:** vestíbulo con participantes y disponibilidad, anfitrión autoritativo, interpolación temporal de compañero y zombis entre fotos, reconexión por código, relevo del anfitrión y resultados propios en Supabase con RLS y ranking visible. Incluir SQL y conservar el modo sin credenciales. Prueba Playwright con dos páginas que comprueba el estado compartido (R8, R12).
 - **Físicas y animación:** cápsula y controlador Rapier contra paredes, barricadas y decorado, cámara que no atraviesa paredes; capa física aparte de las reglas puras, autoritativa en cooperativo. Zombis y compañero visible con esqueleto, clips de andar/correr/atacar/recibir daño/morir, fundidos con AnimationMixer y clonación con SkeletonUtils; modelo libre o generado, con origen documentado (R13–R14).
 - **Verificación:** captura reproducible de Chromium sin pantalla mediante `herramientas/captura.mjs`, panel F3 de FPS, llamadas de dibujo y triángulos; techo de 200 llamadas y 300 000 triángulos. Avance por consola `window.ultimaSenal.adelantar(segundos)` que ejecuta los pasos normales para probar la partida (R5–R7).
@@ -211,6 +211,16 @@ Las oleadas 1–3 siguen siendo el tutorial. Desde la cuarta se alternan tres pe
 
 No se añaden enemigos al presupuesto ni se adelanta la aparición de un tipo. En los perfiles no especiales se reasigna aproximadamente el 6 % de los cuerpos. La previsión usa el mapa, nivel y número de jugadores **actuales**; si alguien se une o se va durante la preparación, puede cambiar. El anfitrión toma la misma previsión al iniciar la oleada y mezcla únicamente el orden. No se transmite una lista nueva ni se desvela la puerta del siguiente enemigo.
 
+
+### Refuerzos del Patio de la emisora
+
+La campaña del Patio (los tres niveles) estrena tres decisiones sin cambiar las 30 oleadas ni los otros mapas:
+
+- **Lanzador:** desde la oleada 4, en cada múltiplo de cuatro sustituye a un común, sin sumar cuerpos. Busca una barricada baja con zona de aterrizaje libre hacia la radio y un común o corredor cercano. Un aviso de 1,2 s y una marca de aterrizaje permiten reaccionar: dañar al Lanzador durante la preparación corta el salto. Cada Lanzador tiene un intento; sin oportunidad válida continúa por el suelo.
+- **Baliza de desvío:** tecla **B** o botón del HUD, **30 de chatarra**. No tapa casillas ni hace daño. Atrae durante 1,5 s a un máximo de tres comunes con camino transitable de hasta cinco casillas. No se gasta sin un objetivo válido; sus banderolas indican lista, activa o agotada. Pruébala a un lado de la ruta para llevar al grupo hacia pinchos, no directamente sobre la línea que ya seguía.
+- **Alijo de guardia:** después de una oleada ganada y antes de la siguiente, el anfitrión elige **una** entrega (teclas **J/K/L** según las opciones visibles, o el botón). Da hasta **60** de integridad de radio, **4 cartuchos + 1 cohete por jugador presente** si el equipo va justo, o **12 de chatarra** para todos. Conserva la mejora habitual; no hay entrega por derrota ni premio pendiente una vez iniciada la siguiente oleada. Sin elección a tiempo, caduca.
+
+**Cómo probar:** selecciona **Patio de la emisora** en el menú normal, compra una Baliza en preparación y defiende la primera oleada. Elige un envío y comprueba el recibo y la cifra del HUD (en sala, también desde el invitado). En la cuarta oleada, prepara una línea de barricadas con espacio libre detrás; observa el aviso de salto en **C** (táctica) y compáralo desde primera persona. El modelo original tiene dos LOD; el laboratorio sigue siendo un modo aparte. Los resultados de bot o navegador local no sustituyen una partida humana ni la prueba de Supabase entre dos equipos.
 
 ### Equilibrio comprobado
 
