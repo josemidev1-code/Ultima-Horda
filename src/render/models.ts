@@ -202,23 +202,50 @@ export function makePiece(kind: PieceKind, materialOverride?: THREE.Material) {
       for(const x of [-.32,0,.32]) {
         s.box(iron,[x,.12,0],[.095,.055,.82]);
         for(const z of [-.29,0,.29]) {
-          // Colmillos de cómic en dos tonos. La hilera central manda en la
-          // silueta y los exteriores abren el abanico sin salirse de la loseta.
+          // Arista de cómic: reflejo fijo en una cara, sombra azul en la otra.
+          // Cada anillo comparte contorno con el siguiente, sin tapas internas.
           const lado=Math.sign(x), frente=Math.sign(z), alto=z===0?.55:.41;
-          const medio:[number,number,number]=[x+lado*.026,.22,z+frente*.028];
-          s.beam(0x443f55,[x,.118,z],medio,.113,.083,4);
-          s.beam(0xf3e7c7,medio,[x+lado*.077,alto,z+frente*.080],.083,0,4);
+          const aro=(y:number,r:number,dx:number,dz:number)=>
+            [[0,r],[r,0],[0,-r],[-r,0]].map(([u,v])=>[x+lado*dx+u,y,z+frente*dz+v]);
+          const pie=aro(.118,.112,0,0), hombro=aro(.19,.097,.015,.017);
+          const borde=aro(.22,.083,.026,.028);
+          const punta=[x+lado*.077,alto,z+frente*.080];
+          const caras=(color:number,vertices:number[])=>{
+            const geo=new THREE.BufferGeometry();
+            geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+            geo.computeVertexNormals();
+            s.shape(geo,color,[0,0,0],[1,1,1]);
+          };
+          const base:number[]=[], bisel:number[]=[];
+          for(let i=0;i<4;i++) {
+            const j=(i+1)%4;
+            base.push(...pie[i],...pie[j],...hombro[j],...pie[i],...hombro[j],...hombro[i]);
+            bisel.push(...hombro[i],...hombro[j],...borde[j],...hombro[i],...borde[j],...borde[i]);
+            caras(i%2?0x98bcdc:0xfff2d2,[...borde[i],...borde[j],...punta]);
+          }
+          caras(0x26314b,base);
+          caras(0xef9445,bisel);
         }
       }
       for(const x of [-.39,.39]) {
         s.box(0xde8746,[x,.14,0],[.085,.04,.65]);
-        for(const z of [-.23,.23]) s.box(0x50475a,[x,.166,z],[.078,.014,.072],[0,.32,0]);
+        for(const z of [-.23,.23]) s.shape(new THREE.PlaneGeometry(.076,.070),0x50475a,[x,.161,z],[1,1,1],[-Math.PI/2,0,.24]);
       }
-      // Dos testeros con dientes de advertencia: el mismo dibujo desde ambos accesos.
-      for(const z of [-.365,.365]) {
-        s.box(0x715365,[0,.15,z],[.78,.105,.088]);
-        for(const x of [-.25,0,.25])
-          s.box(0xf2bc59,[x,.202,z],[.134,.024,.10],[0,-.35,0]);
+      // Dos testeros de chapa con franjas gastadas que doblan sobre el canto.
+      for(const cara of [-1,1]) {
+        const z=cara*.365;
+        s.box(0x394560,[0,.15,z],[.78,.105,.088]);
+        for(const x of [-.325,.325])
+          s.cylinder(iron,[x,.15,cara*.412],.031,.031,.011,5,[Math.PI/2,0,0]);
+        for(const x of [-.19,0,.19]) {
+          const pintura=new THREE.Shape();
+          pintura.moveTo(-.08,-.045); pintura.lineTo(.018,-.045);
+          pintura.lineTo(.036,-.018); pintura.lineTo(.001,-.012);
+          pintura.lineTo(.044,-.007); pintura.lineTo(.08,.045);
+          pintura.lineTo(-.018,.045); pintura.closePath();
+          s.shape(new THREE.ShapeGeometry(pintura),0xffbd49,[x,.15,cara*.411],[1,1,1],[0,cara<0?Math.PI:0,0]);
+          s.shape(new THREE.PlaneGeometry(.10,.088),0xffda73,[x+cara*.031,.204,z],[1,1,1],[-Math.PI/2,0,0]);
+        }
       }
     }));
   } else if (kind==='torreta') {
