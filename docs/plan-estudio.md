@@ -55,3 +55,8 @@ los sacos tienen costura y el tablón distingue herrajes de madera. Con **C**
 se mantiene la silueta; el acabado no agranda la colisión ni cambia costes.
 En **Ajustes**, pon la música en cero y el general por encima de cero: la banda
 se apaga y la sirena sigue sonando. El ajuste se conserva al recargar.
+
+En Hospital, equipa **5**, coloca los pinchos y míralos de cerca y a distancia
+normal: se distingue la chapa desgastada de los dientes facetados. La
+previsualización verde/roja y la huella de construcción siguen funcionando
+igual; **C** conserva la silueta desde arriba.

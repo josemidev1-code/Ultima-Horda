@@ -47,3 +47,5 @@ Señal de guardia: motivo, acompañamiento y síntesis Web Audio originales en `
 Postales vectoriales de los cuatro mapas: ilustración original del proyecto, trazados SVG en `src/ui/postalMapa.ts`, sin recursos externos. El Guardaagujas de la maqueta DEV se compone de geometría procedural original en el laboratorio de agujas.
 
 Lona y madera de barricada: geometría original del proyecto, con pliegues, costura y remaches procedurales. Sin recursos externos.
+
+Chapa, desgaste y facetas de los pinchos: geometría original del proyecto en `makePiece`, sin imágenes ni mallas externas.
