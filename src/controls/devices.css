@@ -1,0 +1,12 @@
+.touch-play { touch-action:none; }
+.touch-deck { position:fixed; inset:0; pointer-events:none; z-index:2; user-select:none; -webkit-user-select:none; }
+.touch-deck[hidden],.device-cursor[hidden] {display:none!important}
+.touch-stick,.touch-actions {position:absolute; bottom:max(65px,env(safe-area-inset-bottom));pointer-events:auto; touch-action:none}
+.touch-stick {left:max(12px,env(safe-area-inset-left));width:94px;height:94px;border:1px solid #6cbdc3;border-radius:50%;background:#10222bbd;display:grid;place-items:center}
+.touch-stick span {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #95d8db;background:#203d48;color:white;font:10px monospace;pointer-events:none}
+.touch-actions {right:max(12px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(2,44px);gap:3px}
+.touch-actions button {min-height:44px;touch-action:none;border-radius:7px;background:#102732e8;color:#e3f7fa;border:1px solid #7aaeb5;font:600 12px system-ui}
+.touch-actions [data-act="use"] {background:#216854}
+.device-cursor {position:fixed;transform:translate(-50%,-50%);width:15px;height:15px;border:2px solid white;box-shadow:0 0 0 1px #073f4b;border-radius:50%;pointer-events:none}
+#hud:has(.touch-deck:not([hidden])) .field-kit {bottom:170px}
+#hud:has(.offer:not(.hidden)) .touch-deck {display:none}

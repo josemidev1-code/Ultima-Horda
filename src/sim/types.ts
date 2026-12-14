@@ -1,4 +1,5 @@
 // Tipos del estado de partida. Todo es JSON serializable para poder enviarlo por red.
+import type { AlijoId, AlijoPatio } from './alijoPatio';
 import type { PieceKind, UpgradeId, WeaponKind, ZombieKind } from '../config';
 
 export type Phase = 'preparacion' | 'oleada' | 'victoria' | 'derrota';
@@ -26,6 +27,7 @@ export interface RocketState {
 }
 
 export interface ZombieState {
+  lanzamientoUsado?: true;
   id: number;
   kind: ZombieKind;
   x: number;
@@ -33,6 +35,8 @@ export interface ZombieState {
   hp: number;
   maxHp: number;
   attackCd: number;
+  /** Preparación de golpe en segundos. -1 = radio; si no, índice de la pieza bloqueante. */
+  windup?: { remaining: number; duration: number; target: number };
   /** Qué está haciendo: andar, golpear barricada o golpear radio. */
   mode: 'andar' | 'barricada' | 'radio';
   slowed: boolean;
@@ -44,22 +48,28 @@ export interface ZombieState {
 }
 
 export interface PieceState {
+  sos?: import('./baliza').BalizaSOS;
   kind: PieceKind;
   hp: number;
   /** Jugador que la colocó (slot). */
   owner: number;
+  /** Identidad efímera de sala; una plaza reutilizada no hereda la propiedad. */
+  builderId?: string;
   /** Torreta: tiempo hasta el siguiente disparo y hacia dónde apunta. */
   cd?: number;
   aim?: number;
 }
 
 export type GameEvent =
+  | { t: 'avisoLanzador'; x: number; y: number }
+  | { t: 'alijo'; id: AlijoId; slot: number }
   | { t: 'disparo'; slot: number; weapon: WeaponKind; x1: number; y1: number; x2: number; y2: number; hit: boolean }
   | { t: 'explosion'; x: number; y: number; r: number }
   | { t: 'sinMunicion'; slot: number }
   | { t: 'muerte'; id: number; kind: ZombieKind; x: number; y: number }
   | { t: 'golpe'; target: 'radio' | 'barricada'; x: number; y: number }
   | { t: 'construido'; cell: number; kind: PieceKind; slot: number }
+  | { t: 'desmontado'; cell: number; kind: PieceKind; slot: number; refund: number }
   | { t: 'roto'; cell: number }
   | { t: 'oleada'; n: number; jefe: boolean }
   | { t: 'mejora'; id: UpgradeId; slot: number }
@@ -68,6 +78,13 @@ export type GameEvent =
   | { t: 'fin'; victoria: boolean };
 
 export interface GameState {
+  alijo?: AlijoPatio;
+  /** Solo encuentro de laboratorio optativo; ausente en campaña. */
+  ensayoRebote?: {
+    arco: import('./rebote').Rebote;
+    vidaLanzador: number;
+    bobina: { id: number; x: number; y: number; cargada: boolean } | null;
+  };
   time: number;
   phase: Phase;
   phaseTimer: number;
@@ -107,9 +124,11 @@ export interface PlayerInput {
 }
 
 export type Command =
+  | { t: 'alijo'; slot: number; wave: number; id: AlijoId }
+  | { t: 'desmontar'; slot: number; cx: number; cy: number }
   | { t: 'construir'; slot: number; kind: PieceKind; cx: number; cy: number }
   | { t: 'listo'; slot: number } // empezar la oleada sin esperar (cuando todos están listos)
   | { t: 'mejora'; slot: number; id: UpgradeId }
   | { t: 'reiniciar' };
 
-export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase' | 'bloqueada';
+export type BuildBlock = 'fuera' | 'ocupado' | 'chatarra' | 'fase' | 'bloqueada' | 'vacia' | 'ajena' | 'lejos';

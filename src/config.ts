@@ -1,8 +1,8 @@
 // Configuración de juego en un único sitio.
 // Cambia aquí velocidades, vidas, daños, costes y oleadas sin tocar la lógica.
 
-export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado';
-export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta';
+export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado' | 'lanzador';
+export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta' | 'baliza';
 export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
 
 export type Lado = 'oeste' | 'este' | 'norte' | 'sur';
@@ -120,6 +120,7 @@ export interface WaveDef {
 }
 
 export const CONFIG = {
+  patio: false, // solo buildConfig activa la vertical de campaña
   mapa: {
     id: 'emisora',
     nombre: 'Patio de la emisora',
@@ -139,12 +140,12 @@ export const CONFIG = {
       { x: 21, y: 4, ancho: 2, alto: 2 },
     ],
     tema: {
-      cielo: 0x0f1424,
-      niebla: 0x161c30,
+      cielo: 0x33396d,
+      niebla: 0x465484,
       nieblaCerca: 28,
-      suelo: '#3a3f47',
-      muro: 0x3b4150,
-      muroTapa: 0x565e70,
+      suelo: '#616fa1',
+      muro: 0x4d527d,
+      muroTapa: 0x8185bc,
       farola: 0xffa040,
       luna: 0xbcd0ff,
       contenedores: [0x8a4b2a, 0x2f5f63, 0x6b6f3a, 0x7a2f2f],
@@ -206,6 +207,8 @@ export const CONFIG = {
 
   economia: {
     chatarraInicial: 120,
+    fraccionDesmontaje: 0.5,
+    alcanceDesmontaje: 7,
     bonusOleada: 50,
     /** Con dos jugadores salen más zombis (y más seguidos). */
     multiplicadorDosJugadores: 1.4,
@@ -250,6 +253,8 @@ export const CONFIG = {
       costeRomper: 6, // prefiere ir recto y destrozar
       recompensa: 20,
     },
+    lanzador: { nombre:'Lanzador', velocidad:1.28, vida:115, danoRadio:7, danoBarricada:12,
+      cadenciaGolpe:1.1, radio:.30, costeRomper:4, recompensa:9 },
     hinchado: {
       nombre: 'Hinchado',
       velocidad: 1.1,
@@ -265,6 +270,8 @@ export const CONFIG = {
   } as Record<ZombieKind, ZombieStats>,
 
   piezas: {
+    baliza: { nombre:'Baliza de desvío', coste:30, vida:1, bloquea:false, danoPorSegundo:0,
+      factorVelocidad:1, duracionLento:0 },
     barricada: {
       nombre: 'Barricada',
       coste: 15,

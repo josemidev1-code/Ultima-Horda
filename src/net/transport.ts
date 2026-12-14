@@ -10,6 +10,8 @@ export interface Transport {
   connect(): Promise<void>;
   send(event: string, payload: unknown): void;
   on(event: string, cb: Handler): void;
+  /** Opcional: no cerrar el canal de red antes de iniciar el último envío. */
+  despedir?(event:string,payload:unknown): void;
   close(): void;
 }
 
@@ -33,11 +35,12 @@ abstract class BaseTransport implements Transport {
 export class BroadcastTransport extends BaseTransport {
   readonly kind = 'prueba local (mismo navegador)';
   private ch: BroadcastChannel | null = null;
-  constructor(private room: string) {
+  constructor(private room: string, private variante: 'campana'|'rebote-dev/1'='campana') {
     super();
   }
   async connect() {
-    this.ch = new BroadcastChannel(`ultima-senal-${this.room}`);
+    this.ch = new BroadcastChannel(this.variante==='rebote-dev/1'?
+      `ultima-senal-rebote-dev-v1:${this.room}`:`ultima-senal-${this.room}`);
     this.ch.onmessage = (e) => this.emit(e.data.event, e.data.payload);
   }
   send(event: string, payload: unknown) {

@@ -2,3 +2,8 @@ node_modules
 dist
 .env
 .env.local
+
+# Evidencia local y archivos de los navegadores de prueba
+/capturas/
+/playwright-report/
+/test-results/

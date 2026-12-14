@@ -8,12 +8,12 @@ Diseño, controles y reglas: [docs/diseno.md](docs/diseno.md).
 
 ## Requisitos
 
-- Node.js 20 o superior
+- Node.js 22.12 o superior (recomendado Node.js 24 LTS).
 
 ## Comandos
 
 ```bash
-npm install        # instalar dependencias (solo la primera vez)
+npm ci             # instalar las versiones fijadas
 npm run dev        # arrancar en modo desarrollo → http://localhost:5173
 npm run build      # comprobar tipos y compilar a dist/
 npm run preview    # servir la versión compilada
@@ -24,15 +24,16 @@ npm test           # pruebas de las reglas (Vitest)
 
 1. `npm run dev` y abre http://localhost:5173.
 2. Elige mapa y nivel y pulsa **Jugar en local**.
-3. Haz clic en la pantalla para capturar el ratón (juego en primera persona).
-4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo y haz clic para colocarla.
-5. `C` cambia a la vista cenital para planear. `Enter` = listo para la oleada.
-6. Al superar una oleada, `8` `9` `0` eligen una de las tres mejoras.
+3. Empiezas en **primera persona**, mirando hacia una entrada del mapa. Haz clic una vez para activar el ratón y suelta; ese gesto no dispara ni coloca nada. WASD mueve, el ratón orienta la mira.
+4. `1` `2` `3` cambian entre pistola, escopeta y bazuca. `4`-`7` eligen pieza: mira al suelo, a un máximo de 7 casillas. La silueta y el texto indican si puedes colocarla y cuánto cuesta. Un clic solicita la colocación; el aviso la confirma.
+5. `C` o el botón de vista abre la **cámara táctica elevada** para estudiar rutas y posiciones; vuelve con C. La previsión en preparación indica cuántos zombis llegarán y sugiere cómo defenderse; cambia si entra tu compañero. Cuando termines de construir, pulsa `Enter` para marcarte listo. En la oleada, protege la radio con tu compañero.
+6. Al superar una oleada, elige una mejora con clic, toque o `8` `9` `0`.
+7. Durante la preparación, pulsa `X` o **Desmontar**, apunta a una defensa propia a no más de 7 casillas y confirma con clic o **Usar**. Recuperarás hasta la mitad de su coste, según su estado.
 
 ## Cooperativo online (salas por código)
 
-El anfitrión ejecuta toda la partida (oleadas, zombis, daño y colocaciones) y envía una "foto"
-del estado 15 veces por segundo. El invitado solo manda sus controles y sus órdenes de construir.
+El anfitrión ejecuta toda la partida (oleadas, zombis, daño, colocaciones y desmontajes) y envía una "foto"
+del estado 15 veces por segundo. El invitado solo manda sus controles y sus órdenes. El anfitrión valida de quién es la pieza antes del reembolso.
 Como todas las órdenes pasan por el anfitrión en orden, si los dos construyen en la misma casilla
 solo se acepta una y solo se cobra una vez.
 
@@ -61,3 +62,30 @@ partida se pausa.
 
 Si en *Realtime → Settings* está desactivado el acceso público a canales, actívalo o la conexión
 fallará con `CHANNEL_ERROR`. `.env.local` no se sube a git.
+
+
+## Despliegue en una subcarpeta
+
+Ejecuta `npm ci` y `npm run build`, y copia el contenido de `dist/` al directorio
+del servidor, por ejemplo `/juegos/ultima-senal/`. Entra con la barra final. La
+configuración `base: './'` hace relativas las rutas de archivos del juego. Comprueba
+el arranque del menú, una partida local y, si se configura Supabase, el cooperativo
+entre dos perfiles o dispositivos. Publica el artefacto con el mecanismo del centro
+y no subas `.env.local` ni claves privadas.
+
+## Clasificación opcional
+
+Para publicar resultados en un proyecto Supabase autorizado, habilita **Anonymous Sign-Ins**
+en Auth, aplica [el esquema y las políticas RLS](docs/supabase-ranking.sql) en ese proyecto
+y configura solo la URL y la clave pública. El botón de clasificación no envía datos al abrir el
+menú. Al acabar, cada participante decide si publica su propio resultado. La clasificación
+muestra un alias seudónimo, mapa, dificultad, oleadas y bajas; no muestra identificadores de Auth.
+La RLS valida el propietario, no sustituye un servidor antitrampas.
+
+
+## Demo para clase
+
+Prepara la [defensa de tres minutos y medio](docs/defensa-clase.md) para
+mostrar una partida local por código y explicar las decisiones del
+proyecto. Usa el [checklist de verificación](docs/verificacion.md) para
+separar lo probado en local de la entrega y las pruebas pendientes.

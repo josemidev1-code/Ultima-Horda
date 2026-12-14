@@ -1,0 +1,6 @@
+# Puesto de relevo (DEV)
+Con `npm run dev`, abre `/herramientas/laboratorio-relevo/` y pulsa **Abrir puesto B en otra pestaña**. En A, construye en el oeste (120→105); en B intenta tomar el mando antes de la cesión: no puede. Cede desde A, toma el mando en B y construye en el este (105→90). Alternativamente, cierra A una vez confirmada su compra. Reabrir otro documento con el mismo enlace no sustituye al suplente designado. Cada prueba comienza con una sala nueva; un refresco no conserva la identidad del documento.
+
+Dos documentos de confianza y un único origen local, Web Lock vivo y CAS de IndexedDB. El titular publica el HUD tras la transacción; aquí se usa el Game del banco de recibos, se restaura su checkpoint para cada compra y no avanza el reloj entre acciones. El plano indica los dos emplazamientos del banco, no representa una partida de campaña. Ni transporte WAN ni recuperación automática, ranking o progreso. Al cerrar los documentos terminan los canales y el lock; el registro de esa prueba queda en IndexedDB hasta borrar los datos del sitio.
+
+Prueba visible con Playwright desde la raíz: `npx playwright test -c tests/browser/puesto-relevo/playwright.config.mjs`; admite la variable habitual PLAYWRIGHT_CHROMIUM_EXECUTABLE y PUESTO_CAPTURA para una captura de la cesión.

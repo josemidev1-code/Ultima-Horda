@@ -2,12 +2,49 @@
 // Los sonidos del mundo bajan de volumen con la distancia al jugador local.
 import type { GameEvent, GameState } from './sim/types';
 import type { WeaponKind } from './config';
+import { BandaDeGuardia } from './musica';
 
 type Pos = { x: number; y: number };
+
+/** Eje derecho en el suelo del mapa; el oyente conserva una imagen estéreo suave. */
+export function spatialPan(at: Pos, me: Pos | undefined, yaw: number) {
+  if (!me) return 0;
+  const dx = at.x - me.x, dy = at.y - me.y;
+  if (dx === 0 && dy === 0) return 0;
+  return 0.8 * (dy * Math.cos(yaw) - dx * Math.sin(yaw)) / Math.max(1, Math.hypot(dx, dy));
+}
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private banda?: BandaDeGuardia;
+  private buses: StereoPannerNode[] = [];
+  private output!: AudioNode;
+  private level = 1;
+  private musicLevel = 1;
+  get volume() { return this.level; }
+
+  setVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(1, value));
+    if (next === this.level) return;
+    this.level = next;
+    this.applyVolume();
+    if (!next) this.banda?.actualizar(null);
+  }
+
+  setMusicVolume(value: number) {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(1, value));
+    if (next === this.musicLevel) return;
+    this.musicLevel = next;
+    this.banda?.ajustarVolumen(next);
+    if (!next) this.banda?.actualizar(null);
+  }
+
+  private applyVolume() {
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.level * 0.55, this.ctx.currentTime, 0.015);
+  }
   private noise!: AudioBuffer;
   private groanTimer = 2;
   private lastHit = 0;
@@ -16,7 +53,7 @@ export class Sfx {
   /** El navegador solo deja crear audio tras un gesto del usuario. */
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
       return;
     }
     try {
@@ -25,7 +62,18 @@ export class Sfx {
       return;
     }
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.55;
+    this.master.gain.value = this.muted ? 0 : this.level * 0.55;
+    this.output = this.master;
+    this.banda = new BandaDeGuardia(this.ctx, this.master, this.musicLevel);
+    // Cinco buses fijos para toda la horda: no se crean nodos de panorama por impacto.
+    if (this.ctx.createStereoPanner) {
+      for (const pan of [-0.8, -0.4, 0, 0.4, 0.8]) {
+        const bus = this.ctx.createStereoPanner();
+        bus.pan.value = pan;
+        bus.connect(this.master);
+        this.buses.push(bus);
+      }
+    }
     const comp = this.ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(this.ctx.destination);
     const len = this.ctx.sampleRate;
@@ -36,8 +84,15 @@ export class Sfx {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.55;
+    this.applyVolume();
+    if (this.muted) this.banda?.actualizar(null);
     return this.muted;
+  }
+
+  musica(fase: GameState['phase'] | null) {
+    if (this.ctx?.state === 'running' && !this.muted && this.level && this.musicLevel && (fase === 'preparacion' || fase === 'oleada')) {
+      this.banda?.actualizar(fase);
+    } else this.banda?.actualizar(null);
   }
 
   // ---------- Piezas básicas ----------
@@ -61,7 +116,7 @@ export class Sfx {
     f.Q.value = q;
     const g = c.createGain();
     this.env(g, t, vol, 0.004, decay);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.output);
     src.start(t, Math.random() * 0.5);
     src.stop(t + decay + 0.05);
   }
@@ -75,7 +130,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
     const g = c.createGain();
     this.env(g, t, vol, attack, dur);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.output);
     o.start(t);
     o.stop(t + attack + dur + 0.05);
   }
@@ -110,11 +165,13 @@ export class Sfx {
     if (toxic) this.burst(0.4 * v, 0.5, 'bandpass', 600, 3, 0.05, 200); // chapoteo
   }
 
-  hit(v: number) {
+  hit(v: number, propio = false) {
     const now = performance.now();
     if (now - this.lastHit < 40) return;
     this.lastHit = now;
     this.burst(0.25 * v, 0.06, 'bandpass', 700, 2);
+    // Clic de confirmación corto y discreto, solo para impacto directo local confirmado.
+    if(propio) this.tone(.10*v,'triangle',760,530,.038);
   }
 
   groan(v: number, deep: boolean) {
@@ -140,7 +197,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(0.22 * v, t + 0.15);
     g.gain.linearRampToValueAtTime(0.0001, t + 1.05);
-    o.connect(f).connect(g).connect(this.master);
+    o.connect(f).connect(g).connect(this.output);
     o.start(t);
     lfo.start(t);
     o.stop(t + 1.1);
@@ -148,33 +205,54 @@ export class Sfx {
   }
 
   /** Reproduce lo que haya pasado en este fotograma. */
-  handle(events: GameEvent[], st: GameState, mySlot: number, me: Pos | undefined, dt: number) {
-    if (!this.ctx || this.muted) return;
+  handle(events: GameEvent[], st: GameState, mySlot: number, me: Pos | undefined, dt: number, yaw = st.players.find((p) => p.slot === mySlot)?.aim ?? 0) {
+    if (!this.ctx || this.muted || !this.level) return;
+    const place = (at?: Pos) => {
+      const pan = at ? spatialPan(at, me, yaw) : 0;
+      this.output = this.buses[Math.round(pan / 0.4) + 2] ?? this.master;
+    };
+    let prioridadMusical = 0;
     for (const ev of events) {
+      place(); // Los avisos y los sonidos del jugador local se oyen en el centro.
       switch (ev.t) {
         case 'disparo':
+          if (ev.slot === mySlot) prioridadMusical = Math.max(prioridadMusical, 0.17);
+          if (ev.slot !== mySlot) place({ x: ev.x1, y: ev.y1 });
           this.shot(ev.weapon, ev.slot === mySlot ? 1 : this.att({ x: ev.x1, y: ev.y1 }, me) * 0.7);
-          if (ev.hit) this.hit(this.att({ x: ev.x2, y: ev.y2 }, me));
+          if (ev.hit) {
+            const target = { x: ev.x2, y: ev.y2 };
+            place(target);
+            this.hit(this.att(target, me),ev.slot===mySlot);
+          }
           break;
         case 'torreta':
+          place({ x: ev.x1, y: ev.y1 });
           this.burst(0.25 * this.att({ x: ev.x1, y: ev.y1 }, me), 0.05, 'highpass', 1800, 1);
           this.tone(0.12 * this.att({ x: ev.x1, y: ev.y1 }, me), 'square', 900, 300, 0.04);
           break;
         case 'explosion':
+          prioridadMusical = Math.max(prioridadMusical, 0.40);
+          place(ev);
           this.explosion(this.att(ev, me));
           break;
         case 'revienta':
+          place(ev);
           this.explosion(this.att(ev, me) * 0.8, true);
           break;
         case 'muerte':
+          place(ev);
           if (Math.random() < 0.6) this.groan(this.att(ev, me) * 0.8, ev.kind === 'bruto');
           this.burst(0.3 * this.att(ev, me), 0.2, 'lowpass', 500, 1, 0.1); // cae al suelo
           break;
         case 'golpe':
           if (ev.target === 'radio') {
+            prioridadMusical = Math.max(prioridadMusical, 0.45);
             this.tone(0.3, 'square', 1200, 600, 0.08);
             this.burst(0.35, 0.12, 'bandpass', 1400, 3);
-          } else this.burst(0.4 * this.att(ev, me), 0.12, 'bandpass', 380, 2.5);
+          } else {
+            place(ev);
+            this.burst(0.4 * this.att(ev, me), 0.12, 'bandpass', 380, 2.5);
+          }
           break;
         case 'roto':
           this.burst(0.7, 0.45, 'lowpass', 1200, 0.8, 0, 150);
@@ -187,11 +265,21 @@ export class Sfx {
           }
           break;
         case 'oleada':
+          prioridadMusical = Math.max(prioridadMusical, ev.jefe ? 1.8 : 1.2);
           // Sirena: grave y larga en las hordas.
           for (let i = 0; i < (ev.jefe ? 3 : 2); i++) {
             this.tone(0.22, 'sawtooth', 220, ev.jefe ? 160 : 330, 0.55, i * 0.6, 0.15);
             this.tone(0.14, 'triangle', 110, ev.jefe ? 80 : 165, 0.55, i * 0.6, 0.15);
           }
+          break;
+        case 'avisoLanzador':
+          prioridadMusical = Math.max(prioridadMusical,.38);
+          place(ev);
+          this.tone(.26*this.att(ev,me),'triangle',245,405,.16);
+          this.tone(.22*this.att(ev,me),'triangle',405,530,.16,.17);
+          break;
+        case 'alijo':
+          [659, 988].forEach((f,i)=>this.tone(0.13,'sine',f,f,.13,i*.085));
           break;
         case 'mejora':
           [523, 659, 784, 1046].forEach((f, i) => this.tone(0.16, 'triangle', f, f, 0.18, i * 0.07));
@@ -200,17 +288,20 @@ export class Sfx {
           if (ev.slot === mySlot) this.tone(0.2, 'square', 300, 280, 0.04);
           break;
         case 'fin':
+          this.banda?.actualizar(null);
           if (ev.victoria) [392, 523, 659, 784].forEach((f, i) => this.tone(0.2, 'triangle', f, f, 0.5, i * 0.18));
           else [330, 262, 196, 131].forEach((f, i) => this.tone(0.22, 'sawtooth', f, f * 0.97, 0.5, i * 0.25));
           break;
       }
     }
+    if (prioridadMusical) this.banda?.cede(prioridadMusical);
     // Gemidos de fondo mientras hay zombis cerca.
     if (st.phase === 'oleada' && st.zombies.length) {
       this.groanTimer -= dt;
       if (this.groanTimer <= 0) {
         this.groanTimer = 0.8 + Math.random() * 2.2;
         const z = st.zombies[Math.floor(Math.random() * st.zombies.length)];
+        place(z);
         this.groan(this.att(z, me) * 0.7, z.kind === 'bruto');
       }
     }
