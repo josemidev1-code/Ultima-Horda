@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-for (const viewport of [{ width: 960, height: 660 }, { width: 390, height: 844 }, { width: 667, height: 375 }]) {
+for (const viewport of [{ width: 960, height: 660 }, { width: 390, height: 844 }, { width: 667, height: 375 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
   test(`parte del Patio en preparación: ${viewport.width}×${viewport.height}`, async ({ browser }) => {
-    const mobile = viewport.width < 700;
+    const mobile = viewport.width < 900;
     const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile });
     try {
       const page = await context.newPage();
@@ -37,6 +37,22 @@ for (const viewport of [{ width: 960, height: 660 }, { width: 390, height: 844 }
           });
       });
       expect(overlaps).toBe(false);
+      if (mobile) {
+        await expect(page.locator('.field-touch-hint')).toContainText('Usar: colocar');
+        await expect(page.locator('.field-desktop-hint')).toBeHidden();
+      }
+      if (viewport.height < 400) {
+        await expect(page.locator('#kit')).toBeVisible();
+        const intersects = await page.evaluate(() => {
+          const box = document.querySelector('#kit').getBoundingClientRect();
+          return ['#phase','.touch-stick','.touch-actions','#toolbar'].some(selector => {
+            const other = document.querySelector(selector).getBoundingClientRect();
+            return box.left < other.right && other.left < box.right &&
+              box.top < other.bottom && other.top < box.bottom;
+          });
+        });
+        expect(intersects).toBe(false);
+      }
       if (process.env.PARTE_CAPTURAS) await page.screenshot({path:`${process.env.PARTE_CAPTURAS}/parte-${viewport.width}.png`});
 
       if (mobile) await page.locator('[data-act="ready"]').tap();

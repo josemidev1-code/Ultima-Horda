@@ -20,3 +20,6 @@ Las entradas documentan elecciones del proyecto y su evidencia. No atribuyen al 
 
 ### Parte de oleada en el HUD
 En preparación se muestra el número real por clase, no solo el total y el nombre del asalto. Usa los mismos grupos deterministas que llena la cola de la simulación, con la escala solo/coop y el Lanzador exclusivo de Patio cuando corresponde. Los pictogramas SVG son originales y se acompañan de texto; el parte desaparece al comenzar el combate. No altera oleadas, economía ni protocolo.
+
+### HUD de emisora
+El arte conceptual sirve como referencia visual, no como textura. Placas de equipo oscuro, acento ámbar para la selección y turquesa reservado a la señal de radio y al compañero. Integramos en HTML y CSS, con medidor segmentado accesible, cifras de radio encima del resto, y fichas de equipo que conservan cantidades, déficit y candados. Se conservan el parte de preparación, los controles de sesión y los ajustes de movimiento reducido. No se modifican reglas ni red.

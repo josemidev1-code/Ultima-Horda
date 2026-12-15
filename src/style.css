@@ -952,7 +952,7 @@ body {
   transform: rotate(45deg);
 }
 .touch-actions button[data-act=prev]::before { transform: rotate(-135deg); }
-@media (orientation: landscape) and (max-width: 760px) and (max-height: 400px) {
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 430px) {
   #hud:has(.touch-deck:not([hidden])) .readout {
     width: 47vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
     gap: 2px 8px; padding: 5px 7px;

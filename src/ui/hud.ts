@@ -41,7 +41,7 @@ const REASONS: Record<BuildBlock | 'lejos', string> = {
 };
 export const reasonText = (r: BuildBlock | 'lejos') => REASONS[r];
 
-const waveTag = (cfg: GameConfig, n: number) => (isBossWave(cfg, n - 1) ? ' · JEFE' : '');
+const waveTag = (cfg: GameConfig, n: number) => (isBossWave(cfg, n - 1) ? ' · ASEDIO' : '');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 
 export class Hud {
@@ -68,17 +68,19 @@ export class Hud {
   ) {
     document.documentElement.classList.toggle('reduce-motion', readPreferences().reducedMotion);
     root.innerHTML = `
-      <div class="readout panel">
+      <section class="readout panel field-faceplate" aria-label="Estado de la emisora">
         <div class="brand"><span>ÚLTIMA SEÑAL</span><small id="freq">TX 98.6 MHz</small></div>
-        <div class="row"><span class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
+        <div class="row radio-line"><span class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
         <div class="bar" id="hpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="hpFill"></i></div>
-        <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
-        <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
-        <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
-        <div class="mission-actions"><button id="dismantleSwitch" class="view-switch hidden" type="button" aria-pressed="false" aria-keyshortcuts="X">Desmontar · X</button><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P">Ⅱ Pausa · P</button></div>
+        <div class="field-metrics">
+          <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
+          <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
+          <div class="row"><span class="label glyph-label">${icon('zombi')} Abatidos</span><b id="kills"></b></div>
+        </div>
+        <div class="mission-actions"><button id="dismantleSwitch" class="view-switch hidden" type="button" aria-pressed="false" aria-keyshortcuts="X" aria-label="Desmontar (X)" title="Desmontar (X)">Desmontar · X</button><button id="viewSwitch" class="view-switch hidden" type="button" aria-keyshortcuts="C"></button><button type="button" class="view-switch hidden" id="pauseSwitch" aria-label="Pausar o abrir controles" aria-keyshortcuts="P" title="Pausa (P)"><i class="field-pause-icon" aria-hidden="true"></i>Pausa · P</button></div>
         <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
-      </div>
-      <div class="field-kit panel" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
+      </section>
+      <div class="field-kit panel field-faceplate" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
       <div class="mission-status">
         <div class="phase panel" id="phase"></div>
         <div class="toast panel hidden" id="toast" role="status"></div>
@@ -130,9 +132,9 @@ export class Hud {
     this.el.pauseSwitch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
     });
-    this.el.viewSwitch.addEventListener('click', () => {
+    this.el.viewSwitch.addEventListener('click', (event) => {
       this.onToggleView?.();
-      this.el.viewSwitch.blur();
+      if (event.detail > 0) this.el.viewSwitch.blur();
     });
     this.el.viewSwitch.addEventListener('keydown', (e) => {
       // Activar el botón con Enter no debe marcar al jugador como listo.
@@ -180,8 +182,9 @@ export class Hud {
     const mode = fps ? 'fps' : 'top';
     if (toggle.dataset.view !== mode) {
       toggle.dataset.view = mode;
-      toggle.textContent = fps ? 'Vista FPS · C: táctica' : 'Vista táctica · C: primera persona';
-      toggle.setAttribute('aria-label', fps ? 'Cambiar a vista táctica (C)' : 'Cambiar a primera persona (C)');
+      toggle.textContent = fps ? 'FPS · C' : 'Táctica · C';
+      toggle.setAttribute('aria-label', fps ? 'FPS · C: cambiar a vista táctica' : 'Táctica · C: cambiar a primera persona');
+      toggle.title = toggle.getAttribute('aria-label')!;
     }
     this.el.cross.classList.toggle('hidden', !(fps && inGame));
     this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked && !this.offerKey));
@@ -218,7 +221,11 @@ export class Hud {
       setText(this.el.kitName, 'Desmontar');
       setText(this.el.kitInfo, 'Apunta a una pieza propia · usar para recuperar chatarra');
     } else {
-      if (usingWeapon) setText(this.el.kitMode, 'ARMA EQUIPADA');
+      if (usingWeapon) setText(this.el.kitMode, 'EQUIPO ACTIVO');
+      else {
+        const budget = buildBudget(this.cfg, active as PieceKind, s.scrap, s.upgrades);
+        setText(this.el.kitMode, !this.challenge && budget.badge ? budget.label : 'CONSTRUCCIÓN');
+      }
       setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
       const info = equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo);
       setText(this.el.kitInfo, usingWeapon ? info : pieceAction[active as PieceKind] + ' · ' + info);
@@ -228,6 +235,7 @@ export class Hud {
     this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${s.radioMax}`;
     this.el.hpFill.style.width = `${frac * 100}%`;
     this.el.hpBar.classList.toggle('low', frac < 0.35);
+    this.el.hpTxt.classList.toggle('low', frac < 0.35);
     this.el.freq.textContent = frac > 0.5 ? 'TX 98.6 MHz' : frac > 0.2 ? 'TX 98.6 · INESTABLE' : 'TX ··· SEÑAL DÉBIL';
     if (s.scrap !== this.lastScrap) {
       this.el.scrap.textContent = String(s.scrap);
@@ -251,7 +259,7 @@ export class Hud {
         ? '4 + clic: coloca la barricada en la marca. B: armar bobina (20). Enter: empezar.'
         : 'Dispara al Rebotador durante el aviso o intercepta al corredor con la bobina.'}</small>`;
     } else if (s.phase === 'preparacion') {
-      ph.className = 'phase panel';
+      ph.className = 'phase panel field-faceplate';
       const n = s.players.length;
       const ready = me && s.ready.includes(me.slot);
       const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
@@ -264,11 +272,11 @@ export class Hud {
       // Reutiliza el espacio del consejo; no tapa la mira ni compite con una carta.
       const combo = !s.offer?.length && (active === 'pinchos' || active === 'ralentizador');
       const tip = combo ? 'Hacia la radio: ralentizador primero, pinchos después.' : forecast.tip;
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small>${this.brief.roster}<small class="assault-tip">${tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
+      phaseMarkup = `<div class="field-kicker" aria-hidden="true">PARTE DE CAMPO</div><div class="big">PREPARACIÓN <b class="field-count">${fmt(s.phaseTimer)}</b></div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small>${this.brief.roster}<small class="assault-tip">${tip}</small><small class="field-desktop-hint">4–7: pieza · clic: colocar · ${ready ? 'listo' : 'Enter: listo'}${who}</small><small class="field-touch-hint">Flechas: equipo · Usar: colocar · ${ready ? 'listo' : 'Listo: empezar'}${who}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
-      ph.className = `phase panel wave${isBossWave(this.cfg, s.wave) ? ' boss' : ''}`;
-      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Defiende la radio · Quedan ${left} zombis</small>`;
+      ph.className = `phase panel field-faceplate wave${isBossWave(this.cfg, s.wave) ? ' boss' : ''}`;
+      phaseMarkup = `<div class="field-kicker">DEFENSA DE LA RADIO</div><div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>${left === 1 ? 'Queda' : 'Quedan'} <b class="field-count">${left}</b> ${left === 1 ? 'zombi' : 'zombis'}</small>`;
     } else {
       ph.className = 'phase panel hidden';
     }
@@ -296,7 +304,6 @@ export class Hud {
         const badge = this.challenge ? '' : budget.badge;
         setText(slot.querySelector('.budget-badge')!, badge);
         setText(slot.querySelector('.budget-label')!, badge || budget.locked ? budget.label : '');
-        if (k === active) setText(this.el.kitMode, badge ? budget.label : 'CONSTRUCCIÓN');
       }
     }
 

@@ -1,0 +1,258 @@
+/* Faceplates de la emisora. Solo la interfaz de partida: conserva menús y diálogos. */
+#hud {
+  --field-ink:#f7ecdb;
+  --field-muted:#b8c5cb;
+  --field-bg:#101d28;
+  --field-edge:#64798a;
+  --field-amber:#ffce85;
+  --field-green:#79e3d3;
+  --field-alert:#ffac98;
+}
+#hud .field-faceplate {
+  --field-signal:var(--field-amber);
+  color:var(--field-ink);
+  background:linear-gradient(153deg,#232f3a 0%,var(--field-bg) 57%) border-box;
+  border:1px solid var(--field-edge);
+  border-top:2px solid var(--field-signal);
+  border-radius:3px 11px 3px 3px;
+  box-shadow:inset 0 0 0 3px #0e1821,0 3px 0 #09131d,0 4px 12px #02070b75;
+  backdrop-filter:none;
+}
+#hud .field-faceplate::after {
+  content:"";
+  position:absolute; right:6px; top:4px;
+  width:29px; height:3px; pointer-events:none; opacity:.72;
+  background:repeating-linear-gradient(90deg,var(--field-signal) 0 1px,transparent 1px 5px);
+}
+#hud .readout {
+  --field-signal:var(--field-green);
+  width:clamp(174px,24vw,238px);
+  padding:10px 11px 8px;
+}
+#hud .readout .brand {
+  display:flex; flex-wrap:wrap; gap:2px 6px; margin:0 0 5px;
+  font-size:10px; font-weight:750; letter-spacing:.12em; color:var(--field-green);
+}
+#hud .readout .brand small { margin:0; color:var(--field-muted); }
+#hud .radio-line { gap:3px; align-items:baseline; margin:0 0 3px; }
+#hud .radio-line .label {
+  color:var(--field-ink); font-weight:800; letter-spacing:.07em;
+}
+#hud #hpTxt {
+  font-size:17px; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+#hud #hpTxt.low { color:var(--field-alert); }
+#hud .bar { position:relative; height:8px; border-radius:1px; background:#344754; }
+#hud .bar::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#101d28 calc(10% - 2px) 10%);
+}
+#hud .bar > i { background:var(--field-green); }
+#hud .bar.low > i { background:var(--field-alert); }
+#hud .field-metrics {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  border-bottom:1px solid #536474; margin-top:5px; padding:3px 0 5px;
+}
+#hud .field-metrics .row:not(.hidden) {
+  display:flex; flex-direction:column; align-items:center;
+  gap:1px; margin:0; padding:0 2px; min-width:0;
+}
+#hud .field-metrics .row + .row { border-left:1px solid #425363; }
+#hud .field-metrics .label {
+  color:var(--field-muted); font:700 clamp(8px,1vw,10px)/1.2 var(--sans); letter-spacing:.035em;
+}
+#hud .field-metrics .game-icon { width:.95em; height:.95em; margin:0; }
+#hud .field-metrics b { font-size:13px; font-weight:800; white-space:nowrap; }
+#hud .field-metrics .scrap { color:var(--field-amber); }
+#hud .field-faceplate .view-switch {
+  color:var(--field-ink); background:#14242e; border-color:#546773; letter-spacing:-.02em;
+}
+#hud .field-faceplate .view-switch:hover { border-color:var(--field-green); }
+#hud .field-faceplate .view-switch[aria-pressed=true] { color:#10212c; background:var(--field-amber); }
+#hud .mission-status .field-faceplate {
+  position:relative; inset:auto; padding:9px 14px 7px;
+}
+#hud .field-kicker {
+  color:var(--field-muted); margin:0 0 2px;
+  font:750 9px/1.3 var(--mono); letter-spacing:.17em;
+}
+#hud .field-faceplate .big {
+  color:var(--field-ink);
+  font:850 clamp(14px,2.1vw,23px)/1.1 var(--sans);
+  letter-spacing:.04em;
+}
+#hud .field-count { color:var(--field-amber); font-variant-numeric:tabular-nums; }
+#hud .field-faceplate.wave.boss, #hud .field-faceplate.wave.boss .field-count {
+  --field-signal:var(--field-alert);
+  color:var(--field-alert);
+}
+#hud .field-faceplate small { color:var(--field-muted); }
+#hud .field-faceplate .assault-tip { color:var(--field-ink); }
+#hud .field-faceplate.field-kit { --field-signal:var(--field-green); }
+#hud .field-faceplate.field-kit .label { color:var(--field-green); }
+#hud .field-faceplate.field-kit #kitName { color:var(--field-ink); }
+#hud .toolbar .slot {
+  color:var(--field-ink); background:linear-gradient(158deg,#202f3b,#101d28);
+  border-color:#677b8a; border-radius:4px 9px 4px 4px;
+  box-shadow:inset 0 0 0 2px #101c26,0 3px #0a141e;
+}
+#hud .toolbar .slot .key { background:#253949; color:var(--field-ink); border-color:#748899; }
+#hud .toolbar .slot.active {
+  background:linear-gradient(150deg,#42372c,#1a2934 62%);
+  border-color:var(--field-amber);
+  box-shadow:inset 0 -3px var(--field-amber),0 0 0 1px #ffce8555,0 4px #0a141e;
+}
+#hud .toolbar .slot.active :is(.key,.budget-badge) {
+  color:#18232c; background:var(--field-amber); border-color:#ffe6bc;
+}
+#hud .toolbar .slot.active .slot-figure { color:#fff1cf; }
+#hud .toolbar .slot.locked .slot-figure { color:#aab8c4; }
+#hud .toolbar .slot :is(.name,.cost) { line-height:1.24; }
+#hud .wing { color:var(--field-ink); }
+#hud .wing small { color:var(--field-green); }
+@media (min-width:1120px) and (min-height:520px) {
+  #hud .readout .wing {
+    position:fixed; right:14px; top:14px; min-width:138px; margin:0; padding:8px 11px;
+    background:var(--field-bg); border:1px solid var(--field-edge); border-top:2px solid var(--field-green);
+    border-radius:3px 9px 3px 3px; box-shadow:0 3px #09131d;
+  }
+}
+@media (min-width:761px) and (max-width:980px) and (min-height:431px) {
+  #hud .mission-status { left:53%; max-width:42vw; }
+  #hud .mission-status .phase { max-width:100%; white-space:normal; }
+}
+@media (max-width:760px), (max-height:430px) {
+  #hud .readout { width:min(47vw,198px); padding:7px; }
+  #hud .mission-status .field-faceplate { padding:7px 7px 5px; }
+  #hud .field-kicker { font-size:8px; }
+  #hud #hpTxt { font-size:14px; }
+  #hud .readout .brand { margin-bottom:3px; }
+}
+@media (max-width:1024px) and (max-height:430px) and (orientation:landscape) {
+  #hud:has(.touch-deck:not([hidden])) .readout .radio-line { grid-column:1/-1; }
+  #hud:has(.touch-deck:not([hidden])) .readout .field-metrics { grid-column:1/-1; margin:0; padding:1px 0 3px; }
+  #hud:has(.touch-deck:not([hidden])) .readout .field-metrics .row:not(.hidden) { flex-direction:row; justify-content:space-between; }
+}
+/* Contraste de instrumento: números y selectores legibles sobre noches o nieve. */
+#hud .radio-line .label {
+  font:900 15px/1.05 Georgia,serif;
+}
+#hud .field-faceplate .big, #hud .field-faceplate #kitName {
+  font-family:Georgia,serif;
+  font-weight:900;
+}
+#hud .toolbar .slot.active {
+  color:#18232c; background:linear-gradient(155deg,#ffdc9b,#eaa64e);
+  box-shadow:inset 0 0 0 2px #4e391b,0 3px #0a141e;
+}
+#hud .toolbar .slot.active :is(.name,.cost,.slot-figure) { color:#18232c; }
+#hud .toolbar .slot.active.poor .cost { color:#641b09; font-weight:800; }
+#hud .toolbar .slot.active .slot-figure .game-icon { filter:none; --icon-cut:#f1b969; }
+@media (min-width:1280px) and (min-height:520px) {
+  #hud .field-faceplate.field-kit { bottom:14px; max-width:225px; }
+}
+@media (max-width:760px), (max-height:430px) {
+  #hud .radio-line .label { font-size:12px; }
+}
+#hud .field-pause-icon {
+  display:inline-block; width:7px; height:.72em; margin-right:5px;
+  border-inline:2px solid currentColor;
+}
+/* Pulsos de sintonía y pestaña de aviso tomados del arte, sin recortar el foco. */
+#hud .field-faceplate::after {
+  inset:5px 7px auto auto; width:24px; height:7px; background:var(--field-signal);
+  clip-path:polygon(0 42%,7% 42%,7% 70%,0 70%,0 42%,18% 42%,18% 15%,25% 15%,25% 85%,18% 85%,18% 42%,37% 42%,37% 0,44% 0,44% 100%,37% 100%,37% 42%,56% 42%,56% 28%,63% 28%,63% 78%,56% 78%,56% 42%,76% 42%,76% 18%,83% 18%,83% 82%,76% 82%,76% 42%,94% 42%,94% 38%,100% 38%,100% 72%,94% 72%,94% 42%);
+}
+#hud .phase.field-faceplate::before {
+  content:""; position:absolute; inset:24% auto 24% -1px; width:3px;
+  background:var(--field-signal); border-radius:0 2px 2px 0; pointer-events:none;
+}
+#hud .field-faceplate .view-switch { border-color:#8194a1; }
+#hud .field-faceplate small.field-touch-hint,
+#hud:has(.touch-deck:not([hidden])) .field-faceplate small.field-desktop-hint { display:none; }
+#hud:has(.touch-deck:not([hidden])) .field-faceplate small.field-touch-hint { display:block; }
+#hud .mission-actions .view-switch { width:auto; flex:1 1 auto; min-height:25px; padding-inline:4px; white-space:nowrap; }
+#hud .banner.ready-prep { top:40%; }
+@media (max-height:480px) { #hud .banner.ready-prep { display:none; } }
+/* Táctil: los avisos ocupan el pasillo entre los pulgares, nunca el joystick. */
+@media (max-width:760px) and (orientation:landscape) and (max-height:480px),
+       (max-width:1024px) and (orientation:landscape) and (max-height:430px) {
+  #hud:has(.touch-deck:not([hidden])) .readout .patio-panel { grid-column:1/-1; }
+  #hud:has(.touch-deck:not([hidden])) .readout .mission-actions {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  #hud:has(.touch-deck:not([hidden])) .readout .mission-actions:has(#dismantleSwitch.hidden) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #hud:has(.touch-deck:not([hidden])) .mission-actions .view-switch {
+    margin:0; min-height:32px; padding:2px 3px; text-align:center;
+  }
+  #hud:has(.touch-deck:not([hidden])) .readout .wing {
+    margin-top:1px; padding-top:2px;
+  }
+  #hud:has(.touch-deck:not([hidden])) .readout .wing b { font-size:11px; margin:1px 0 0; }
+  #hud:has(.touch-deck:not([hidden])) #kit.field-kit {
+    left:50%; right:auto; transform:translateX(-50%);
+    bottom:calc(var(--touch-control-bottom) + 10px);
+    width:max-content; max-width:calc(100vw - 245px);
+    text-align:center; padding:5px 10px;
+  }
+  #hud:has(.touch-deck:not([hidden])) #kitMode { display:none; }
+  #hud:has(.touch-deck:not([hidden])) #kitName { font-size:15px; margin:2px 0; }
+  #hud:has(.touch-deck:not([hidden])) #kitInfo { font-size:11px; }
+  #hud:has(.touch-deck:not([hidden])):has(#banners .banner:not(.ready-prep)) #kit { display:none; }
+  #hud:has(.touch-deck:not([hidden])) #banners .banner {
+    top:auto; bottom:calc(var(--touch-control-bottom) + 12px);
+    width:calc(100vw - 245px); transform:translateX(-50%);
+    font-size:clamp(13px,2.4vw,18px); line-height:1.15;
+    pointer-events:none; z-index:1;
+  }
+  #hud:has(.touch-deck:not([hidden])):has(.tip.fps-tip:not(.hidden)) #banners .banner {
+    bottom:calc(var(--touch-control-bottom) + 52px);
+  }
+  #hud:has(.touch-deck:not([hidden])) .phase .wave-roster { margin:3px auto; }
+  #hud:has(.touch-deck:not([hidden])) .phase small { font-size:10px; line-height:1.2; }
+}
+
+/* Pantallas táctiles horizontales: espacio de los pulgares y del HUD de red. */
+@media (orientation:landscape) and (max-width:1024px) and (max-height:430px) {
+  #hud:has(.touch-deck:not([hidden])) {
+    --touch-bar-bottom:max(8px,env(safe-area-inset-bottom));
+    --touch-control-bottom:calc(var(--touch-bar-bottom) + 82px);
+  }
+  #hud:has(.touch-deck:not([hidden])) .toolbar { bottom:var(--touch-bar-bottom); }
+  #hud:has(.touch-deck:not([hidden])) :is(.touch-stick,.touch-actions) { bottom:var(--touch-control-bottom); }
+  #hud:has(.touch-deck:not([hidden])):not(:has(.offer:not(.hidden))) :is(.readout,.mission-status) {
+    max-height:calc(100dvh - var(--touch-control-bottom) - 108px);
+    overflow-y:auto; overscroll-behavior:contain; pointer-events:auto; touch-action:pan-y;
+  }
+  #hud:has(.touch-deck:not([hidden])) .mission-status { gap:3px; }
+  #hud:has(.touch-deck:not([hidden])) .mission-status > * { flex:none; }
+  #hud:has(.touch-deck:not([hidden])) .mission-status .field-faceplate {padding-block:5px;}
+  #hud:has(.touch-deck:not([hidden])) .mission-status small {font-family:var(--sans);}
+  #hud:has(.touch-deck:not([hidden])) .phase .wave-roster { gap:2px; margin:2px auto; font:10px/1.2 var(--sans); }
+  #hud:has(.touch-deck:not([hidden])) .phase .wave-roster li {padding:1px 3px;}
+  #hud:has(.touch-deck:not([hidden])) .mission-status .net { padding:2px 6px; font:10px/1.2 var(--sans); }
+  #hud:has(.touch-deck:not([hidden])) .net .code {font:700 12px/1.1 var(--mono);letter-spacing:.08em;}
+  #hud:has(.touch-deck:not([hidden])) .readout .wing:not(.hidden) {display:flex;gap:5px;align-items:center;}
+  #hud:has(.touch-deck:not([hidden])) .readout .wing b {margin:0;}
+  #hud:has(.touch-deck:not([hidden])) .field-metrics b {font:800 11px/1.15 var(--sans);}
+  #hud:has(.touch-deck:not([hidden])) .readout .field-metrics .label {letter-spacing:0;}
+  #hud:has(.touch-deck:not([hidden])) .brand {padding-right:26px;}
+}
+@media (orientation:landscape) and (max-width:1024px) and (max-height:370px) {
+  #hud:has(.touch-deck:not([hidden])) .readout .brand,
+  #hud:has(.touch-deck:not([hidden])) .field-kicker { display:none; }
+  #hud:has(.touch-deck:not([hidden])) .readout::after {display:none;}
+  #hud:has(.touch-deck:not([hidden])) .mission-status .field-faceplate {padding-block:3px;}
+  #hud:has(.touch-deck:not([hidden])) .readout .patio-panel {margin-top:0;}
+  #hud:has(.touch-deck:not([hidden])) .readout { row-gap:0; padding-block:3px; }
+  #hud:has(.touch-deck:not([hidden])) .readout .bar {height:5px;}
+  #hud:has(.touch-deck:not([hidden])) .readout .radio-line {margin-bottom:0;}
+  #hud:has(.touch-deck:not([hidden])) .phase small {margin-block:1px; line-height:1.1;}
+}
+@media (orientation:portrait) and (max-width:760px) and (max-height:700px) {
+  #hud:has(.touch-deck:not([hidden])) .banner.ready-prep {display:none;}
+}
+
+#hud .phase.wave .field-kicker { padding-inline:15px; }

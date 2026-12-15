@@ -2,6 +2,7 @@ import { ConfirmedStride } from './render/confirmedStride';
 import { loadPhysics, type PhysicsFactory } from './fisica';
 import { readPreferences } from './ui/preferences';
 import './style.css';
+import './ui/field-hud.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
@@ -400,7 +401,7 @@ function start(sess: Session, heredada=false) {
   sess.onBuildResult = (ok, reason) => {
     if (!ok && reason) hud.toast('No se colocó: ' + reasonText(reason));
   };
-  if (!waitingLobby) hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA');
+  if (!waitingLobby) hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA', import.meta.env.DEV&&reboteDev?'':'ready-prep');
 }
 
 async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
@@ -595,7 +596,7 @@ function frame(now: number) {
     if (waitingLobby) {
       waitingLobby=false;
       hud.screen(null);
-      hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA');
+      hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA', import.meta.env.DEV&&reboteDev?'':'ready-prep');
     }
     if (input.pressed.includes('p') || (paused && input.pressed.includes('escape'))) {
       togglePause();input.endFrame(); // no propagar teclas de pausa a controles de partida
@@ -798,7 +799,7 @@ function frame(now: number) {
         endShown = false;
         hud.screen(null);
         renderer.clearTransient();
-        hud.banner('PREPARAD LA DEFENSA');
+        hud.banner('PREPARAD LA DEFENSA', 'ready-prep');
       }
 
     }
