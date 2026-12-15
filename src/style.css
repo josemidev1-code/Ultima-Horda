@@ -952,7 +952,7 @@ body {
   transform: rotate(45deg);
 }
 .touch-actions button[data-act=prev]::before { transform: rotate(-135deg); }
-@media (orientation: landscape) and (max-width: 760px) and (max-height: 400px) {
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 430px) {
   #hud:has(.touch-deck:not([hidden])) .readout {
     width: 47vw; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
     gap: 2px 8px; padding: 5px 7px;
@@ -1144,3 +1144,24 @@ body {
   background:#ff4a3a;
 }
 .patio-plan figcaption span:last-child::before { background:#4ff0d0; border-radius:50%; }
+
+/* Parte de oleada: solo durante preparación; la cantidad nunca depende del color. */
+.wave-roster {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:3px;
+  max-width:min(36vw, 36ch); margin:5px auto; padding:0; list-style:none;
+  font-size:clamp(9px, 1.65vw, 11px); line-height:1.35;
+}
+.wave-roster li {
+  white-space:nowrap; padding:1px 4px; border:1px solid #476073;
+  border-radius:3px; background:#182733; color:#e4edf0;
+}
+.wave-roster b { color:#fff; font-variant-numeric:tabular-nums; }
+.wave-roster .game-icon { margin-right:3px; color:#b5c5ce; }
+.wave-roster [data-threat="corredor"] .game-icon { color:#7deedf; }
+.wave-roster [data-threat="bruto"] .game-icon { color:#ffd080; }
+.wave-roster [data-threat="hinchado"] .game-icon { color:#f1a181; }
+.wave-roster [data-threat="lanzador"] { border-color:#81a9e3; }
+.wave-roster [data-threat="lanzador"] .game-icon { color:#b7d4ff; }
+@media (max-width:760px), (max-height:430px) {
+  .wave-roster { max-width:100%; }
+}
