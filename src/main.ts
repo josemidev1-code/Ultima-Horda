@@ -3,6 +3,7 @@ import { loadPhysics, type PhysicsFactory } from './fisica';
 import { readPreferences } from './ui/preferences';
 import './style.css';
 import './ui/field-hud.css';
+import './ui/touch-hud.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';

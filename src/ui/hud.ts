@@ -68,7 +68,7 @@ export class Hud {
   ) {
     document.documentElement.classList.toggle('reduce-motion', readPreferences().reducedMotion);
     root.innerHTML = `
-      <section class="readout panel field-faceplate" aria-label="Estado de la emisora">
+      <section id="fieldReadout" class="readout panel field-faceplate" aria-label="Estado de la emisora">
         <div class="brand"><span>ÚLTIMA SEÑAL</span><small id="freq">TX 98.6 MHz</small></div>
         <div class="row radio-line"><span class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
         <div class="bar" id="hpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="hpFill"></i></div>
@@ -81,11 +81,23 @@ export class Hud {
         <div class="wing hidden" id="wing"><small class="glyph-label">${icon('equipo')} COMPAÑERO</small><b id="wingInfo"></b></div>
       </section>
       <div class="field-kit panel field-faceplate" id="kit"><div class="kit-icon" id="kitIcon"></div><span class="label" id="kitMode"></span><b id="kitName"></b><small id="kitInfo"></small></div>
-      <div class="mission-status">
+      <div class="mission-status" id="missionStatus">
         <div class="phase panel" id="phase"></div>
         <div class="toast panel hidden" id="toast" role="status"></div>
         <div class="net panel hidden" id="net"></div>
       </div>
+      <div class="touch-summary" aria-label="Estado rápido de partida">
+        <div class="touch-status-panel">
+          <div class="touch-signal">
+            <div class="touch-signal-value">${icon('radio')} <b id="touchHp"></b></div>
+            <div class="touch-meter" id="touchHpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="touchHpFill"></i></div>
+          </div>
+          <div class="touch-scrap" aria-label="Chatarra">${icon('chatarra')} <b id="touchScrap"></b></div>
+          <div class="touch-wave"><b id="touchWave"></b><small id="touchPhase"></small></div>
+        </div>
+        <button id="touchDetails" type="button" aria-controls="fieldReadout missionStatus toolbar" aria-expanded="false">Más</button>
+      </div>
+      <div class="touch-equipment" aria-label="Equipo seleccionado"><b id="touchKit"></b><small id="touchKitInfo"></small></div>
       <div class="offer hidden" id="offer"></div>
       <div class="toolbar" id="toolbar"></div>
       <div class="help panel interactive hidden" id="help" role="region" aria-labelledby="helpTitle" tabindex="0">
@@ -118,7 +130,7 @@ export class Hud {
       <div id="banners"></div>
       <div class="screen hidden" id="screen"></div>
     `;
-    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kit', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch', 'dismantleSwitch'])
+    for (const id of ['hpTxt', 'hpBar', 'hpFill', 'scrap', 'wave', 'kills', 'phase', 'net', 'toast', 'toolbar', 'help', 'tip', 'banners', 'screen', 'freq', 'cross', 'lockhint', 'offer', 'hitmark', 'kit', 'kitMode', 'kitIcon', 'kitName', 'kitInfo', 'wing', 'wingInfo', 'viewSwitch', 'pauseSwitch', 'dismantleSwitch', 'touchHp', 'touchHpBar', 'touchHpFill', 'touchScrap', 'touchWave', 'touchPhase', 'touchKit', 'touchKitInfo', 'touchDetails'])
       this.el[id] = root.querySelector('#' + id)!;
     this.el.help.addEventListener('keydown', (e) => {
       // Si la ayuda tiene el foco, las flechas y espacio deben poder desplazarla.
@@ -126,6 +138,12 @@ export class Hud {
     });
     this.el.dismantleSwitch.addEventListener('click', () => this.onDismantle?.());
     this.el.dismantleSwitch.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+    });
+    this.el.touchDetails.addEventListener('click', () => {
+      this.setTouchDetails(this.el.touchDetails.getAttribute('aria-expanded') !== 'true');
+    });
+    this.el.touchDetails.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
     });
     this.el.pauseSwitch.addEventListener('click', () => this.onPause?.());
@@ -249,6 +267,32 @@ export class Hud {
     const total = this.cfg.oleadas.total;
     this.el.wave.textContent = `${Math.min(s.wave + 1, total)} / ${total}`;
     this.el.kills.textContent = String(s.kills);
+    setText(this.el.touchHp, this.el.hpTxt.textContent!);
+    const hpNow = String(Math.ceil(hp)), hpMax = String(s.radioMax);
+    if (this.el.touchHpBar.getAttribute('aria-valuenow') !== hpNow)
+      this.el.touchHpBar.setAttribute('aria-valuenow', hpNow);
+    if (this.el.touchHpBar.getAttribute('aria-valuemax') !== hpMax)
+      this.el.touchHpBar.setAttribute('aria-valuemax', hpMax);
+    this.el.touchHpBar.classList.toggle('low', frac < .35);
+    const hpWidth = `${frac * 100}%`;
+    if (this.el.touchHpFill.style.width !== hpWidth) this.el.touchHpFill.style.width = hpWidth;
+    setText(this.el.touchScrap, String(s.scrap));
+    setText(this.el.touchWave, `Oleada ${Math.min(s.wave + 1, total)}/${total}`);
+    const left = s.zombies.length + s.spawnQueue.length;
+    setText(this.el.touchPhase, s.phase === 'oleada' ? `${left} ${left === 1 ? 'zombi' : 'zombis'}` : `Prep. ${fmt(s.phaseTimer)}`);
+    setText(this.el.touchKit, this.el.kitName.textContent!);
+    let touchKitInfo = '';
+    if (usingWeapon) {
+      const ammo = me?.ammo[active as WeaponKind];
+      touchKitInfo = ammo === undefined ? '' : ammo < 0 ? '∞' : ammo === 0 ? 'Sin munición' : String(ammo);
+    } else if (active !== 'desmontar') {
+      const budget = buildBudget(this.cfg, active as PieceKind, s.scrap, s.upgrades);
+      touchKitInfo = budget.locked || !budget.badge ? budget.price : `${budget.price} chatarra`;
+    }
+    setText(this.el.touchKitInfo, touchKitInfo);
+    const detailsOpen = this.el.touchDetails.getAttribute('aria-expanded') === 'true';
+    setText(this.el.touchDetails, detailsOpen ? 'Cerrar' : s.alijo && !s.alijo.chosen ? 'Alijo' : 'Más');
+
 
     const ph = this.el.phase;
     let phaseMarkup = '';
@@ -370,10 +414,18 @@ export class Hud {
     if (html) this.el.net.innerHTML = html;
   }
 
+  private setTouchDetails(open: boolean) {
+    this.el.screen.parentElement?.classList.toggle('touch-details-open', open);
+    this.el.touchDetails.setAttribute('aria-expanded', String(open));
+  }
+
   private reflectState() {
     const root = this.el.screen.parentElement;
     const state = this.modalState ?? this.playingState;
-    if (root && root.dataset.state !== state) root.dataset.state = state;
+    if (root && root.dataset.state !== state) {
+      root.dataset.state = state;
+      this.setTouchDetails(false);
+    }
   }
 
   /** Solo para la pantalla de fin; el resultado pertenece a la partida recién terminada. */
