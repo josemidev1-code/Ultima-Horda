@@ -3,7 +3,8 @@ import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
 
 import { buildBudget, teammateLine, equipmentLine } from './feedback';
-import { waveBrief } from '../sim/waves';
+import { isBossWave, waveBrief } from '../sim/waves';
+import { waveRosterMarkup } from './wave-roster';
 import { readPreferences } from './preferences';
 import { mountRankingMenu, mountRankingResult } from './ranking-panel';
 import type { RankingResult } from '../net/ranking';
@@ -40,7 +41,7 @@ const REASONS: Record<BuildBlock | 'lejos', string> = {
 };
 export const reasonText = (r: BuildBlock | 'lejos') => REASONS[r];
 
-const waveTag = (cfg: GameConfig, n: number) => (n % cfg.oleadas.jefeCada === 0 ? ' · JEFE' : '');
+const waveTag = (cfg: GameConfig, n: number) => (isBossWave(cfg, n - 1) ? ' · JEFE' : '');
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
 
 export class Hud {
@@ -50,7 +51,7 @@ export class Hud {
   private offerKey = '';
   private hitTimer = 0;
   private phaseMarkup = '';
-  private brief: {wave: number; players: number; value: ReturnType<typeof waveBrief>} | null = null;
+  private brief: {wave: number; players: number; value: ReturnType<typeof waveBrief>; roster: string} | null = null;
   private netMarkup: string | null = null;
   /** Se llama al pulsar una carta de mejora con el ratón. */
   onPick?: (id: UpgradeId) => void;
@@ -256,16 +257,17 @@ export class Hud {
       const who = n > 1 ? ` · Listos ${s.ready.length}/${n}` : '';
       const next = waveTag(this.cfg, s.wave + 1);
       if (!this.brief || this.brief.wave !== s.wave || this.brief.players !== n) {
-        this.brief = { wave: s.wave, players: n, value: waveBrief(this.cfg, s.wave, n) };
+        const value = waveBrief(this.cfg, s.wave, n);
+        this.brief = { wave: s.wave, players: n, value, roster: waveRosterMarkup(value.groups) };
       }
       const forecast = this.brief.value;
       // Reutiliza el espacio del consejo; no tapa la mira ni compite con una carta.
       const combo = !s.offer?.length && (active === 'pinchos' || active === 'ralentizador');
       const tip = combo ? 'Hacia la radio: ralentizador primero, pinchos después.' : forecast.tip;
-      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
+      phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small>${this.brief.roster}<small class="assault-tip">${tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
-      ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
+      ph.className = `phase panel wave${isBossWave(this.cfg, s.wave) ? ' boss' : ''}`;
       phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Defiende la radio · Quedan ${left} zombis</small>`;
     } else {
       ph.className = 'phase panel hidden';

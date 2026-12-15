@@ -63,11 +63,22 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
   await expect(guest.locator('#phase small').first()).toHaveText(forecast);
   const count=Number(forecast?.match(/(\d+) zombis/)?.[1]);
   expect(count).toBeGreaterThan(0);
+  const roster = page => page.locator('#phase .wave-roster li').evaluateAll(nodes =>
+    nodes.map(n => [n.dataset.threat, Number(n.dataset.count)]));
+  const composition = await roster(host);
+  expect(composition.reduce((sum, [, quantity]) => sum + quantity, 0)).toBe(count);
+  expect(await roster(guest)).toEqual(composition);
   await host.keyboard.press('Enter');
   await guest.keyboard.press('Enter');
   for(const p of [host,guest]) {
     await expect.poll(()=>state(p),{timeout:20_000}).toEqual({phase:'oleada',wave:0,players:2,remaining:count});
     await expect(p.locator('#phase')).toContainText(`Quedan ${count} zombis`);
+    await expect(p.locator('.wave-roster')).toHaveCount(0);
+    const spawned = await p.evaluate(() => {
+      const {zombies,spawnQueue}=window.__us.session.game.state;
+      return [...spawnQueue,...zombies.map(z=>z.kind)];
+    });
+    for(const [kind, quantity] of composition) expect(spawned.filter(z=>z===kind)).toHaveLength(quantity);
     expect(await p.evaluate(()=>window.__us.renderer.renderer.getContext().getError())).toBe(0);
   }
   // La pausa de un jugador no frena a su compañero ni pierde una victoria autenticada por el anfitrión.
