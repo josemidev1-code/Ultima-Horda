@@ -19,7 +19,7 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
   for(const p of [host,guest]) {
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',e=>{ if(e.type()==='error') errors.push(e.text()); });
-    await p.goto('/');
+    await p.goto('/#clasico');
   }
   // La selección local del invitado no debe sustituir el plano de la sala.
   await guest.locator('[data-map="hospital"]').click();
@@ -82,7 +82,7 @@ test('dos páginas comparten estado al entrar por código y comenzar la oleada',
 });
 
 test('pausa real para una partida local y reanuda el mismo reloj', async ({page})=>{
-  await page.goto('/');
+  await page.goto('/#clasico');
   await page.getByRole('button',{name:'Jugar en local'}).click();
   const clock=()=>page.evaluate(()=>window.__us?.session?.game?.state.time);
   await expect.poll(clock).toBeGreaterThan(0);

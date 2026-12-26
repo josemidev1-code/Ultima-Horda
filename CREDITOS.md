@@ -1,5 +1,25 @@
 # Créditos y licencias
 
+## Onda Brava · Vallepino
+
+La idea de saquear casas de día y defender la emisora de noche, la vista al hombro y el objetivo de poder jugar en clase proceden de las indicaciones del alumno. La nueva versión se desarrolló con ayuda de Codex y agentes especializados. El [registro de trabajo](docs/ia-onda-brava.md) recoge decisiones, encargos y correcciones.
+
+| Recurso | Origen y elaboración | Uso y avisos |
+|---|---|---|
+| Vallepino, sus diez interiores, la plaza y los vehículos | Geometría propia descrita en TypeScript en `src/vallepino.ts` y `src/render/onda/{valle,postales,garaje,taller,pintadas}.ts`. La luz, la paleta, las máscaras de cielo y sombras se generan al cargar. | Producción del proyecto con asistencia de IA. Sin modelos externos de videojuegos. |
+| Personajes y animación | `src/render/onda/reparto.ts` construye los vértices, huesos y poses del equipo y de los cuatro Desafinados. Los niveles de detalle comparten esqueleto. `instrumentos.ts`, `objetos.ts`, `vinilos.ts`, `chispas.ts`, `estrella.ts` y `fiesta.ts` añaden armas, objetos y efectos. | Arte generado con código propio. La referencia de estilo se limita al tratamiento de formas y color. |
+| Marca, radio, iconos y vestuario | SVG y colores propios en `public/onda/onda-brava.svg`, `src/ui/onda/{grafica,iconos,equipo,laminas,plano,estudio}.ts`. El icono de Windows adapta el mismo SVG en ocho tamaños. | Diseño original del proyecto asistido por IA. |
+| Música instrumental | Cuatro piezas generadas para este proyecto con AudioGen de OpenAI. `vallepino.ogg` acompaña el día. `desafinados.ogg`, `escarcha.ogg` y `fiesta.ogg` acompañan las noches. Se seleccionaron las tomas, se ajustaron nivel y extremos del bucle y se convirtieron a Ogg Vorbis. | Uso sujeto a las condiciones de la cuenta que generó las piezas. No se asigna una licencia musical ajena. |
+| Efectos y mezcla | Síntesis, ruido, avisos musicales, panorama y mezcla dinámica mediante Web Audio en `src/ondaAudio.ts`. | Generados por el juego, sin librería externa de muestras. |
+| [Lilita One](https://fonts.google.com/specimen/Lilita+One) y [Nunito](https://fonts.google.com/specimen/Nunito) | Juan Montoreano y Nunito Project Authors. Fuentes latinas WOFF2 servidas desde la propia aplicación. | SIL Open Font License 1.1. Se distribuyen [licencia de Lilita](public/onda/lilitaone-OFL.txt) y [licencia de Nunito](public/onda/nunito-OFL.txt). |
+| [ws 8.23.4](https://github.com/websockets/ws/blob/8.23.4/LICENSE) | Einar Otto Stangvik, Arnout Kazemier, Luigi Pinca y colaboradores. WebSocket del servidor local opcional. | MIT. El paquete conserva su aviso en `LICENSE`. |
+
+El vídeo de presentación se montó con capturas directas de las partidas en Chrome, la propia música y la salida de efectos de Web Audio. El cartel final se animó a partir de las letras y la mascota del juego. El montaje utiliza FFmpeg. La versión para el aula conserva los avisos de las bibliotecas en `dist/LICENCIAS.txt`.
+
+El motor utiliza Three.js y Rapier. La conexión con Supabase es opcional. Las dependencias compartidas y los recursos de la versión anterior se detallan a continuación.
+
+## Bibliotecas compartidas y modo clásico
+
 | Recurso | Procedencia | Licencia o distribución |
 |---|---|---|
 | Three.js | Proyecto Three.js, dependencia declarada y fijada en el lockfile. | MIT, conserva el aviso incluido con el paquete. |

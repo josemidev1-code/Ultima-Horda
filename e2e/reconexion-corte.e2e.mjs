@@ -7,7 +7,7 @@ for(const corte of ['subida','total']) test('el invitado recupera su plaza en ol
   await cdp.detach();
   for(const p of [a,b]) await p.setViewportSize({width:540,height:420});
   const errors=[];
-  for(const p of [a,b]) {p.on('pageerror',e=>errors.push(e.message));await p.goto('/');}
+  for(const p of [a,b]) {p.on('pageerror',e=>errors.push(e.message));await p.goto('/#clasico');}
   await a.locator('#host').click();
   const room=await a.locator('[data-room]').textContent();
   const join=async page=>{

@@ -1,0 +1,42 @@
+/** Pictogramas propios de la emisora. */
+const paths:Record<string,string>={
+  assist:'<path d="M12 5C8-1 0 4 3 11c2 4 6 7 9 10 3-3 7-6 9-10C24 4 16-1 12 5Z"/><path d="m3 11 4 .1 2.4-3 3.2 6.4 2.6-4 2 1H21"/>',
+  lock:'<path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3"/>',
+  play:'<path d="M6 3.8 20 12 6 20.2Z" fill="currentColor"/>',
+  group:'<circle cx="9" cy="8" r="3.6"/><path d="M2 20v-1a6.8 5.3 0 0 1 13.6 0v1H2ZM16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5h-3"/>',
+  book:'<path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1ZM12 6v14"/>',
+  settings:'<circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.7 2.8 2.2.9L19.5 4l2.4 3.6-2 2.1v3.8l2.2 2.3-2.6 3.7-2.7-1.2-2.5 1L14 22h-4l-.7-2.8-2.2-.9L4.5 20l-2.4-3.6 2-2.1v-3.8L2 8l2.5-3.5 2.7 1.2 2.1-1Z"/>',
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
+  full:'<path d="M3 9V3h6M3 15v6h6M15 3h6v6m0 6v6h-6"/>',
+  arrow:'<path d="m8 4 8 8-8 8"/>',back:'<path d="m11 5-7 7 7 7M5 12h16"/>',
+  close:'<path d="m5 5 14 14m0-14L5 19"/>',
+  radio:'<path d="M2 8h20v13H2zM5 8l14-6M5 12h6m-6 3h6m-6 3h4"/><circle cx="16.5" cy="14.5" r="3"/>',
+  antenna:'<path d="M8 21l4-11 4 11m-7-3h6M6 4a8 8 0 0 0 0 12m12 0a8 8 0 0 0 0-12m-9 3a4 4 0 0 0 0 6m6 0a4 4 0 0 0 0-6"/><circle cx="12" cy="10" r="1"/>',
+  trophy:'<path d="M6 4h12v5a6 6 0 0 1-12 0ZM6 6H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v4m-5 1h10"/>',
+  plus:'<path d="M12 3v18M3 12h18"/>',pause:'<path d="M8 6v12m8-12v12" stroke-width="5"/>',
+  check:'<path d="m4 12 5 5L20 6"/>',copy:'<rect x="8" y="7" width="13" height="14" rx="2"/><path d="M15 4V3H4v12h1"/>',
+  map:'<path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/>',
+  sun:'<circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+  moon:'<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z" fill="currentColor"/><path d="M17 3v6m-3-3h6"/>',
+  cell:'<rect x="6" y="5" width="12" height="17" rx="2"/><path d="M10 2h4m-2 8v7m-3-4h6"/>',
+  spring:'<path d="M4 20h16M6 16l12-3-12-3 12-3M4 5h16M6 5l3-3m9 3-3-3"/>',
+  bubble:'<circle cx="8" cy="14" r="6"/><circle cx="17.5" cy="6.5" r="4.5"/><circle cx="19" cy="17" r="2"/><path d="M5 14q0-2 2-3"/>',
+  speaker:'<rect x="5" y="2" width="14" height="20" rx="1.5"/><circle cx="12" cy="14" r="4"/><path d="M10 6h4"/>',
+  horn:'<path d="M3 10h6l10-6v15L9 14H3zm6 0v4m-4 1 2 6h4l-2-6m13-5v3"/>',
+  electric:'<path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor"/>',
+  disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M6 12a6 6 0 0 1 6-6m0 12a6 6 0 0 0 6-6"/>',
+  chest:'<path d="M3 10V7q0-3 3-3h12q3 0 3 3v13H3V10h7m4 0h7M7 4v16M17 4v16"/><rect x="10" y="9" width="4" height="5" fill="currentColor"/>',
+  target:'<circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>',
+  retry:'<path d="M4 10a8 8 0 1 1 1 7m-1-7V4m0 6h6"/>',
+  camp:'<path d="M2 12 12 3l10 9M5 11v10h14V11m-9 10v-6h4v6"/>',
+  marker:'<path d="M12 22S4 14 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12Z"/><circle cx="12" cy="10" r="3"/>',
+  jump:'<path d="m4 13 8-9 8 9M5 20l7-7 7 7"/>',
+  star:'<path d="m12 2 3 7h7l-5.5 5 2 7-6.5-4-6.5 4 2-7L2 9h7Z" fill="currentColor"/>',
+  tape:'<rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><circle cx="16" cy="10" r="2"/><path d="m6 20 1-4h10l1 4"/>',
+  time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+};
+export function icon(name:string){
+  return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
+}
+export {emblem} from './grafica';

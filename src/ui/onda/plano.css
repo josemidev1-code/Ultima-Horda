@@ -1,0 +1,112 @@
+/* El dial va sujeto a la esquina. La hoja desplegada comparte el mismo
+   canvas y deja los botones táctiles de pausa y mapa por encima. */
+#hud #map{--carbon:#181727;--papel:#fff1ce;--tinta:#ef4936;--limon:#ffdb35;pointer-events:none}
+#hud #map #radar{display:block;aspect-ratio:1;border:0;box-shadow:none;max-width:none;flex:none}
+#hud #map:not(.expanded) #radar{
+  width:clamp(110px,20vmin,206px);border-radius:50%;box-shadow:0 .23em 0 #18172799;
+}
+#hud.touch #map:not(.expanded) #radar{width:18vmin}
+@media (orientation:portrait) and (max-width:480px){
+  #hud:not(.touch) #map:not(.expanded) #radar{width:min(24vw,86px)}
+  #hud #map:not(.expanded) #mapId{display:none}
+}
+#hud #map #mapId{
+  width:max-content;padding:.31em .83em .34em .46em;font-size:.94em;line-height:1;
+  background:var(--carbon);border-radius:0;color:var(--papel);text-shadow:none;
+  transform:skewX(-7deg);box-shadow:2px 2px var(--tinta)
+}
+#hud #map #mapId kbd{
+  display:inline-block;padding:.18em .39em;margin-right:.17em;background:var(--limon);
+  font:900 1em var(--ui);color:var(--carbon);border-radius:2px;box-shadow:none
+}
+#hud #map.expanded{
+  --sheet:min(87vh,58vw,660px);--notes:min(32vw,344px);
+  display:grid;grid-template-areas:"chart notes" "chart key";
+  grid-template-columns:var(--sheet) var(--notes);grid-template-rows:auto auto;
+  align-content:center;justify-content:center;align-items:end;justify-items:center;
+  gap:1.55em min(4.5vw,58px);inset:0;z-index:7;isolation:isolate;
+  background-color:#181727e6;
+  background-image:radial-gradient(#fff1ce0b .84px,transparent 1px);background-size:6px 6px;
+}
+#hud.touch #map.expanded{grid-template-areas:"chart notes";grid-template-rows:auto}
+#hud.touch #map.expanded #legend{align-self:center}
+#hud #map.expanded #radar{
+  grid-area:chart;align-self:center;width:var(--sheet);height:var(--sheet);border-radius:0;
+  box-shadow:0 0 0 3px var(--carbon),6px 7px var(--tinta),10px 11px var(--carbon);
+}
+#hud #map.expanded #mapId{grid-area:key;align-self:start;font-size:1.02em}
+#hud #map.expanded #legend{
+  grid-area:notes;display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:center;
+  width:100%;max-width:none;text-align:left;gap:0;line-height:1.24;font-weight:900;
+  font-size:clamp(12px,min(2.2vh,1.42vw),17px);color:var(--papel);
+}
+#hud #map.expanded #legend::before{
+  content:"EN EL DIAL";display:block;width:max-content;margin:0 0 .58em -.15em;padding:.14em .62em .16em .4em;
+  background:var(--limon);color:var(--carbon);font:400 2.24em/.99 var(--font);letter-spacing:.01em;
+  transform:rotate(-3deg) skewX(-5deg);box-shadow:.09em .105em var(--tinta);
+}
+#hud #map.expanded #legend:has(span:only-child)::before{content:"SEÑALES"}
+#hud #map.expanded #legend span:not(:last-child){
+  padding:.63em .12em .65em .16em;text-shadow:0 1px var(--carbon);
+  border-bottom:2px dashed #fff1ce4d
+}
+#hud #map.expanded #legend span:last-child{
+  width:100%;font-size:.94em;line-height:1.46;padding:.71em 0 0 .15em;text-wrap:balance
+}
+@media (max-height:490px) and (orientation:landscape){
+  #hud #map.expanded{--sheet:min(87vh,54vw);--notes:36vw;column-gap:3.2vw}
+  #hud #map.expanded #legend{font-size:clamp(11px,1.6vw,14px)}
+  #hud.touch #map.expanded #legend{padding-top:5vh}
+  #hud #map.expanded #legend::before{font-size:1.8em}
+  #hud #map.expanded #legend span:not(:last-child){padding:.43em .07em}
+}
+@media(max-aspect-ratio:1/1){
+  #hud.touch #map:not(.expanded) #radar{width:23vw}
+  #hud #map.expanded,#hud.touch #map.expanded{
+    --sheet:min(91vw,55vh,660px);--notes:min(90vw,540px);
+    grid-template-areas:"chart" "notes" "key";grid-template-columns:1fr;
+    grid-template-rows:auto auto auto;gap:2vh;justify-items:center
+  }
+  #hud.touch #map.expanded{grid-template-areas:"chart" "notes";grid-template-rows:auto auto;padding-top:7vh}
+  #hud #map.expanded #legend{width:var(--notes);font-size:clamp(11px,3.54vw,16px)}
+  #hud #map.expanded #legend::before{font-size:1.61em;margin:.53em 0 .26em}
+  #hud #map.expanded #legend span:not(:last-child){padding:.39em .07em}
+  #hud #map.expanded #legend span:last-child{padding-top:.42em}
+}
+
+/* Marcas idénticas a las del plano. El texto sigue explicando cada forma. */
+#hud #map.expanded #legend span:last-child:has(b){
+  display:grid;grid-template-columns:repeat(3,1fr);gap:.88em .22em;align-items:center;
+  padding-top:1.28em;font-size:.95em
+}
+#hud #map.expanded #legend b{
+  display:flex;align-items:center;gap:.45em;line-height:1;font-weight:900;white-space:nowrap;
+}
+#hud #map.expanded #legend b::before{
+  content:"";display:inline-grid;place-items:center;flex:none;width:1.25em;height:1.25em;
+  color:var(--carbon);background:var(--papel);border-radius:50%
+}
+#hud #map.expanded #legend b:nth-child(1)::before{
+  background:#ff892b;border-radius:0;clip-path:polygon(0 11%,50% 38%,100% 11%,100% 51%,50% 93%,0 51%)
+}
+#hud #map.expanded #legend b:nth-child(2)::before{background:
+    linear-gradient(42deg,transparent 37%,var(--papel) 38% 63%,transparent 64%) 33% 55% / 27% 28% no-repeat,
+    linear-gradient(-42deg,transparent 37%,var(--papel) 38% 63%,transparent 64%) 67% 55% / 27% 28% no-repeat,var(--tinta)}
+#hud #map.expanded #legend b:nth-child(3)::before{
+  background:radial-gradient(circle at 50% 37%,var(--carbon) 16%,transparent 18%),
+    linear-gradient(64deg,transparent 35%,var(--carbon) 37% 45%,transparent 47%) 100% 75% / 50% 56% no-repeat,
+    linear-gradient(-64deg,transparent 35%,var(--carbon) 37% 45%,transparent 47%) 0 75% / 50% 56% no-repeat,
+    #4ce1c4
+}
+#hud #map.expanded #legend b:nth-child(4)::before{content:"+"}
+#hud #map.expanded #legend b:nth-child(5)::before{
+  background:var(--limon);border-radius:0;
+  clip-path:polygon(50% 0,65% 32%,100% 38%,74% 65%,81% 100%,50% 82%,19% 100%,26% 65%,0 38%,35% 32%)
+}
+#hud #map.expanded #legend b:nth-child(6)::before{
+  background:white;border-radius:0;clip-path:polygon(50% 0,95% 100%,50% 80%,5% 100%)
+}
+@media (max-width:740px) and (orientation:landscape){
+  #hud #map.expanded #legend span:last-child:has(b){font-size:.92em;gap:.66em .16em}
+  #hud #map.expanded #legend b{gap:.27em}
+}

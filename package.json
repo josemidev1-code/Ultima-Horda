@@ -7,6 +7,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "aula": "node herramientas/aula.mjs",
+    "jugar": "node herramientas/jugar.mjs",
+    "test:aula": "node herramientas/probar-aula.mjs",
+    "test:clase": "node herramientas/clase-onda.mjs",
+    "test:solo": "node herramientas/solo-onda.mjs",
+    "test:pareja": "node herramientas/pareja-onda.mjs",
+    "test:ocho": "node herramientas/probar-ocho.mjs",
+    "test:victoria-ocho": "node herramientas/victoria-ocho.mjs",
+    "test:estres": "node herramientas/estres-onda.mjs",
+    "balance:onda": "node herramientas/balance-onda.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "captura": "node herramientas/captura.mjs",
@@ -15,7 +25,8 @@
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",
     "@supabase/supabase-js": "^2.120.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

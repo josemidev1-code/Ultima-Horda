@@ -6,7 +6,7 @@ for (const cierre of ['menú','ventana']) test('el relevo mantiene la oleada al 
   const [b]=await Promise.all([context.waitForEvent('page'),cdp.send('Target.createTarget',{url:'about:blank',newWindow:true,browserContextId:targetInfo.browserContextId})]);
   await cdp.detach();
   const errors=[];
-  for(const p of [a,b]) {p.on('pageerror',e=>errors.push(e.message));await p.goto('/');}
+  for(const p of [a,b]) {p.on('pageerror',e=>errors.push(e.message));await p.goto('/#clasico');}
   const mapa = cierre === 'menú' ? 'hospital' : 'muelle';
   await a.locator('[data-map="'+mapa+'"]').click();
   await a.locator('#host').click();

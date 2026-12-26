@@ -11,7 +11,7 @@ test('un invitado coloca y desmonta una defensa desde la interfaz, con un único
   const errors=[];
   for(const p of [host,guest]) {
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto('/');
+    await p.goto('/#clasico');
   }
   await host.locator('#host').click();
   const code=(await host.locator('[data-room]').textContent()).trim();
