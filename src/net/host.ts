@@ -73,7 +73,7 @@ export class HostSession implements Session {
     }
     transport.on('hola', (m: MsgHello) => {
       if (this.closed || !m || typeof m.from!=='string' || !m.from || m.from.length>128 || m.from===this.myId) return;
-      if(m.modo!==this.modoReto || (this.game.cfg.patio && m.patioWire!==PATIO_WIRE)){transport.send('incompatible',{to:m.from});return;}
+      if(m.modo!==this.modoReto || (this.game.cfg.fuerte && m.fuerteWire!==1) || (this.game.cfg.patio && m.patioWire!==PATIO_WIRE)){transport.send('incompatible',{to:m.from});return;}
       if (this.guestId && this.guestId !== m.from) {
         transport.send('llena', { to: m.from });
         return;
@@ -86,7 +86,7 @@ export class HostSession implements Session {
       } else this.game.addPlayer(m.from, 1);
       if (isNew) this.reservado = null;
       this.mandato={...this.mandato,suplente:m.from};
-      transport.send('bienvenida', { ...(this.director?{modo:this.modoReto,carril:this.carrilReto}:{}), mandato: this.mandato, to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, patio:this.game.cfg.patio, lobby: this.waiting });
+      transport.send('bienvenida', { ...(this.director?{modo:this.modoReto,carril:this.carrilReto}:{}), mandato: this.mandato, to: m.from, slot: 1, mapa: this.game.cfg.mapa.id, nivel: this.game.cfg.nivel, patio:this.game.cfg.patio, ...(this.game.cfg.fuerte?{fuerte:true}:{}), lobby: this.waiting });
       if (isNew) this.onPeerChange?.(true);
       this.sendSnapshot();
     });
@@ -99,7 +99,9 @@ export class HostSession implements Session {
       if (this.closed || m.modo!==this.modoReto || m.from !== this.guestId) return;
       this.guestSeen = this.clock;
       if (this.waiting) return;
-      this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot, weapon: m.weapon };
+      if(![m.mx,m.my,m.aim].every(Number.isFinite))return;
+      this.guestInput = { mx: m.mx, my: m.my, aim: m.aim, shoot: m.shoot, weapon: m.weapon,
+        ...(this.game.cfg.fuerte&&Number.isFinite(m.alcanceGranada)?{alcanceGranada:m.alcanceGranada}:{}) };
     });
     transport.on('orden', (m: MsgCmd) => {
       if (this.closed || m.modo!==this.modoReto || m.from !== this.guestId) return;

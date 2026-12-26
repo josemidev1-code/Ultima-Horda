@@ -1,0 +1,132 @@
+/* Las cuatro ilustraciones del mismo atlas se cargan una vez. */
+:is([data-zona],[data-map]) { --postal:0% 0%; }
+:is([data-zona=gasolinera],[data-map=gasolinera]) { --postal:100% 0%; }
+:is([data-zona=muelle],[data-map=muelle]) { --postal:0% 100%; }
+:is([data-zona=hospital],[data-map=hospital]) { --postal:100% 100%; }
+#screen:has(.mission-menu) {
+  background:radial-gradient(ellipse at 30% 20%,#123858d6,transparent 58%),
+    linear-gradient(140deg,#081427ed,#091427ec 55%,#102d35ed);
+}
+#hud #screen .card.mission-menu {
+  display:grid;grid-template-columns: minmax(0,1.03fr) minmax(0,1fr);
+  width:min(1280px,95vw);padding:0;text-align:left;overflow:hidden;
+  border:1px solid #536a7c;border-radius:16px;background:#0a1a29;
+  box-shadow:0 24px 80px #02081496;backdrop-filter:none;
+}
+#hud .mission-menu::before {display:none}
+.sintonia {background:#0b1a2a;min-width:0;}
+.caratula {
+  display:flex;flex-direction:column;justify-content:end;align-items:flex-start;isolation:isolate;
+  position:relative;min-height:320px;aspect-ratio:1.55;padding:24px 6% 0;overflow:hidden;
+}
+.caratula::before,.mapcard::before {
+  content:"";display:block;background-image:url('/guardia.png');background-size:201% 201%;
+  background-position:var(--postal);aspect-ratio:16/9;
+}
+.caratula::before {position:absolute;width:100%;top:0;left:0;z-index:-2}
+.caratula::after {content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,transparent 15%,#0b1a2a08 39%,#0b1a2acc 73%,#0b1a2a 88%)}
+.onda {position:absolute;top:6%;left:5%;padding:6px 11px;background:#081729e6;border-radius:4px;
+  color:#90f4d5;font:700 12px var(--mono);letter-spacing:.13em;display:flex;align-items:center;gap:8px}
+.onda .game-icon {font-size:16px}
+#hud .mission-menu .caratula h1 {
+  font:italic 1000 clamp(38px,4.7vw,68px)/1.07 Impact,'Arial Black',var(--sans);
+  letter-spacing:.012em;text-shadow:0 4px #071524,1px 5px 16px #041327;white-space:nowrap;
+}
+.caratula .sub {margin:9px 0 0;font:500 15px/1.45 var(--sans);color:#e1ebf0;max-width:50ch}
+.mission-menu .mission-launch {border:0;background:transparent;padding:0 6%;margin:1.45rem 0 .7rem}
+.selection-summary {border-left:3px solid #ffc367;padding-left:.72em;font:600 14px/1.4 var(--sans);margin-bottom:13px}
+.selection-summary strong {color:#ffd788}
+.mission-menu .launch-buttons {grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+#hud .mission-menu .btn {border-radius:7px;min-height:44px}
+#hud .mission-menu #local {min-height:54px;font-size:18px;background:linear-gradient(#ffdb92,#ffb855)}
+.mission-menu #host {font-size:14px}
+.mission-menu #code {background:#071423;border:1px solid #35546a;letter-spacing:.22em;color:#e8f4fa;min-width:0}
+.mission-menu #code::placeholder {color:#8ba5b6;font-size:13px}
+.conexion {padding:0 6%;font-size:12px;line-height:1.4;color:#aac0cf}
+.complementos {padding:1px 6% 22px}
+.complementos .settings-panel {margin-top:16px;padding-top:13px}
+.mission-menu .ranking-panel[data-ranking-state=desactivado] {display:none}
+.misiones {background:linear-gradient(155deg,#1b3140,#102431 75%);padding:4% 5%;min-width:0}
+.misiones>.label {display:flex;align-items:center;gap:12px;font:700 13px var(--mono);letter-spacing:.18em;color:#a6f9e1;margin:18px 0 11px}
+.misiones>.label:first-child {margin-top:0}
+.misiones>.label::after {content:'';flex:1;height:1px;background:#4f6972}
+#hud .mission-menu .maps {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+#hud .mission-menu .mapcard {padding:0 0 8px;overflow:hidden;position:relative;background:#0c1e2b;border-color:#476270}
+#hud .mapcard .postal-mapa {display:none}
+#hud .mapcard::before {width:100%;aspect-ratio:2.48;background-size:201% 250%;margin-bottom:7px}
+#hud .mapcard[data-map=emisora]::before {background-position:0 3%}
+#hud .mapcard[data-map=gasolinera]::before {background-position:100% 10%}
+#hud .mapcard[data-map=muelle]::before {background-position:0 87%}
+#hud .mapcard[data-map=hospital]::before {background-position:100% 89%}
+#hud .mapcard:is(:hover,.on) {border-color:#7cf1cf;background:#1a4144}
+#hud .mapcard.on::after {content:'✓';position:absolute;top:6px;right:6px;background:#8ef7cf;color:#062e32;border-radius:50%;font:bold 17px/23px var(--sans);width:23px;text-align:center;box-shadow:0 1px 6px #080f24}
+.mission-menu .mapcard :is(b,small) {padding:0 9px}
+.mission-menu .mapcard b {font-size:clamp(12px,1vw,15px)}
+.mission-menu .mapcard small {color:#b4cad2;margin-top:3px}
+#hud .misiones .mission-brief {padding:10px 12px;margin:12px 0;border-radius:3px 8px 8px 3px;background:#0b1c29c7;line-height:1.35;grid-template-columns:22% 1fr;}
+.mission-brief b {font-size:14px;color:#ffe4ae}
+.mission-menu .lvl {min-width:0;padding:9px}
+.mission-menu .lvl small {line-height:1.28}
+.mission-menu .stars-help {margin:9px 0 0;line-height:1.45}
+.mission-menu .complementos details[open] {padding-bottom:10px}
+@media(min-width:961px) {
+  .misiones .maps .mapcard {transition:transform .2s,border-color .2s}
+  .misiones .maps .mapcard:hover {transform:translateY(-3px)}
+}
+@media(max-width:960px) {
+  #hud #screen .card.mission-menu {display:block;width:min(670px,96vw)}
+  .caratula {aspect-ratio:1.85;min-height:220px}
+  .caratula .sub {font-size:13px}
+  .mission-menu .mission-launch {margin-top:15px}
+  .complementos {padding-bottom:10px}
+  .misiones {padding:16px}
+}
+@media(max-width:485px) {
+  .misiones {padding:12px}
+  .mission-menu .lvl {padding:6px 4px}
+  .mission-menu .lvl b {font-size:11px}
+  .mission-menu .lvl small {font-size:10px}
+  .mission-menu .levels {gap:4px}
+  .mission-menu #host {font-size:12px}
+  #hud .mission-menu #local {font-size:15px}
+  .mission-menu .mapcard .game-icon {display:none}
+  .caratula {min-height:215px}
+  .caratula .sub {font-size:12px}
+  #hud .mission-menu .caratula h1 {font-size:10vw}
+  .onda {font-size:10px}
+}
+@media(min-width:761px) and (min-height:431px) {
+  .mission-status {left:auto;right:14px;transform:none;max-width:29vw;align-items:end}
+  .mission-status .phase {max-width:100%;white-space:normal;text-align:right;padding:11px 15px}
+  .mission-status .phase .assault-tip {margin:5px 0 5px auto;max-width:100%}
+  #hud :is(.phase,.field-kit,.readout) {background:linear-gradient(120deg,#0c192bed,#122636ea);border-radius:9px;border-color:#a1bbca6b;box-shadow:0 3px 12px #020b1830}
+  #hud .phase {border-top:3px solid #ffbc64}
+  #hud .readout {border-top:3px solid #6cdec5;width:clamp(195px,18vw,232px);padding:10px 12px}
+  #hud .readout .label,#hud .phase small,#hud .brand small {color:#bed0df}
+  #hud .brand {margin-bottom:6px}
+  #hud .phase .big {color:#ffd17e;font-weight:800;font-size:clamp(14px,1.3vw,19px)}
+  #hud .phase.wave .big {color:#ff8878}
+  #hud .banner {font-size:clamp(21px,2.4vw,36px);top:40%}
+  #hud .slot {background:linear-gradient(170deg,#182a3bf5,#0a1726f7);border:1px solid #7595af73;box-shadow:0 3px 7px #04081466}
+  #hud .slot.active {background:linear-gradient(#174e51,#0b2533);border:1px solid #92ffe2;box-shadow:inset 0 -3px #79efd2,0 0 12px #57ffce36}
+  #hud .slot .name {white-space:nowrap}
+  #hud .slot.locked .cost {font-size:10px;white-space:nowrap}
+  #rendimiento-f3 {top:auto!important;bottom:218px}
+}
+@media(min-width:901px) {#hud .slot {width:clamp(91px,7vw,110px);padding:7px 4px}}
+@media(min-width:901px) and (min-height:530px) {
+  .lockhint {top:62%;left:37%;background:#0d1d2ace}
+  #hud .slot .cost-value {display:block;min-width:0;white-space:nowrap;line-height:1.15}
+  #hud .mission-menu .caratula h1 {font-weight:500;letter-spacing:.035em}
+}
+@media(min-width:961px) and (max-height:800px) {
+  #hud #screen .card.mission-menu {width:min(1150px,96vw)}
+  .misiones {padding:16px 21px}
+  .caratula {min-height:285px}
+  #hud .mapcard::before {aspect-ratio:2.86}
+  .misiones>.label {margin:12px 0 7px}
+  #hud .misiones .mission-brief {padding:8px;margin-top:8px}
+  .mission-brief img {max-height:65px}
+  .mission-menu .mission-launch {margin-top:12px}
+}

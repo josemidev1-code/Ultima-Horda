@@ -1,0 +1,46 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><link rel="icon" href="data:,"><title>La Última Horda · El Farero</title><style>
+*{box-sizing:border-box}
+body{margin:0;padding:34px;background:linear-gradient(115deg,#182948,#0e172c);color:#eafaff;font:15px 'Segoe UI',sans-serif}
+header{display:flex;justify-content:space-between;align-items:end;gap:15px;border-bottom:1px solid #52758a;margin-bottom:24px;padding-bottom:16px}
+h1{font:italic 48px/1 Impact;margin:0;color:#ffdd6a}
+span{font-size:14px;letter-spacing:.18em;font-weight:750;color:#9be9e2}
+section{display:flex;align-items:stretch;gap:10px}
+figure{margin:0;flex:1;background:radial-gradient(ellipse at 42% 41%,#3b5f80,#172b43 85%);border:1px solid #446080;border-radius:12px;overflow:hidden}
+figcaption{background:#07162a;padding:15px;text-align:center;font-size:15px;font-weight:700}
+canvas{display:block;width:100%}
+</style><header><h1>EL FARERO</h1><span>LA ÚLTIMA HORDA &nbsp; / &nbsp; OLEADA 05</span></header>
+<section></section>
+<script type="module">
+import * as T from 'three';
+import {makeZombie} from '/src/render/models.ts';
+const modelos=[['Bruto',-1.42,false,false],['Farero · Frente',-1.34,true,false],['Farero · Espalda',1.98,true,false],['Farero · A distancia',-1.34,true,true]];
+const go=async()=>{
+ const datos=[];
+ for(const [etiqueta,rot,jefe,lejos] of modelos){
+  const fig=document.createElement('figure');document.querySelector('section').append(fig);
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1.075,1.075,1.34,-1.34,.1,30);
+  const gl=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});gl.setSize(645,804,false);
+  fig.append(gl.domElement);
+  const caption=document.createElement('figcaption');caption.textContent=etiqueta;fig.append(caption);
+  camera.position.set(0,2.4,8);camera.lookAt(0,1.025,0);
+  scene.add(new T.HemisphereLight(0xfff0e2,0x897d9f,2.02));
+  const light=new T.DirectionalLight(0xffe6bc,2.23);light.position.set(-4,7,5);scene.add(light);
+  const rim=new T.DirectionalLight(0x9bdbff,1.28);rim.position.set(3,3,-4);scene.add(rim);
+  const r=makeZombie('bruto',1,jefe);r.group.position.x=-Math.cos(rot)*.38;
+  r.group.rotation.y=rot;scene.add(r.group);
+  const marker=new T.Mesh(new T.CircleGeometry(.65,32),new T.MeshBasicMaterial({color:0x111f38}));marker.rotation.x=-Math.PI*.5;marker.position.y=.002;scene.add(marker);
+  for(let i=0;i<200&&!r.skin.ready;i++)await new Promise(r=>setTimeout(r,20));
+  if(!r.skin.ready)throw Error(etiqueta);
+  if(lejos){await r.skin.prepararLejana();r.skin.usarDistancia(13*13)}
+  const data={tipo:r.skin.name,huesos:r.skin.mesh.skeleton.bones.length,detalle:r.skin.detalleActivo,caras:r.skin.mesh.geometry.index.count/3,clips:{}};
+  for(const [id,a] of Object.entries(r.skin.actions)){
+   const clip=a.getClip();data.clips[id]=[clip.tracks.length,clip.duration];clip.validate();
+   if(!clip.validate()||clip.duration<.01)throw Error(id);
+  }
+  r.skin.play('Idle',1,.26);r.skin.step(.12);gl.render(scene,camera);
+  datos.push(data);
+ }
+ window.datos=datos;
+}
+go();
+</script></html>

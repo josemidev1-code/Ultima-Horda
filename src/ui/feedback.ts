@@ -29,10 +29,12 @@ export function buildBudget(cfg: GameConfig, kind: PieceKind, scrap: number, upg
   };
 }
 
-export function equipmentLine(cfg: GameConfig, active: WeaponKind | PieceKind, scrap: number, upgrades: GameState['upgrades'], ammo?: PlayerState['ammo']): string {
+export function equipmentLine(cfg: GameConfig, active: WeaponKind | PieceKind, scrap: number, upgrades: GameState['upgrades'], ammo?: Partial<PlayerState['ammo']>): string {
   if (active in cfg.armas) {
     const rounds = ammo?.[active as WeaponKind];
     if (rounds === undefined) return 'Esperando estado del jugador';
+    if(cfg.fuerte && active==='metralleta')return rounds+' en cargador · R recargar';
+    if(cfg.fuerte && rounds===0)return 'Sin munición · 1 para metralleta';
     return rounds < 0 ? '∞ · Munición ilimitada' : rounds === 0 ? 'Sin munición · 1 para pistola' : rounds + (rounds === 1 ? ' disparo' : ' disparos');
   }
   const budget = buildBudget(cfg, active as PieceKind, scrap, upgrades);

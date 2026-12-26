@@ -14,6 +14,7 @@ export interface PlayerState {
   weapon: WeaponKind;
   /** Munición de cada arma (-1 = infinita). */
   ammo: Record<WeaponKind, number>;
+  recarga?: number;
 }
 
 export interface RocketState {
@@ -61,6 +62,11 @@ export interface PieceState {
 }
 
 export type GameEvent =
+  | { t: 'explosivo'; origen:'granada'|'mina'|'racimo'|'farero'; x:number; y:number; r:number; impactos:number }
+  | { t: 'racha'; cantidad:number }
+  | { t: 'minaArmada'; x:number; y:number }
+  | { t: 'jefe'; estado:'llega'|'carga'|'aturdido'|'cae'; x:number; y:number }
+  | { t: 'recarga'; slot:number; fin:boolean }
   | { t: 'avisoLanzador'; x: number; y: number }
   | { t: 'alijo'; id: AlijoId; slot: number }
   | { t: 'disparo'; slot: number; weapon: WeaponKind; x1: number; y1: number; x2: number; y2: number; hit: boolean }
@@ -78,6 +84,7 @@ export type GameEvent =
   | { t: 'fin'; victoria: boolean };
 
 export interface GameState {
+  fuerte?: import('./fuerte').EstadoFuerte;
   alijo?: AlijoPatio;
   /** Solo encuentro de laboratorio optativo; ausente en campaña. */
   ensayoRebote?: {
@@ -121,9 +128,11 @@ export interface PlayerInput {
   aim: number;
   shoot: boolean;
   weapon?: WeaponKind;
+  alcanceGranada?: number;
 }
 
 export type Command =
+  | { t:'recargar'; slot:number }
   | { t: 'alijo'; slot: number; wave: number; id: AlijoId }
   | { t: 'desmontar'; slot: number; cx: number; cy: number }
   | { t: 'construir'; slot: number; kind: PieceKind; cx: number; cy: number }

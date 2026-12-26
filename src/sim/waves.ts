@@ -1,5 +1,5 @@
 // Generador de oleadas: las tres primeras están hechas a mano; desde la 4 crecen solas.
-import type { GameConfig, WaveDef, ZombieKind } from '../config';
+import { FUERTE, type GameConfig, type WaveDef, type ZombieKind } from '../config';
 
 /** Oleada n (0 = la primera). Determinista: el anfitrión y las pruebas obtienen lo mismo. */
 function baseWave(cfg: GameConfig, n: number): WaveDef {
@@ -31,11 +31,13 @@ function baseWave(cfg: GameConfig, n: number): WaveDef {
 
 /** Multiplicador de vida de los zombis en la oleada n. */
 export function hpMultiplier(cfg: GameConfig, n: number) {
+  if(cfg.fuerte)return 1+n*FUERTE.refuerzo;
   const k = Math.max(0, n - cfg.oleadas.primeras.length + 1);
   return 1 + cfg.oleadas.vidaExtraPorOleada * k;
 }
 
 export function isBossWave(cfg: GameConfig, n: number) {
+  if(cfg.fuerte)return n===cfg.oleadas.total-1;
   return n >= cfg.oleadas.primeras.length && (n + 1) % cfg.oleadas.jefeCada === 0;
 }
 
@@ -73,6 +75,16 @@ export function waveBrief(cfg: GameConfig, waveIndex: number, players: number) {
     cantidad: players >= 2 ? Math.round(cantidad * cfg.economia.multiplicadorDosJugadores) : cantidad,
   }));
   const total = groups.reduce((s, g) => s + g.cantidad, 0);
+  if(cfg.fuerte) {
+    const [title,tip]=[
+      ['Primer contacto','Mina en la puerta. Metralleta para los que pasen.'],
+      ['A la carrera','Pon un freno antes de los pinchos.'],
+      ['Puños de acero','Guarda cohetes para los brutos.'],
+      ['Por los aires','Interrumpe al Lanzador antes del salto.'],
+      ['El Farero','Un explosivo detiene su golpe al cargar.'],
+    ][waveIndex] ?? ['Asedio','Protege el fuerte.'];
+    return {title,tip,groups,total};
+  }
   const role = threat(cfg, waveIndex);
   // El asedio ya tiene una cuota especial de brutos en baseWave; no duplicar ese aumento.
   if (waveIndex >= cfg.oleadas.primeras.length && !isBossWave(cfg, waveIndex)) {

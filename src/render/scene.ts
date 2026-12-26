@@ -1,3 +1,9 @@
+import { crearFortin,parapeto } from './fortin';
+import { Asedio } from './asedio';
+import { armaFuerte } from './arsenal';
+import { Estallidos } from './estallidos';
+import { FUERTE } from '../config';
+import { patioFuerte } from './patioFuerte';
 import { AvisosGolpe } from './avisosGolpe';
 import { poseRebote, REBOTE } from '../sim/rebote';
 import { poseBaliza } from './models';
@@ -16,6 +22,10 @@ import { LotesDefensas } from './lotesDefensas';
 import { marcasRuta, liberarMarcas } from './marcasRuta';
 import type { OperatorRig } from './operators';
 import { inkMaterial } from './cartoon';
+import { crearGuardia } from './guardia';
+import { resplandores } from './resplandores';
+import { cieloGuardia } from './cieloGuardia';
+import { asfalto } from './asfalto';
 import { crearAmbiente } from './ambiente';
 import { obstaculoVisual } from './obstaculos';
 import { crearPerimetro } from './perimetro';
@@ -77,6 +87,13 @@ export class Renderer {
   private gridLines: THREE.LineSegments;
   /** Todo lo que depende del mapa (suelo, muros, luces, decorado). */
   private world = new THREE.Group();
+  private fortin?:ReturnType<typeof crearFortin>;
+  asedio?:Asedio;
+  construyendo=false;
+  private disparoFuerte=0;
+  private estallidos?:Estallidos;
+  private guardia?: ReturnType<typeof crearGuardia>;
+  private cielo?: THREE.Mesh;
   private ambiente?: ReturnType<typeof crearAmbiente>;
   private ghost = new THREE.Group();
   private ghostKind: PieceKind | null = null;
@@ -155,13 +172,16 @@ export class Renderer {
   setMap(cfg: GameConfig, modoEnsayo=false) {
     // El patio dev usa el mismo id pero distinta geometría/oclusión.
     const ensayo=import.meta.env.DEV&&modoEnsayo;
-    if (cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo &&
+    if (cfg.fuerte===this.cfg.fuerte && cfg.mapa.id === this.cfg.mapa.id && ensayo===this.mapaEnsayo &&
         cfg.mapa.ancho===this.map.w && cfg.mapa.alto===this.map.h) {
       this.cfg=cfg;
       return;
     }
     this.mapaEnsayo=ensayo;
+    if(cfg.fuerte!==this.cfg.fuerte){this.viewWeapon=null;this.viewmodel.clear();this.ghostKind=null}
     this.cfg = cfg;
+    this.asedio?.liberar();this.asedio=undefined;this.fortin=undefined;
+    this.estallidos?.liberar();this.estallidos=undefined;
     this.map = new YardMap(cfg);
     this.ambiente?.dispose();
     this.scene.remove(this.world);
@@ -192,9 +212,23 @@ export class Renderer {
     this.buildLights();
     this.buildYard();
     this.ambiente = crearAmbiente(this.world, this.cfg.mapa);
+    this.guardia=crearGuardia(this.cfg.mapa.id);
+    this.cielo=this.guardia ? cieloGuardia(this.cfg.mapa.id) : undefined;
+    if(this.guardia && this.cielo){
+      this.guardia.root.add(resplandores(this.cfg.mapa,this.guardia.root));
+      this.world.add(this.guardia.root,this.cielo);
+    }
     const r = this.cfg.mapa.radio;
     this.radio.group.position.set(r.x + r.ancho / 2, 0, r.y + r.alto / 2);
-    this.world.add(this.radio.group);
+    if(this.cfg.fuerte){
+      this.fortin=crearFortin(this.cfg.mapa);
+      this.asedio=new Asedio(this.cfg,this.map);
+      this.estallidos=new Estallidos();
+      this.world.add(this.fortin.root,this.asedio.root,this.estallidos.root);
+      this.buildSight.add(this.fortin.root,r.x,r.y,r.ancho,r.alto);
+      for(const q of this.cfg.mapa.obstaculos.slice(-4))this.buildSight.add(this.fortin.root,q.x,q.y,1,1);
+      this.fortin.root.updateMatrixWorld(true);
+    }else this.world.add(this.radio.group);
     this.gridLines = this.buildGridLines();
     this.world.add(this.gridLines);
   }
@@ -252,7 +286,8 @@ export class Renderer {
     // Suelo de hormigón con textura procedural (grietas y manchas).
     const tex = new THREE.CanvasTexture(concreteCanvas(W, H, this.map, this.cfg));
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.magFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
     const sueloMat = inkMaterial({ map: tex });
     const sueloGeo = new THREE.PlaneGeometry(W, H);
     // El suelo no comparte ni el lienzo ni el material entre mapas.
@@ -263,7 +298,7 @@ export class Renderer {
     ground.receiveShadow = true;
     this.world.add(ground);
     // Tierra exterior.
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x32304e));
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(this.cfg.mapa.id==='muelle'?0x65819e:0x242437));
     outside.rotation.x = -Math.PI / 2;
     outside.position.set(W / 2, -0.02, H / 2);
     outside.receiveShadow = true;
@@ -278,6 +313,7 @@ export class Renderer {
     this.buildSight.add(perimeter, 0, 1, 1, H - 2);
     this.buildSight.add(perimeter, W - 1, 1, 1, H - 2);
     this.cfg.mapa.obstaculos.forEach((r, i) => {
+      if(this.cfg.fuerte && i>=this.cfg.mapa.obstaculos.length-4)return;
       const o = obstaculoVisual(this.cfg.mapa, i);
       this.world.add(o);
       this.buildSight.add(o, r.x, r.y, r.ancho, r.alto);
@@ -337,6 +373,10 @@ export class Renderer {
 
   private placeCamera() {
     const fog = this.scene.fog as THREE.Fog;
+    // La cámara táctica conserva el perímetro entero incluso mirando desde el sur.
+    this.ambiente?.vistaTactica(this.viewMode==='top');
+    if(this.cielo)this.cielo.visible=this.viewMode==='fps';
+    if(this.guardia)this.guardia.root.visible=this.viewMode==='fps';
     const fogBase = this.cfg.mapa.tema.nieblaCerca;
     if (this.viewMode === 'fps') {
       fog.near = fogBase;
@@ -359,7 +399,8 @@ export class Renderer {
       fog.near = this.tactical.distance - 8 + fogBase * 0.18;
       fog.far = fog.near + 40;
     }
-    this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon;
+    this.viewmodel.visible = this.viewMode === 'fps' && !!this.viewWeapon && (!this.cfg.fuerte || !this.construyendo);
+    this.fortin?.animar(this.fp.reducedMotion ? 0 : this.time,this.viewMode==='top');
   }
 
   private setViewWeapon(kind: WeaponKind) {
@@ -368,7 +409,8 @@ export class Renderer {
     this.viewmodel.clear();
     this.pistolaDeCampo = kind === 'pistola' ? new PistolaDeCampo() : undefined;
     this.pistolaDeCampo?.encuadrar(this.canvas.clientWidth,this.canvas.clientHeight);
-    const w = this.pistolaDeCampo ?? (kind === 'escopeta' ? maletaDeGuardia() : makeWeapon(kind));
+    const w = this.cfg.fuerte && kind!=='pistola'?armaFuerte(kind,true):
+      this.pistolaDeCampo ?? (kind === 'escopeta' ? maletaDeGuardia() : makeWeapon(kind));
     w.traverse((o) => {
       // Que el arma no se meta dentro de las paredes cercanas.
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
@@ -377,9 +419,9 @@ export class Renderer {
       }
     });
     w.scale.setScalar(kind === 'bazuca' ? 0.48 : 0.62);
-    this.lecturaDeCinta=kind==='bazuca' ? reservaDeCinta(w) : undefined;
+    this.lecturaDeCinta=!this.cfg.fuerte&&kind==='bazuca' ? reservaDeCinta(w) : undefined;
     // Margen de lectura FPS: la ficha de equipo no pisa el extremo de la ventanilla.
-    if (kind === 'bazuca') w.position.set(-0.055, -0.02, 0.05);
+    if (!this.cfg.fuerte&&kind === 'bazuca') w.position.set(-0.055, -0.02, 0.05);
     this.viewmodel.add(w);
   }
 
@@ -414,12 +456,13 @@ export class Renderer {
       this.ghost.clear();
       this.ghostTile.material = m;
       this.ghost.add(this.ghostTile);
-      this.ghost.add(makePiece(kind, m));
+      this.ghost.add(this.cfg.fuerte&&kind==='barricada'?parapeto(this.cfg.mapa.id,m):makePiece(kind, m));
       this.ghostKind = kind;
       this.ghost.userData.bad = !!block;
     }
     this.ghost.visible = true;
     this.ghost.position.set(cx + 0.5, 0, cy + 0.5);
+    this.ghost.rotation.y=this.cfg.fuerte&&kind==='barricada'&&Math.abs(cx+.5-this.map.radioCenter.x)===4.5?Math.PI/2:0;
   }
 
   /** Dibuja la ruta prevista de los zombis comunes desde cada puerta. */
@@ -438,7 +481,9 @@ export class Renderer {
 
   sync(state: GameState, dt: number, smooth: number) {
     this.time += dt;
-    this.ambiente?.update(dt);
+    this.ambiente?.update(this.fp.reducedMotion ? 0 : dt);
+    this.guardia?.animar(this.fp.reducedMotion ? 0 : this.time);
+    this.asedio?.paso(state,this.fp.reducedMotion ? 0 : this.time,this.viewMode==='top');
     const k = 1 - Math.pow(1 - smooth, dt * 60);
 
     // Jugadores
@@ -463,7 +508,7 @@ export class Renderer {
       const holder = obj.weapon;
       if (holder.userData.kind !== p.weapon) {
         holder.clear();
-        const w = makeWeapon(p.weapon);
+        const w = this.cfg.fuerte&&p.weapon!=='pistola'?armaFuerte(p.weapon):makeWeapon(p.weapon);
         w.rotation.y = -Math.PI / 2;
         w.scale.setScalar(0.85);
         holder.add(w);
@@ -497,12 +542,13 @@ export class Renderer {
       seenZ.add(z.id);
       let e = this.zombies.get(z.id);
       if (!e) {
-        const rig = makeZombie(z.kind, z.id);
-        rig.inner.scale.setScalar(1.3);
+        const rig = makeZombie(z.kind, z.id, state.fuerte?.jefe===z.id);
+        rig.inner.scale.setScalar(state.fuerte?.jefe===z.id ? 1.74 : 1.3);
         const slow = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 16), new THREE.MeshBasicMaterial({ color: PALETTE.lento, transparent: true, opacity: 0.8 }));
         slow.rotation.x = -Math.PI / 2;
         slow.position.y = 0.06;
         rig.group.add(slow);
+        rig.group.addEventListener('removed',()=>{slow.geometry.dispose();slow.material.dispose()});
         rig.group.position.set(z.x, 0, z.y);
         rig.group.rotation.y = -z.heading;
         // Aparece saliendo del suelo.
@@ -534,11 +580,19 @@ export class Renderer {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       rig.group.rotation.y += dh * Math.min(1, dt * 10);
 
-      const aviso = salto?.fase==='aviso' && salto.lanzador===z.id ? salto.tick/REBOTE.aviso : undefined;
+      const farero=state.fuerte?.jefe===z.id?state.fuerte:undefined;
+      const aviso = farero&&farero.carga>0 ? 1-farero.carga/FUERTE.cargaJefe :
+        salto?.fase==='aviso' && salto.lanzador===z.id ? salto.tick/REBOTE.aviso : undefined;
       poseZombie(rig, e.motion, z, this.cfg.zombis[z.kind].cadenciaGolpe, dt, this.fp.reducedMotion, aviso, this.cfg.patio && z.kind!=='hinchado');
       e.slow.visible = z.slowed;
       const frac = Math.max(0, z.hp / e.maxHp);
-      this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
+      if(state.fuerte?.jefe===z.id){
+        if(!this.fp.reducedMotion){
+          const h=state.fuerte;
+          if(h.aturdido>0)rig.inner.rotation.z=-.215+.038*Math.cos(this.time*9);
+          else if(h.carga>0)rig.inner.rotation.z=.19*(1-h.carga/FUERTE.cargaJefe);
+        }
+      } else this.barrasZombis.agregar(rig.group.position,z.kind==='bruto',frac,this.camera.quaternion);
       if(z.windup && z.mode!=='andar' && z.id!==salto?.pasajero && aviso===undefined)
         this.avisosGolpe.agregar(rig.group.position,z.kind==='bruto',1-z.windup.remaining/z.windup.duration,
           this.camera.quaternion,this.fp.reducedMotion);
@@ -571,7 +625,7 @@ export class Renderer {
       let e = this.pieces.get(cell);
       if (!e || e.kind !== pc.kind) {
         if (e) this.lotesDefensas.olvidar(e.obj);
-        const obj = makePiece(pc.kind);
+        const obj = this.cfg.fuerte&&pc.kind==='barricada'?parapeto(this.cfg.mapa.id):makePiece(pc.kind);
         const x = cell % this.map.w;
         const y = Math.floor(cell / this.map.w);
         obj.position.set(x + 0.5, 0, y + 0.5);
@@ -588,6 +642,11 @@ export class Renderer {
         this.lotesDefensas.registrar(obj);
       }
       if (e.obj.scale.x < 1) e.obj.scale.setScalar(Math.min(1, e.obj.scale.x + dt * 6));
+      if (pc.kind==='mina'){
+        const ojo=e.obj.children[1];
+        ojo.visible=pc.aim===1||!pc.cd||pc.cd<.01;
+        ojo.scale.setScalar(pc.aim===1?1.32:1);
+      }
       if (pc.kind === 'baliza') poseBaliza(e.obj,pc.sos?.fase);
       if (pc.kind === 'torreta' && pc.aim !== undefined) {
         const head = e.obj.getObjectByName('cabeza');
@@ -604,7 +663,8 @@ export class Renderer {
         const isB = (c: number) => state.pieces[c]?.kind === 'barricada';
         const vert = isB(cell - this.map.w) || isB(cell + this.map.w);
         const horiz = (x > 0 && isB(cell - 1)) || (x < this.map.w - 1 && isB(cell + 1));
-        e.obj.rotation.y = vert && !horiz ? Math.PI / 2 : 0;
+        const lateral=this.cfg.fuerte&&Math.abs(x+.5-this.map.radioCenter.x)===4.5;
+        e.obj.rotation.y = (lateral||vert&&!horiz) ? Math.PI / 2 : 0;
       }
       if (e.bar) {
         const frac = Math.min(1, pc.hp / Math.round(this.cfg.piezas[pc.kind].vida * (1 + 0.4 * (state.upgrades.barricadas ?? 0))));
@@ -623,7 +683,7 @@ export class Renderer {
     const hpFrac = state.radioHp / state.radioMax;
     (this.radio.beacon.material as THREE.MeshBasicMaterial).color.setHSL(0, 1, Math.sin(this.time * 4) > 0 ? 0.55 : 0.2);
     this.ringTimer -= dt;
-    if (this.ringTimer <= 0 && state.phase !== 'derrota') {
+    if (!this.cfg.fuerte&&this.ringTimer <= 0 && state.phase !== 'derrota') {
       this.ringTimer = 1.6;
       this.spawnSignalRing(hpFrac);
     }
@@ -653,6 +713,20 @@ export class Renderer {
     this.pistolaDeCampo?.actualizar(dt,this.fp.reducedMotion);
     this.viewmodel.position.set(pose.weaponX, pose.weaponY, pose.weaponZ);
     this.viewmodel.rotation.set(pose.tiltX, pose.tiltY, pose.tiltZ);
+    if(this.cfg.fuerte&&local){
+      const recarga=local.weapon==='metralleta'&&!this.fp.reducedMotion?Math.sin((local.recarga??0)/FUERTE.recarga*Math.PI):0;
+      const margen=Math.max(0,Math.min(1,(1.34-this.camera.aspect)/.77));
+      this.viewmodel.position.x-=.113*margen;
+      this.viewmodel.position.y-=recarga*.038;
+
+      this.viewmodel.rotation.z+=recarga*.55;
+      this.viewmodel.rotation.x-=recarga*.23;
+      this.disparoFuerte*=Math.exp(-5*dt);
+      const tambor=this.viewmodel.getObjectByName('fort:arma:metralleta:tambor');
+      if(tambor)tambor.rotation.x=local.ammo.metralleta*.26+3.4*recarga;
+      const bombeo=this.viewmodel.getObjectByName('fort:arma:escopeta:bomba');
+      if(bombeo&&!this.fp.reducedMotion)bombeo.position.z=-.49+Math.sin(this.disparoFuerte*Math.PI)*.145;
+    }
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 120);
     this.updateFx(dt);
     this.placeCamera();
@@ -692,13 +766,16 @@ export class Renderer {
         const mine = this.isMine(ev.slot);
         if (mine) {
           this.feel.shot(ev.weapon);
+          if(this.cfg.fuerte)this.disparoFuerte=1;
           if (ev.weapon==='pistola') this.pistolaDeCampo?.confirmarPulso();
-          this.muzzle.intensity = this.fp.reducedMotion ? 0 : 20;
+          this.muzzle.intensity = this.fp.reducedMotion||ev.weapon==='granada' ? 0 : this.cfg.fuerte ? 6 : 20;
           if (ev.weapon === 'bazuca') this.shake = Math.min(1, this.shake + 0.25);
         }
         // En primera persona la bala sale del arma (abajo a la derecha), no de los ojos.
         const start = mine && this.viewMode === 'fps'
-          ? new THREE.Vector3(0.2, -0.16, -0.75).applyMatrix4(this.camera.matrixWorld)
+          ? (ev.weapon==='pistola' && this.pistolaDeCampo
+            ? this.pistolaDeCampo.localToWorld(new THREE.Vector3(0,.043,-.533))
+            : new THREE.Vector3(0.2, -0.16, -0.75).applyMatrix4(this.camera.matrixWorld))
           : new THREE.Vector3(ev.x1, 1.0, ev.y1);
         if (ev.weapon === 'bazuca') {
           const jugador=Array.from(this.players.values()).find(p=>p.slot===ev.slot);
@@ -707,8 +784,11 @@ export class Renderer {
           this.estelas.onda(start,rumbo.x,rumbo.z,this.fp.reducedMotion);
           continue;
         }
-        this.estelas.trazar(ev.weapon,start,new THREE.Vector3(ev.x2,1.0,ev.y2),this.fp.reducedMotion);
+        if (ev.weapon==='granada')continue;
+        this.estelas.trazar(ev.weapon==='metralleta'?'pistola':ev.weapon,start,new THREE.Vector3(ev.x2,1.0,ev.y2),this.fp.reducedMotion);
         if (ev.hit) this.burst(ev.x2, 1.0, ev.y2, 0x9be05a, 3, 0.25);
+      } else if (ev.t==='explosivo'){
+        this.explosion(ev.x,ev.y,ev.r,ev.origen==='mina'?0xff4640:ev.origen==='farero'?0xf452ff:0xffac20);
       } else if (ev.t === 'explosion') {
         this.explosion(ev.x, ev.y, ev.r);
       } else if (ev.t === 'revienta') {
@@ -756,6 +836,13 @@ export class Renderer {
   }
 
   private explosion(x: number, z: number, r: number, tint?: number) {
+    if(this.estallidos){
+      this.estallidos.emitir(x,z,r,tint??0xff7720,this.fp.reducedMotion);
+      this.burst(x,.58,z,tint??0xffb835,12,1.14);
+      this.burst(x,.4,z,0x513f72,7,.87);
+      if(!this.fp.reducedMotion)this.shake=Math.min(1,this.shake+.27);
+      return;
+    }
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: tint ?? 0xffa030, transparent: true, depthWrite: false }));
     ball.position.set(x, 0.6, z);
     this.scene.add(ball);
@@ -787,14 +874,25 @@ export class Renderer {
     this.particulasImpacto.emitir(x, y, z, color, n, power);
   }
 
+  private retirarFx(obj:THREE.Object3D){
+    this.scene.remove(obj);
+    // Las mallas sueltas son efectos de un solo uso. Los personajes comparten mallas GLB.
+    if(obj instanceof THREE.Mesh||obj instanceof THREE.Line){
+      obj.geometry.dispose();
+      if(Array.isArray(obj.material))obj.material.forEach(m=>m.dispose());
+      else obj.material.dispose();
+    }else if(obj instanceof THREE.PointLight)obj.dispose();
+  }
+
   private updateFx(dt: number) {
+    this.estallidos?.avanzar(dt);
     this.estelas.avanzar(dt);
     this.particulasImpacto.avanzar(dt);
     const keep: Fx[] = [];
     for (const f of this.fx) {
       f.life -= dt;
       if (f.life <= 0) {
-        this.scene.remove(f.obj);
+        this.retirarFx(f.obj);
         continue;
       }
       f.update?.(f.life / f.max, dt);
@@ -817,8 +915,10 @@ export class Renderer {
     this.particulasImpacto.limpiar();
     this.feel = new FirstPersonFeel();
     this.shake = 0;
+    this.asedio?.predecir(undefined,0,null);
     this.muzzle.intensity = 0;
-    for (const f of this.fx) this.scene.remove(f.obj);
+    this.estallidos?.limpiar();
+    for (const f of this.fx) this.retirarFx(f.obj);
     this.fx = [];
     for (const e of this.zombies.values()) this.scene.remove(e.rig.group);
     this.zombies.clear();
@@ -827,7 +927,7 @@ export class Renderer {
 
 // Textura del suelo: hormigón, manchas, zona de entrada con franjas de peligro.
 function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
-  const S = 32;
+  const S = 56;
   const c = document.createElement('canvas');
   c.width = W * S;
   c.height = H * S;
@@ -866,6 +966,7 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
   g.lineWidth = 1;
   for (let x = 0; x <= W; x += 3) (g.beginPath(), g.moveTo(x * S, 0), g.lineTo(x * S, c.height), g.stroke());
   for (let y = 0; y <= H; y += 3) (g.beginPath(), g.moveTo(0, y * S), g.lineTo(c.width, y * S), g.stroke());
+  asfalto(g,cfg.mapa,S,rnd);
   // Zona de entrada (no construible): franjas amarillas y negras.
   const ze = cfg.mapa.zonaEntrada;
   for (const lado of new Set(cfg.mapa.entradas.map((e) => e.lado))) {
@@ -887,7 +988,8 @@ function concreteCanvas(W: number, H: number, map: YardMap, cfg: GameConfig) {
   }
   // Serigrafía propia en la textura, sin mallas. Ambos flancos quedan abiertos:
   // cable con pulsos al norte y marcas de giro al sur, no recintos ni rutas.
-  if (cfg.patio) {
+  if (cfg.fuerte) patioFuerte(g,cfg.mapa,S,rnd);
+  if (cfg.patio&&!cfg.fuerte) {
     // Letras en coordenadas de losa: mismo estarcido aunque no haya fuentes locales.
     const norte = new Path2D(
       'M-3.1 .8 V-.8 L-2.3 .8 V-.8 M-1.6 -.8 h.56 l.16 .16 V.64 l-.16 .16 h-.56 l-.16 -.16 V-.64 Z ' +

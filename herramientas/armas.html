@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>La Última Horda · Banco de equipo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:40px 58px 54px;background:linear-gradient(148deg,#132f48,#081225 80%);font-family:'Segoe UI',sans-serif;color:white}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;border-bottom:1px solid #396088}
+h1{font:italic 48px Impact;margin:0 0 16px;letter-spacing:1px}h1 em{color:#ffd058}
+header b{font-size:15px;letter-spacing:4px;color:#99eedf}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+article{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 56% 40%,#33678b80,transparent 71%),linear-gradient(130deg,#133852,#10253e);border:1px solid #436681;border-radius:14px;padding:12px}
+article:nth-child(-n+4){background:radial-gradient(ellipse at 56% 40%,#42619b99,transparent 70%),linear-gradient(130deg,#232f60,#121d37)}
+img{height:166px;display:block;filter:drop-shadow(0 10px 6px #04102177)}strong{font-size:20px;margin-top:3px}
+kbd{position:absolute;top:15px;left:15px;display:grid;place-items:center;width:34px;height:34px;color:#fee89f;border:2px solid #c8a448;background:#11263d;font:700 19px monospace;border-radius:7px}
+</style>
+<header><h1>LA ÚLTIMA <em>HORDA</em></h1><b>ARMAS Y DEFENSAS</b></header>
+<main></main>
+<script type="module">
+import * as T from 'three';
+import {armaFuerte} from '../src/render/arsenal';
+import {makePiece} from '../src/render/models';
+const cards=[
+ ['metralleta','1','Metralleta'],['escopeta','2','Escopeta'],['bazuca','3','Bazuca'],
+ ['granada','G','Granada'],['mina','F','Mina de proximidad'],['barricada','4','Barricada'],
+ ['pinchos','5','Pinchos'],['ralentizador','6','Ralentizador'],['torreta','7','Torreta'],
+];
+const ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ren.setSize(448,280);
+const sc=new T.Scene(),camera=new T.OrthographicCamera(-1.6,1.6,1,-1,.1,80);
+const light=(x,y,z,c,p)=>{const a=new T.DirectionalLight(c,p);a.position.set(x,y,z);sc.add(a)};
+sc.add(new T.HemisphereLight(0xfffaff,0xe8c5a5,1.66));light(-4,7,-2,0xfff3d9,2.1);light(2,3,1,0x82e0ff,2.75);light(-1,-1,2,0x72a3ff,.5);
+const icons={};
+for(const [i,[kind,key,title]] of cards.entries()){
+ const obj=i<4?armaFuerte(kind):makePiece(kind);
+ sc.add(obj);
+ const v=new T.Vector3(),bb=new T.Box3(),dir=i<3?[1,.34,-.44]:i===3?[-.82,.33,.7]:[-.68,.7,.87];
+ camera.position.set(...dir).normalize().multiplyScalar(15);camera.lookAt(0,0,0);
+ if(i<3)camera.rotateZ(-.08);
+ camera.updateMatrixWorld();obj.updateMatrixWorld();
+ obj.traverse(o=>{
+  if(!o.isMesh)return;
+  const p=o.geometry.getAttribute('position');
+  for(let j=0;j<p.count;j++)bb.expandByPoint(v.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
+ });
+ const size=bb.getSize(new T.Vector3()),center=bb.getCenter(new T.Vector3());
+ camera.translateX(center.x);camera.translateY(center.y);camera.zoom=1.86/Math.max(size.x/1.6,size.y);
+ camera.updateProjectionMatrix();ren.render(sc,camera);
+ const url=ren.domElement.toDataURL();icons[kind]=url.split(',')[1];
+ const el=document.createElement('article');
+ el.innerHTML='<img alt="" src="'+url+'"><strong>'+title+'</strong><kbd>'+key+'</kbd>';document.querySelector('main').appendChild(el);
+ sc.remove(obj);
+}
+ren.dispose(); window.icons=icons;
+</script></html>

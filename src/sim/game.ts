@@ -1,8 +1,10 @@
+import { cargar, cerrarPaso, elegirCartas, esJefe, frente, interrumpir, lanzarGranada, montarFuerte, pasoCarga,
+  pasoExplosivos, pasoJefe, prepararJefe, SOLO_FUERTE } from './fuerte';
 import { opcionesAlijo } from './alijoPatio';
 import { emitirSOS, nuevaBaliza, pasoSOS, SOS } from './baliza';
 import { prepararRebote, pasoRebote, poseRebote, REBOTE } from './rebote';
 // Reglas de partida, sin Three.js ni DOM. Se usan igual en local y en el anfitrión online.
-import { CONFIG, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
+import { CONFIG, FUERTE, type GameConfig, type PieceKind, type UpgradeId, type WeaponKind, type ZombieKind } from '../config';
 import { hpMultiplier, isBossWave, waveBrief, waveInterval } from './waves';
 import { YardMap } from './grid';
 import { computeFlowField, diagonalFree, DIRS, INF } from './pathing';
@@ -64,6 +66,7 @@ export class Game {
       gridVersion: 0,
       events: [],
     };
+    if(this.cfg.fuerte)montarFuerte(this.cfg,this.state);
     this.flow.clear();
     for (const p of prevPlayers) this.addPlayer(p.id, p.slot);
   }
@@ -78,15 +81,21 @@ export class Game {
     if (this.state.players.some((p) => p.id === id)) return;
     const c = this.map.radioCenter;
     const A = this.cfg.armas;
+    // Llegar mirando el paso libre, con la pareja a un lado para construir a la vez.
+    const norte=this.cfg.fuerte && frente(this.cfg.mapa,0,0,1)==='norte';
+    const lateral=slot===0?-.39:.52;
+    const pos=this.cfg.fuerte
+      ? (norte?{x:c.x+(this.cfg.mapa.id==='muelle'?-2.4:0)+lateral,y:c.y-2.95}
+              :{x:c.x-2.95,y:c.y+lateral})
+      : {x:c.x+(slot===0?-2:2),y:c.y+2.5};
     this.state.players.push({
       id,
       slot,
-      x: c.x + (slot === 0 ? -2 : 2),
-      y: c.y + 2.5,
+      ...pos,
       aim: -Math.PI / 2,
       cooldown: 0,
-      weapon: 'pistola',
-      ammo: { pistola: A.pistola.municionInicial, escopeta: A.escopeta.municionInicial, bazuca: A.bazuca.municionInicial },
+      weapon: this.cfg.fuerte ? 'metralleta' : 'pistola',
+      ammo: { metralleta: this.cfg.fuerte ? FUERTE.mag : 0, granada:this.cfg.fuerte ? A.granada.municionInicial : 0, pistola: A.pistola.municionInicial, escopeta: A.escopeta.municionInicial, bazuca: A.bazuca.municionInicial },
     });
   }
 
@@ -121,7 +130,9 @@ export class Game {
     return this.cfg.jugador.velocidad * (1 + 0.12 * this.lvl('botas'));
   }
   isUnlocked(kind: PieceKind) {
-    if(kind==='baliza'&&!this.cfg.patio)return false;
+    if(!Object.hasOwn(this.cfg.piezas,kind))return false;
+    if(kind==='mina'&&!this.cfg.fuerte)return false;
+    if(kind==='baliza'&&(!this.cfg.patio||this.cfg.fuerte))return false;
     const req = this.cfg.piezas[kind].requiere;
     return !req || this.lvl(req) > 0;
   }
@@ -131,12 +142,14 @@ export class Game {
     const s = this.state;
     const pool = (Object.keys(this.cfg.mejoras) as UpgradeId[]).filter((id) => {
       const d = this.cfg.mejoras[id] as { max: number; requiere?: UpgradeId; desdeOleada?: number };
+      if (!this.cfg.fuerte && SOLO_FUERTE.includes(id)) return false;
       if (this.lvl(id) >= d.max) return false;
       if (d.requiere && this.lvl(d.requiere) === 0) return false;
       if (d.desdeOleada && s.wave + 1 < d.desdeOleada) return false;
       if (id === 'reparacion' && s.radioHp >= s.radioMax) return false;
       return true;
     });
+    if (s.fuerte)return elegirCartas(pool,()=>rand(s));
     const out: UpgradeId[] = [];
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
     return out;
@@ -154,6 +167,7 @@ export class Game {
     if (id === 'reparacion') s.radioHp = Math.min(s.radioMax, s.radioHp + 150);
     if (id === 'cartuchera')
       for (const p of s.players) {
+        if(s.fuerte)p.ammo.granada+=2;
         p.ammo.escopeta += 8;
         p.ammo.bazuca += 2;
       }
@@ -179,7 +193,7 @@ export class Game {
     const s = this.state;
     if (s.phase !== 'preparacion' && s.phase !== 'oleada') return 'fase';
     if (!this.isUnlocked(kind)) return 'bloqueada';
-    if (!this.map.inside(cx, cy) || !this.map.buildable[this.map.idx(cx, cy)]) return 'fuera';
+    if (!Number.isInteger(cx)||!Number.isInteger(cy)||!this.map.inside(cx, cy) || !this.map.buildable[this.map.idx(cx, cy)]) return 'fuera';
     if (this.pieceAt(cx, cy)) return 'ocupado';
     const arco = s.ensayoRebote?.arco;
     if (arco && arco.fase !== 'cancelado' && arco.fase !== 'aterrizado' &&
@@ -217,6 +231,10 @@ export class Game {
   apply(cmd: Command): { ok: boolean; reason?: BuildBlock } {
     const s = this.state;
     switch (cmd.t) {
+      case 'recargar': {
+        const p=s.players.find(q=>q.slot===cmd.slot);
+        return {ok:!!p&&cargar(s,p)};
+      }
       case 'alijo': {
         const a = s.alijo;
         if (!this.cfg.patio || cmd.slot !== 0 ||
@@ -255,6 +273,7 @@ export class Game {
         s.scrap -= st.coste;
         const cell = this.map.idx(cmd.cx, cmd.cy);
         s.pieces[cell] = { kind: cmd.kind, hp: this.pieceMaxHp(cmd.kind), owner: cmd.slot, builderId:s.players.find(p=>p.slot===cmd.slot)?.id };
+        if(cmd.kind==='mina')s.pieces[cell].cd=FUERTE.armando;
         if (st.torreta) {
           s.pieces[cell].cd = 0;
           s.pieces[cell].aim = -Math.PI / 2;
@@ -496,7 +515,10 @@ export class Game {
     if(reservas) proteger();
     this.updateRockets(dt);
     this.updateTurrets(dt);
+    if(s.fuerte){pasoExplosivos(this.cfg,s,dt);pasoJefe(this.cfg,s,dt)}
+    const antes=s.kills;
     this.updateZombies(dt, ensayoActivo ? this.avanzarEnsayo() : undefined);
+    if(s.fuerte)cerrarPaso(s,s.kills-antes,dt);
     if(reservas) proteger();
 
     if (s.radioHp <= 0) {
@@ -508,6 +530,7 @@ export class Game {
     }
 
     if (s.phase === 'oleada' && s.spawnQueue.length === 0 && s.zombies.length === 0) {
+      if(s.fuerte){s.fuerte.granadas=[];s.rockets=[]}
       if (s.wave >= this.cfg.oleadas.total - 1) {
         s.phase = 'victoria';
         s.events.push({ t: 'fin', victoria: true });
@@ -516,10 +539,17 @@ export class Game {
         s.scrap += this.cfg.economia.bonusOleada;
         const extra = this.lvl('cartuchera');
         for (const p of s.players)
-          for (const k of Object.keys(p.ammo) as WeaponKind[])
-            if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada + (k === 'escopeta' ? 4 : k === 'bazuca' ? 1 : 0) * extra;
+          for (const k of Object.keys(p.ammo) as WeaponKind[]) {
+            if(k==='metralleta'){
+              if(s.fuerte){p.ammo.metralleta=FUERTE.mag;p.recarga=0}
+              continue;
+            }
+            if(k==='granada'&&!s.fuerte)continue;
+            if (p.ammo[k] >= 0) p.ammo[k] += this.cfg.armas[k].municionPorOleada + (k === 'escopeta' ? 4 : k === 'bazuca'||k==='granada' ? 1 : 0) * extra;
+          }
+        if(s.fuerte&&this.cfg.mapa.id==='hospital')s.radioHp=Math.min(s.radioMax,s.radioHp+FUERTE.reparacionHospital);
         s.offer = this.makeOffer();
-        if (this.cfg.patio)
+        if (this.cfg.patio && !s.fuerte)
           s.alijo = { wave: s.wave, options: opcionesAlijo(s) };
         s.ready = [];
         s.phase = 'preparacion';
@@ -544,6 +574,10 @@ export class Game {
       [queue[i], queue[j]] = [queue[j], queue[i]];
     }
     s.spawnQueue = queue;
+    if(s.fuerte){
+      s.fuerte.racha=s.fuerte.margen=0;
+      if(isBossWave(this.cfg,s.wave))prepararJefe(s);
+    }
     s.spawnTimer = 0;
     s.phase = 'oleada';
     s.phaseTimer = 0;
@@ -555,7 +589,13 @@ export class Game {
     s.spawnTimer -= dt;
     while (s.spawnTimer <= 0 && s.spawnQueue.length > 0) {
       const kind = s.spawnQueue.shift()!;
-      const sp = this.map.spawns[Math.floor(rand(s) * this.map.spawns.length)];
+      let candidatas=this.map.spawns;
+      if(s.fuerte){
+        const total=waveBrief(this.cfg,s.wave,s.players.length).total;
+        const lado=frente(this.cfg.mapa,s.wave,Math.max(0,total-1-s.spawnQueue.length),total);
+        candidatas=candidatas.filter(p=>p.lado===lado);
+      }
+      const sp = candidatas[Math.floor(rand(s) * candidatas.length)];
       this.spawnZombie(kind, sp.x + 0.5, sp.y + 0.5);
       const mult = s.players.length >= 2 ? this.cfg.economia.multiplicadorDosJugadores : 1;
       s.spawnTimer += waveInterval(this.cfg, s.wave) / mult;
@@ -577,6 +617,7 @@ export class Game {
       slowTimer: 0,
       heading: 0,
     };
+    if(s.fuerte)esJefe(this.cfg,s,z);
     s.zombies.push(z);
     return z;
   }
@@ -587,6 +628,7 @@ export class Game {
     const P = this.cfg.jugador;
     for (const p of this.state.players) {
       const inp = inputs[p.id];
+      if(this.state.fuerte)pasoCarga(this.state,p,dt);
       p.cooldown = Math.max(0, p.cooldown - dt);
       if (!inp) continue;
       const len = Math.hypot(inp.mx, inp.my);
@@ -597,16 +639,18 @@ export class Game {
       p.x = r.x;
       p.y = r.y;
       p.aim = inp.aim;
-      if (inp.weapon && inp.weapon in this.cfg.armas && inp.weapon !== p.weapon) {
+      if (inp.weapon && Object.hasOwn(this.cfg.armas,inp.weapon) && inp.weapon !== p.weapon &&
+        (this.cfg.fuerte ? inp.weapon!=='pistola' : inp.weapon!=='metralleta'&&inp.weapon!=='granada')) {
         p.weapon = inp.weapon;
-        p.cooldown = Math.max(p.cooldown, 0.25); // tiempo de sacar el arma
+        p.cooldown = Math.max(p.cooldown, this.cfg.fuerte ? .075:0.25); // tiempo de sacar el arma
       }
-      if (canShoot && inp.shoot && p.cooldown <= 0) this.fire(p);
+      if (canShoot && inp.shoot && p.cooldown <= 0 && !(p.weapon==='metralleta' && p.recarga)) this.fire(p,inp.alcanceGranada);
     }
   }
 
-  private fire(p: GameState['players'][number]) {
+  private fire(p: GameState['players'][number], alcanceGranada?:number) {
     const W = this.cfg.armas[p.weapon];
+    if (p.weapon==='metralleta'&&p.ammo.metralleta===0){cargar(this.state,p);return}
     if (p.ammo[p.weapon] === 0) {
       p.cooldown = 0.4;
       this.state.events.push({ t: 'sinMunicion', slot: p.slot });
@@ -614,6 +658,8 @@ export class Game {
     }
     if (p.ammo[p.weapon] > 0) p.ammo[p.weapon]--;
     p.cooldown = W.cadencia / this.fireRateMult();
+    if(p.weapon==='granada'){lanzarGranada(this.map,this.cfg,this.state,p,alcanceGranada);return}
+    if(p.weapon==='metralleta'&&p.ammo.metralleta===0)cargar(this.state,p);
     // Sale desde delante del jugador, no desde su centro.
     const ox = p.x + Math.cos(p.aim) * 0.35;
     const oy = p.y + Math.sin(p.aim) * 0.35;
@@ -642,6 +688,8 @@ export class Game {
     const maxT = this.wallDistance(x, y, dx, dy, range);
     let hit: ZombieState | null = null;
     let hitT = maxT;
+    let segundo:ZombieState|null=null,segundoT=maxT;
+    const perfora=weapon==='metralleta'&&!!s.upgrades.perforante;
     for (const z of s.zombies) {
       const r = this.cfg.zombis[z.kind].radio + 0.12;
       const fx = z.x - x;
@@ -652,11 +700,13 @@ export class Game {
       if (perp2 > r * r) continue;
       const t = Math.max(0, proj - Math.sqrt(r * r - perp2));
       if (t < hitT) {
+        if(perfora){segundo=hit;segundoT=hitT}
         hitT = t;
         hit = z;
-      }
+      }else if(perfora&&t<segundoT){segundo=z;segundoT=t}
     }
     if (hit) hit.hp -= damage;
+    if(segundo){segundo.hp-=damage*FUERTE.metralla;hitT=segundoT}
     s.events.push({ t: 'disparo', slot, weapon, x1: x, y1: y, x2: x + dx * hitT, y2: y + dy * hitT, hit: !!hit });
   }
 
@@ -683,7 +733,10 @@ export class Game {
       // Explosión: daño máximo en el centro, la mitad en el borde.
       for (const z of s.zombies) {
         const d = Math.hypot(z.x - r.x, z.y - r.y);
-        if (d <= W.radioExplosion) z.hp -= W.dano * this.damageMult() * (1 - 0.5 * (d / W.radioExplosion));
+        if (d <= W.radioExplosion) {
+          z.hp -= W.dano * this.damageMult() * (1 - 0.5 * (d / W.radioExplosion));
+          if(s.fuerte)interrumpir(s,z);
+        }
       }
       s.events.push({ t: 'explosion', x: r.x, y: r.y, r: W.radioExplosion });
     }
@@ -774,6 +827,7 @@ export class Game {
       const cx = Math.floor(z.x);
       const cy = Math.floor(z.y);
       z.attackCd = Math.max(0, z.attackCd - dt);
+      if(s.fuerte?.jefe===z.id && (s.fuerte.carga>0||s.fuerte.aturdido>0))continue;
 
       // Trampas en la casilla actual.
       const piece = map.inside(cx, cy) ? s.pieces[map.idx(cx, cy)] : undefined;

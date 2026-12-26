@@ -53,6 +53,7 @@ export interface FabricaReto {
 }
 export interface ExtraReto {modo:ModoReto;director:FotoDirector}
 export interface MsgHello {
+  fuerteWire?:number;
   modo?:ModoReto;
   patioWire?: number;
   from: string;
@@ -60,6 +61,7 @@ export interface MsgHello {
 export type Sello = Pick<Mandato, 'partida' | 'epoca' | 'anfitrion'>;
 export interface MsgAdios { modo?:ModoReto; reto?:ExtraReto; from: string; to?:string; marca?:MarcaCheckpoint; checkpoint?:Checkpoint; lobby?:boolean }
 export interface MsgWelcome {
+  fuerte?:boolean;
   modo?:ModoReto; carril?:Carril;
   mandato?: Mandato;
   lobby?: boolean;
@@ -103,12 +105,15 @@ export interface MsgSnap {
 
 // ---------- Foto compacta ----------
 const ZK: ZombieKind[] = ['comun', 'corredor', 'bruto', 'hinchado', 'lanzador'];
-const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta', 'baliza'];
+const PK: PieceKind[] = ['barricada', 'pinchos', 'ralentizador', 'torreta', 'baliza', 'mina'];
 const MODES = ['andar', 'barricada', 'radio'] as const;
-const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca'];
+const WK: WeaponKind[] = ['pistola', 'escopeta', 'bazuca', 'metralleta', 'granada'];
 const r2 = (n: number) => Math.round(n * 100) / 100 || 0; // || 0 quita el -0
 
 export interface PackedState {
+  fuerte?:GameState['fuerte'];
+  equipo?:[number,number,number][];
+  minas?:[number,number][];
   alijo?: NonNullable<GameState['alijo']>;
   rebote?: NonNullable<GameState['ensayoRebote']>;
   t: number;
@@ -139,6 +144,9 @@ export function packState(s: GameState): PackedState {
   for (const [i,pc] of Object.entries(s.pieces))
     if (pc.kind==='baliza' && pc.sos && pc.sos.fase!=='lista') balizas.push([Number(i),pc.sos.fase]);
   return {
+    ...(s.fuerte?{fuerte:structuredClone(s.fuerte),
+      equipo:s.players.map((a):[number,number,number]=>[a.ammo.metralleta,a.ammo.granada,r2(a.recarga??0)]),
+      minas:Object.entries(s.pieces).flatMap(([k,a]):[number,number][]=>a.kind==='mina'?[[+k,r2(a.cd??0)]]:[])}:{}),
     ...(balizas.length ? {balizas} : {}),
     ...(s.ensayoRebote ? {rebote:structuredClone(s.ensayoRebote)} : {}),
     ...(s.alijo ? {alijo:structuredClone(s.alijo)} : {}),
@@ -180,7 +188,9 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
       if (Number.isInteger(i) && pieces[i]?.kind==='baliza' && (fase==='pulso'||fase==='agotada'))
         pieces[i].sos = {x:i%world.map.w,y:Math.floor(i/world.map.w),fase,ticks:0,ids:[]};
     }
+  if(p.fuerte&&p.minas)for(const [i,t] of p.minas)if(pieces[i]?.kind==='mina')pieces[i].cd=t;
   const state:GameState={
+    ...(p.fuerte&&world?.cfg.fuerte!==false?{fuerte:structuredClone(p.fuerte)}:{}),
     time: p.t,
     phase: p.ph,
     phaseTimer: p.pt,
@@ -191,7 +201,7 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
     upgrades: p.up,
     offer: p.of,
     ready: p.rd,
-    players: p.p.map(([id, slot, x, y, aim, w, a0, a1, a2]) => ({
+    players: p.p.map(([id, slot, x, y, aim, w, a0, a1, a2],i) => ({
       id,
       slot,
       x,
@@ -199,7 +209,8 @@ export function unpackState(p: PackedState,world?:{map:YardMap;cfg:GameConfig}):
       aim,
       cooldown: 0,
       weapon: WK[w],
-      ammo: { pistola: a0, escopeta: a1, bazuca: a2 },
+      ammo: { pistola: a0, escopeta: a1, bazuca: a2, metralleta:p.equipo?.[i]?.[0]??0, granada:p.equipo?.[i]?.[1]??0 },
+      ...(p.equipo?{recarga:p.equipo[i]?.[2]??0}:{}),
     })),
     rockets: p.r.map(([id, slot, x, y, dx, dy, dist]) => ({ id, slot, x, y, dx, dy, dist })),
     zombies: p.z.map(([id, k, x, y, hp, m, slow, heading, maxHp, attackCd = 0, carga]) => {

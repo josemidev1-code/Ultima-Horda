@@ -1,7 +1,9 @@
+import { guiaTrampas } from './ui/guiaTrampas';
 import { ConfirmedStride } from './render/confirmedStride';
 import { loadPhysics, type PhysicsFactory } from './fisica';
 import { readPreferences } from './ui/preferences';
 import './style.css';
+import './ui/guardia.css';
 import { CONFIG, type PieceKind, type WeaponKind } from './config';
 import { adelantarSimulacion } from './sim/adelantar';
 import { Input } from './input';
@@ -11,10 +13,10 @@ import { postalMapa } from './ui/postalMapa';
 import { icon, mapIcons } from './ui/icons';
 import { Renderer } from './render/scene';
 import { tacticalMove, TACTICAL_FORWARD } from './render/tacticalCamera';
-import { LocalSession, type Session } from './net/session';
+import { FIXED_DT, LocalSession, type Session } from './net/session';
 import { HostSession } from './net/host';
 import { GuestSession } from './net/guest';
-import { roomPeerId, newRoomCode, newPeerId, normalizeCode } from './net/protocol';
+import { INPUT_HZ, roomPeerId, newRoomCode, newPeerId, normalizeCode } from './net/protocol';
 import { BroadcastTransport, type Transport } from './net/transport';
 import { SupabaseTransport, supabaseConfigured } from './net/supabase';
 import { PatioPanel } from './ui/patio-panel';
@@ -23,7 +25,9 @@ import { Hud, OFFER_KEYS, SLOTS, WEAPON_ORDER, reasonText } from './ui/hud';
 import type { GameEvent, GameState } from './sim/types';
 import { YardMap } from './sim/grid';
 import { Sfx } from './audio';
-import { MAPAS, NIVELES, buildConfig } from './maps';
+import { MAPAS, NIVELES, buildConfig, configFuerte } from './maps';
+import { ORDEN_FUERTE, TECLAS_FUERTE, frente } from './sim/fuerte';
+import { menuFuerte, resultadoFuerte } from './ui/fuerte';
 import * as progress from './ui/progress';
 import { finalRankingResult } from './net/ranking';
 import type { GameConfig } from './config';
@@ -46,7 +50,7 @@ function eligeAlijo(wave:number, id:AlijoId) {
     session.send({t:'alijo',slot:0,wave,id});
 }
 function seleccionaBaliza() {
-  if (session?.game.cfg.patio && !paused && !session.lobby && !endShown)
+  if (session?.game.cfg.patio && !session.game.cfg.fuerte && !paused && !session.lobby && !endShown)
     selected = selected === 'baliza' ? null : 'baliza';
 }
 function etiquetaAlijo(o:OpcionAlijo) {
@@ -81,7 +85,11 @@ for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev
 document.addEventListener('visibilitychange', () => { if (document.hidden) sfx.musica(null); });
 let selected: PieceKind | 'desmontar' | null = null;
 let weapon: WeaponKind = 'pistola';
+let ultimaArma:WeaponKind='metralleta';
+let modoFuerte=location.hash==='#fuerte';
 const primary = new FirstClickGate();
+// Un toque entre fotogramas debe llegar al siguiente paso o al envío del invitado.
+let shortPress=0;
 let view: 'fps' | 'top' = 'fps';
 let orientOnSpawn = false;
 const stride = new ConfirmedStride();
@@ -104,14 +112,25 @@ function makeTransport(room: string): Transport {
 
 // Mapa y nivel elegidos en el menú (se recuerdan entre visitas).
 const sel = { mapa: 'emisora', nivel: 1 };
+const claveMenu=()=>modoFuerte?'ultima-horda.fuerte.eleccion':'ultima-senal-eleccion';
+function elegirModo(fuerte:boolean){
+  modoFuerte=fuerte;
+  history.replaceState(null,'',fuerte?'#fuerte':'#clasico');
+  sel.mapa='emisora';sel.nivel=1;
+  leerSeleccion();
+  showMenu();
+}
+function leerSeleccion(){
 try {
-  Object.assign(sel, JSON.parse(localStorage.getItem('ultima-senal-eleccion') ?? '{}'));
+  Object.assign(sel, JSON.parse(localStorage.getItem(claveMenu()) ?? '{}'));
 } catch {
   /* sin almacenamiento */
 }
+}
+leerSeleccion();
 const saveSel = () => {
   try {
-    localStorage.setItem('ultima-senal-eleccion', JSON.stringify(sel));
+    localStorage.setItem(claveMenu(), JSON.stringify(sel));
   } catch {
     /* sin almacenamiento */
   }
@@ -146,7 +165,7 @@ function minimap(id: string) {
 }
 
 function currentConfig(): GameConfig {
-  return buildConfig(sel.mapa, sel.nivel);
+  return modoFuerte?configFuerte(sel.mapa,sel.nivel):buildConfig(sel.mapa, sel.nivel);
 }
 
 function showMenu(message = '') {
@@ -154,8 +173,10 @@ function showMenu(message = '') {
   waitingLobby = false;
   input.unlock();
   if (!MAPAS.some(m => m.id === sel.mapa)) sel.mapa = MAPAS[0].id;
-  if (!NIVELES.some(l => l.n === sel.nivel) || !progress.unlocked(sel.mapa, sel.nivel)) sel.nivel = 1;
-  setMenuBackground();
+  if (!NIVELES.some(l => l.n === sel.nivel) || (!modoFuerte&&!progress.unlocked(sel.mapa, sel.nivel))) sel.nivel = 1;
+  document.title=modoFuerte?'La Última Horda · Defensa del fuerte':'Última Señal · Clásico';
+  document.getElementById('hud')!.classList.toggle('fortaleza',modoFuerte);
+  if(!modoFuerte)setMenuBackground();
   const maps = MAPAS.map((m) => {
     const best = Math.max(...NIVELES.map((l) => progress.stars(m.id, l.n)));
     return `<button class="mapcard ${m.id === sel.mapa ? 'on' : ''}" data-map="${m.id}" aria-pressed="${m.id === sel.mapa}">
@@ -176,30 +197,34 @@ function showMenu(message = '') {
     return `<button class="lvl ${l.n === sel.nivel ? 'on' : ''} ${open ? '' : 'locked'}" data-lvl="${l.n}" aria-pressed="${l.n === sel.nivel}" ${open ? '' : 'disabled'}>
       <b class="glyph-label">${icon(open ? 'escudo' : 'candado')} ${l.nombre}</b><span class="stars">${progress.starText(st)}</span><small>${sub}</small></button>`;
   }).join('');
-  const s = hud.screen(`
-    <div class="card panel wide">
+  const s = hud.screen(modoFuerte?menuFuerte(sel,online):`
+    <div class="card panel wide" data-zona="${cur.id}">
+      <div class="sintonia">
+      <header class="caratula"><div class="onda">${icon('radio')} 98.6 MHz &ensp; / &ensp; FM</div>
       <h1>ÚLTIMA <span>SEÑAL</span></h1>
-      <div class="sub">Defended la radio durante ${CONFIG.oleadas.total} oleadas. Construid entre oleadas y elegid una mejora tras cada una.</div>
+      <div class="sub">Defiende la radio durante ${CONFIG.oleadas.total} oleadas. Construye defensas y mejora tu equipo entre ataques.</div></header>
       <section class="mission-launch" aria-label="Entrada a la misión">
-        <p class="selection-summary">Misión seleccionada: <strong>${cur.nombre}</strong> · ${NIVELES[sel.nivel-1].nombre}</p>
+        <p class="selection-summary"><strong>${cur.nombre}</strong> · ${NIVELES[sel.nivel-1].nombre}</p>
         <div class="launch-buttons"><button class="btn" id="local">Jugar en local</button><button class="btn alt" id="host">${icon('equipo')} Crear sala con este mapa</button></div>
         <div class="join"><input id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" /><button class="btn alt" id="join">Unirse</button></div>
         <div class="note" id="msg" role="status" style="color:var(--danger)"></div>
       </section>
+      <div class="conexion">${online ? 'Cooperativo en línea' : 'Cooperativo local · Abre otra pestaña de este navegador para unirte.'}</div>
+      <button id="modo-fuerte" class="btn alt">⚡ La Última Horda · Defender el fuerte</button>
+      <div class="complementos"></div></div>
+      <section class="misiones">
       <div class="label">Elegir mapa</div>
       <div class="maps">${maps}</div>
       <div class="mapdesc mission-brief">${missionPlan(cur.id, minimap(cur.id))}
-        <div><b>${cur.nombre}</b> · ${cur.descripcion}<p><strong>Consejo táctico:</strong> ${mapTactics[cur.id]}</p>${cur.id==='emisora' ? '<p><strong>Solo en el Patio:</strong> Baliza de desvío (una carga, hasta 3 comunes a 5 casillas), alijo entre oleadas y Lanzador desde la oleada 4.</p>' : ''}</div></div>
+        <div><b>${cur.nombre}</b><p>${cur.descripcion}</p><p><strong>Consejo táctico</strong> · ${mapTactics[cur.id]}</p>${cur.id==='emisora' ? '<p><strong>Solo en el Patio</strong> · Baliza de desvío, alijo entre oleadas y Lanzador desde la cuarta.</p>' : ''}</div></div>
       <div class="label">Nivel</div>
       <div class="levels">${levels}</div>
       <div class="stars-help">1 estrella: oleada 10 · 2: oleada 20 · 3: las 30. Las estrellas desbloquean el siguiente nivel.</div>
       ${import.meta.env.DEV ? reboteMenu() : ''}
-      <div class="note">${
-        online
-          ? 'Conexión online mediante Supabase Realtime.'
-          : 'Supabase no está configurado: las salas solo conectan pestañas o ventanas de este mismo navegador. El README explica cómo activar el online.'
-      }</div>
+      </section>
     </div>`);
+  s.querySelector('#modo-clasico')?.addEventListener('click',()=>elegirModo(false));
+  s.querySelector('#modo-fuerte')?.addEventListener('click',()=>elegirModo(true));
   if (message) {
     // Al volver a un menú largo, anunciar el motivo arriba. #msg sigue disponible para el formulario.
     const reason=document.createElement('p');
@@ -231,7 +256,7 @@ function showMenu(message = '') {
   const localButton = s.querySelector<HTMLButtonElement>('#local')!;
   localButton.addEventListener('click', async () => {
     localButton.disabled = true;
-    msg.textContent = 'Preparando el patio…';
+    msg.textContent = 'Preparando la misión…';
     try {
       const physics = await loadPhysics();
       if (localButton.isConnected) start(new LocalSession(currentConfig(), physics));
@@ -291,7 +316,7 @@ function showMenu(message = '') {
           const successor=take(physics);
           successor.onPeerChange=c=>hud.toast(c?'Tu compañero se ha unido':'Tu compañero se ha ido');
           start(successor,true);
-          hud.toast('Has heredado la sala. Conservas la radio, la partida y el código.');
+          hud.toast('Has heredado la sala. Conservas la partida y el código.');
         } catch { if(session===guest) guest.onLost?.(); }
       };
       guest.onLost = () => {
@@ -311,13 +336,14 @@ function showMenu(message = '') {
   code.addEventListener('keydown', (e) => e.key === 'Enter' && doJoin());
 }
 
+hud.onEquipo = tecla=>{if(session&&!paused&&!session.lobby&&!endShown)input.pressed.push(tecla)};
 hud.onPick = (id) => session?.send({ t: 'mejora', slot: session.mySlot, id });
 
 let paused=false, waitingLobby=false;
 let rankingRunId:string|null=null;
 // Identidad de sesión, no bandera global: volver al menú no contamina campaña.
 let demostracion: Session | undefined;
-const sinRegistro = (s:Session|null) => import.meta.env.DEV && !!s && (s===demostracion || s===reboteDev);
+const sinRegistro = (s:Session|null) => !!s?.game.cfg.fuerte || import.meta.env.DEV && !!s && (s===demostracion || s===reboteDev);
 function newRankingRun() {
   const api=globalThis.crypto;
   if (!api?.getRandomValues) return null;
@@ -350,6 +376,7 @@ function togglePause() {
     resume();
   } else {
     paused=true;
+    shortPress=0;
     input.unlock();
     input.setPlaying(false);
     hud.showPause(!(session instanceof LocalSession), resume, leaveToMenu);
@@ -371,11 +398,13 @@ hud.onToggleView = toggleView;
 
 function start(sess: Session, heredada=false) {
   stride.reset();
+  shortPress=0;
   session?.dispose();
   session = sess;
   if(import.meta.env.DEV){if(sess!==reboteDev)reboteDev=null;visualRebote?.dispose();visualRebote=null;}
   patioPanel?.dispose();
-  patioPanel=sess.game.cfg.patio ? new PatioPanel(document.querySelector<HTMLElement>('.readout')!,
+  document.getElementById('hud')!.classList.toggle('fortaleza',sess.game.cfg.fuerte);
+  patioPanel=sess.game.cfg.patio&&!sess.game.cfg.fuerte ? new PatioPanel(document.querySelector<HTMLElement>('.readout')!,
     {onBaliza:seleccionaBaliza,onClaim:eligeAlijo}) : null;
   paused=false;
   waitingLobby=!!sess.lobby;
@@ -384,7 +413,8 @@ function start(sess: Session, heredada=false) {
   view = 'fps';
   orientOnSpawn = true;
   selected = null;
-  weapon = 'pistola';
+  weapon = sess.game.cfg.fuerte ? 'metralleta' : 'pistola';
+  ultimaArma=weapon;
   yaw = -Math.PI / 2;
   pitch = OPENING_PITCH;
   lastBuildCell = -1;
@@ -400,7 +430,7 @@ function start(sess: Session, heredada=false) {
   sess.onBuildResult = (ok, reason) => {
     if (!ok && reason) hud.toast('No se colocó: ' + reasonText(reason));
   };
-  if (!waitingLobby) hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':'PREPARAD LA DEFENSA');
+  if (!waitingLobby) hud.banner(import.meta.env.DEV&&reboteDev?'INTERCEPTA EL SALTO':sess.game.cfg.fuerte?'¡A DEFENDER!':'PREPARAD LA DEFENSA');
 }
 
 async function abrirRebote(carril:'norte'|'sur',boton:HTMLButtonElement){
@@ -518,7 +548,7 @@ function showEnd(victory: boolean) {
   input.unlock();
   const st = session.game.state;
   paused=false;
-  const s = hud.screen(`
+  const s = hud.screen(session.game.cfg.fuerte?resultadoFuerte(session.game.cfg,st):`
     <div class="card panel">
       <h1>${victory ? 'SEÑAL <span>A SALVO</span>' : 'SEÑAL <span style="color:var(--danger)">PERDIDA</span>'}</h1>
       <div class="sub">${victory ? `La radio aguantó las ${session.game.cfg.oleadas.total} oleadas.` : 'La radio ha caído.'}</div>
@@ -626,6 +656,11 @@ function frame(now: number) {
     const me = game.state.players.find((p) => p.id === session!.myId);
     if (me && orientOnSpawn) {
       yaw = openingHeading(game.map, me);
+      if(game.cfg.fuerte){
+        const puerta=game.map.gates.find(g=>g.lado===frente(game.cfg.mapa,game.state.wave,0,1));
+        if(puerta)yaw=Math.atan2(puerta.y-me.y,puerta.x-me.x);
+        pitch=-.245;
+      }
       orientOnSpawn = false;
     }
     if (selected === 'desmontar' && game.state.phase !== 'preparacion') selected = null;
@@ -633,13 +668,17 @@ function frame(now: number) {
     const ended = ensayo ? ensayo.terminado : game.state.phase === 'victoria' || game.state.phase === 'derrota';
 
     // Teclas: 1-3 armas, 4-6 piezas, rueda para cambiar, C alterna cámara táctica y primera persona.
+    const fuerte=game.cfg.fuerte;
+    const orden:readonly (WeaponKind|PieceKind)[]=fuerte?ORDEN_FUERTE:SLOTS;
     const pickSlot = (i: number) => {
-      const k = SLOTS[(i + SLOTS.length) % SLOTS.length];
+      const k = orden[(i + orden.length) % orden.length];
+      shortPress=0;
       if(ensayo&&k!=='pistola'&&k!=='barricada')return;
-      if ((WEAPON_ORDER as string[]).includes(k)) {
+      if ((WEAPON_ORDER as string[]).includes(k)||k==='metralleta'||k==='granada') {
         weapon = k as WeaponKind;
+        if(k!=='granada')ultimaArma=weapon;
         selected = null;
-      } else selected = k as PieceKind;
+      } else {selected = k as PieceKind;if(fuerte)weapon=ultimaArma;}
     };
     input.setPlaying(!ended);
     input.sampleDevices(dt,view==='fps',preferences.sensitivity);
@@ -647,9 +686,11 @@ function frame(now: number) {
       const n = Number(k);
       const oi = OFFER_KEYS.indexOf(k);
       if (oi >= 0 && game.state.offer?.[oi]) session.send({ t: 'mejora', slot: session.mySlot, id: game.state.offer[oi] });
-      else if (n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
+      else if(fuerte&&(TECLAS_FUERTE as readonly string[]).includes(k))pickSlot((TECLAS_FUERTE as readonly string[]).indexOf(k));
+      else if(fuerte&&k==='r'&&!ended)session.send({t:'recargar',slot:session.mySlot});
+      else if (!fuerte && n >= 1 && n <= SLOTS.length) pickSlot(n - 1);
       else if (k === 'x') toggleDismantle();
-      else if (k === 'q' || k === 'escape') selected = null;
+      else if (k === 'q' || k === 'escape') {selected=null;if(fuerte)weapon=ultimaArma}
       else if (k === 'enter') {
         session.send({ t: 'listo', slot: session.mySlot });
         if(ensayo)selected=null;
@@ -673,9 +714,9 @@ function frame(now: number) {
     }
     if (input.wheel) {
       if(ensayo)pickSlot(SLOTS.indexOf(selected==='barricada'?'pistola':'barricada'));
-      else pickSlot(SLOTS.indexOf((selected === 'desmontar' || selected === 'baliza') ? weapon : selected ?? weapon) + input.wheel);
+      else pickSlot(orden.indexOf((selected === 'desmontar' || selected === 'baliza') ? weapon : selected ?? weapon) + input.wheel);
     }
-    if (input.rightClicked) selected = null;
+    if (input.rightClicked){selected=null;if(fuerte)weapon=ultimaArma}
 
     const fps = view === 'fps';
     // En primera persona el primer clic solo captura el ratón.
@@ -695,7 +736,9 @@ function frame(now: number) {
     const tipAt = fps ? { x: window.innerWidth / 2, y: window.innerHeight / 2 } : input.virtualAim
       ? { x:(input.mouseNdc.x+1)*window.innerWidth/2, y:(1-input.mouseNdc.y)*window.innerHeight/2 } : mouseScreen;
 
+    let pistaTrampa = '';
     let shoot = false;
+    if(selected || ended || capture || (fps && !input.looking))shortPress=0;
     if (selected && !ended) {
       const target = buildAim(selected === 'desmontar' && pick
         ? {x: pick.cx + .5, y: pick.cy + .5} : pick, me);
@@ -718,6 +761,8 @@ function frame(now: number) {
         } else {
           const block = game.canBuild(selected, pick.cx, pick.cy);
           renderer.setGhost(selected, pick.cx, pick.cy, block);
+          if (!block && showTip && game.state.phase === 'preparacion' && !game.state.offer)
+            pistaTrampa = guiaTrampas(game, selected, pick.cx, pick.cy);
           const piece = game.cfg.piezas[selected];
           const text = block ? reasonText(block) : `${piece.nombre} · ${piece.coste} chatarra`;
           hud.tip(tipAt.x, tipAt.y, showTip ? `${text} · ${rangeLabel(target.distance)}` : null, !!block, fps);
@@ -737,7 +782,9 @@ function frame(now: number) {
     } else {
       renderer.setGhost(null, 0, 0, null);
       hud.tip(0, 0, null, false);
-      shoot = held;
+      if(clicked)shortPress=fuerte ? .134 : session.mySlot===1 ? 1/INPUT_HZ : FIXED_DT;
+      shoot = held || shortPress>0;
+      shortPress=Math.max(0,shortPress-dt);
     }
     if (!held) lastBuildCell = -1;
 
@@ -757,15 +804,28 @@ function frame(now: number) {
       yaw = aim; // al volver a primera persona, miras hacia donde apuntabas
     }
     const prevX = me?.x ?? 0, prevY = me?.y ?? 0;
-    const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon });
+    const alcanceGranada=weapon==='granada'&&me ? (pick ? Math.hypot(me.x-pick.x,me.y-pick.y):game.cfg.armas.granada.alcance):undefined;
+    renderer.construyendo=fuerte&&!!selected;
+    renderer.asedio?.predecir(me,aim,!selected&&alcanceGranada!==undefined?alcanceGranada:null,
+      selected==='mina'&&pick&&me&&Math.hypot(me.x-pick.x,me.y-pick.y)<=BUILD_REACH ? pick.cx : undefined,pick?.cy);
+    const events: GameEvent[] = session.tick(dt, { mx, my, aim, shoot, weapon, alcanceGranada });
     if (me) renderer.setFirstPerson(me.x, me.y, yaw, pitch, stride.observe(dt, mv.x !== 0 || mv.y !== 0, me.x - prevX, me.y - prevY), preferences.reducedMotion, preferences.fov);
 
     if (debugLog) for (const ev of events) if (ev.t !== 'disparo' || ev.weapon === 'bazuca') debugLog.push(ev);
     for (const ev of events) {
-      if (ev.t === 'disparo' && ev.slot === session.mySlot && ev.hit) hud.hit();
+      if (ev.t === 'disparo' && ev.slot === session.mySlot) {
+        if(ev.hit)hud.hit();
+        if(fuerte){shortPress=0;if(ev.weapon==='granada'&&weapon==='granada')weapon=ultimaArma}
+      }
+      if(ev.t==='racha')hud.toast('¡Racha!  +'+ev.cantidad+' granada'+(ev.cantidad>1?'s':'')+' · +'+ev.cantidad*10+' chatarra');
+      if(ev.t==='jefe'){
+        if(ev.estado==='llega')hud.banner('EL FARERO','boss');
+        if(ev.estado==='aturdido')hud.toast('¡Golpe interrumpido! Dispara ahora.');
+        if(ev.estado==='cae')hud.toast('¡El Farero ha caído!');
+      }
       if (ev.t === 'avisoLanzador') hud.toast('¡Lanzador preparando el salto! Un impacto lo interrumpe.');
       if (ev.t === 'oleada' && !ensayo) hud.banner(ev.jefe ? `OLEADA ${ev.n} · LLEGA UNA HORDA` : `OLEADA ${ev.n}`, ev.jefe ? 'boss' : '');
-      if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${CONFIG.mejoras[ev.id].nombre}`);
+      if (ev.t === 'mejora') hud.toast(`${ev.slot < 0 ? 'Mejora automática' : ev.slot === session.mySlot ? 'Mejora' : 'Tu compañero eligió'}: ${game.cfg.mejoras[ev.id].nombre}`);
       if (ev.t === 'desmontado') {
         const who = ev.slot === session.mySlot ? 'Has desmontado' : 'Tu compañero ha desmontado';
         hud.toast(`${who}: ${game.cfg.piezas[ev.kind].nombre} · +${ev.refund} chatarra`);
@@ -774,7 +834,10 @@ function frame(now: number) {
         const name = game.cfg.piezas[ev.kind].nombre;
         hud.toast(ev.slot === session.mySlot ? 'Colocada: ' + name : 'Tu compañero ha colocado: ' + name);
       }
-      if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) hud.toast(`Sin munición: ${CONFIG.armas[weapon].nombre}. Se recarga al superar la oleada.`);
+      if (ev.t === 'sinMunicion' && ev.slot === session.mySlot) {
+        hud.toast(`Sin munición · ${CONFIG.armas[weapon].nombre}. Se repone entre oleadas.`);
+        if(fuerte){shortPress=0;weapon=ultimaArma='metralleta'}
+      }
     }
     const st = game.state;
     const retoActual=import.meta.env.DEV?vistaRebote():null;
@@ -792,7 +855,7 @@ function frame(now: number) {
         orientOnSpawn = true;
         pitch = OPENING_PITCH;
         selected = null;
-        weapon = 'pistola';
+        weapon = game.cfg.fuerte?'metralleta':'pistola';ultimaArma=weapon;
         lastBuildCell = -1;
         input.unlock();
         endShown = false;
@@ -812,7 +875,7 @@ function frame(now: number) {
     sfx.handle(events, st, session.mySlot, me, dt, presentationYaw);
     renderer.sync(retoActual?st:(session.visualState?.() ?? st), dt, retoActual?1:session.smooth);
     if(import.meta.env.DEV&&retoActual)presentarRebote(retoActual,st);
-    hud.update(st, selected ?? weapon, me, dt, presentationYaw);
+    hud.update(st, selected ?? weapon, me, dt, presentationYaw, pistaTrampa,view==='top');
     const a=st.alijo;
     patioPanel?.update({
       baliza:ended ? null : {cost:game.cfg.piezas.baliza.coste,selected:selected==='baliza',disabled:!game.isUnlocked('baliza')},
@@ -823,6 +886,7 @@ function frame(now: number) {
     hud.view(fps, input.looking, !endShown);
   } else {
     input.setPlaying(false);
+    if(modoFuerte){input.endFrame();requestAnimationFrame(frame);return}
     renderer.viewMode = 'top';
     renderer.sync({ ...idleState }, dt, 1);
     hud.view(false, false, false);

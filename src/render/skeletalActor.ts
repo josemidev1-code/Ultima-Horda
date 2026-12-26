@@ -7,7 +7,8 @@ import type { ZombieKind } from '../config';
 
 export const actorClips=['Idle','Walk','Run','Attack','Hit','Die'] as const;
 type Clip=(typeof actorClips)[number];
-export type ActorAsset=ZombieKind|'operador-0'|'operador-1';
+type Enemigo=ZombieKind|'farero';
+export type ActorAsset=Enemigo|'operador-0'|'operador-1';
 const sources=new Map<ActorAsset,Promise<GLTF>>();
 export const actorAssetUrl=(name:ActorAsset,base=import.meta.env.BASE_URL)=>base+'models/'+name+'.glb';
 
@@ -24,8 +25,8 @@ function source(name:ActorAsset){
 export function detalleLejano(distancia2:number, eraLejano:boolean):boolean {
   return distancia2>(eraLejano?8*8:10*10);
 }
-const geometriaLejana=new Map<ZombieKind,Promise<BufferGeometry|null>>();
-function fuenteLejana(tipo:ZombieKind) {
+const geometriaLejana=new Map<Enemigo,Promise<BufferGeometry|null>>();
+function fuenteLejana(tipo:Enemigo) {
   let carga=geometriaLejana.get(tipo);
   if(!carga){
     carga=import('three/addons/loaders/GLTFLoader.js').then(async({GLTFLoader})=>{

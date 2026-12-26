@@ -115,8 +115,11 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
   // Horizonte lateral: a ras de suelo también se reconoce el lugar detrás de las puertas.
   // Los bordes oscuros enmarcan la entrada, dejando el centro libre para las siluetas enemigas.
   for(const lado of [-1,1]){
+    // Deja el encuadre de la marquesina y del mástil a los modelos de guardia.
+    if(lado<0 && (mapa.id==='gasolinera'||mapa.id==='emisora'))continue;
     const xx=lado<0?-7:w+7;
     for(const [j,zz] of [h*.27,h*.75].entries()){
+      if(mapa.id==='muelle' && lado===1 && j===1)continue;
       const alto=2.4+j*.65;
       pieza(xx,alto/2,zz,2.4,alto,4.4,0x414d5c);
       pieza(xx,alto+.11,zz,2.56,.22,4.56,0x798384);
@@ -141,6 +144,31 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
       }else{
         pieza(xx,y+.43,zz,1.20,.85,1.8,0x687a79);
         for(const d of [-.56,-.19,.18,.55])pieza(xx-lado*.61,y+.43,zz+d,.04,.5,.12,claro);
+      }
+    }
+  }
+
+  // Tendido exterior y faroles de acceso, siempre fuera de la zona transitada.
+  if(['emisora','gasolinera','muelle','hospital'].includes(mapa.id))for(const e of mapa.entradas){
+    const oeste=e.lado==='oeste', norte=e.lado==='norte';
+    const horizontal=norte||e.lado==='sur';
+    const l=oeste||norte?-1:1;
+    const fondo=horizontal?h:w;
+    const pt=(a:number,b:number,c:number):[number,number,number]=>{
+      const v=(l<0?0:fondo)+c*l;
+      return horizontal?[a,b,v]:[v,b,a];
+    };
+    for(const d of [-1,1]){
+      const u=(e.desde+e.hasta+1)*.5+d*4.85;
+      pieza(...pt(u,2.1,1.45),.17,4.2,.17,sombra);
+      viga(...pt(u,4.15,1.45),...pt(u-d*.38,4.53,.39),.105,metal);
+      pieza(...pt(u-d*.38,4.55,.39),.57,.14,.53,sombra);
+      pieza(...pt(u-d*.38,4.455,.39),.47,.085,.45,0xffbb60,true);
+      for(const y of [.51,.83,1.15])pieza(...pt(u,y,1.45),.19,.13,.19,0xe68c43);
+      pieza(...pt(u+d*7.7,2.05,2.99),.14,4.1,.14,sombra);
+      for(let j=0;j<7;j++){
+        const q=(i:number)=>pt(u+d*1.1*i,4.05-.97*Math.sin(i*Math.PI/7),1.45+.22*i);
+        viga(...q(j),...q(j+1),.033,sombra);
       }
     }
   }
@@ -190,6 +218,8 @@ export function crearAmbiente(world: THREE.Group, mapa: MapDef) {
   grupo.add(aire);
   world.add(grupo);
   return {
+    // Al alejarse la cámara, la niebla deja visibles puntas sueltas de las torres.
+    vistaTactica(activa: boolean) { grupo.visible = !activa; },
     update(dt: number) { reloj.value=(reloj.value+Math.min(.1,Math.max(0,dt))*(nieve ? .78 : .18))%7; },
     dispose() {
       world.remove(grupo);

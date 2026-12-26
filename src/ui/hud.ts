@@ -1,3 +1,5 @@
+import {AYUDA_FUERTE,PanelFuerte} from './fuerte';
+import {ORDEN_FUERTE,TECLAS_FUERTE,frente} from '../sim/fuerte';
 // Interfaz HTML superpuesta: vida de la radio, chatarra, oleada, piezas, controles y pantallas.
 import type { GameConfig, PieceKind, UpgradeId, WeaponKind } from '../config';
 import type { BuildBlock, GameState, PlayerState } from '../sim/types';
@@ -18,6 +20,7 @@ const setText = (node: HTMLElement, value: string) => {
 };
 
 const pieceAction: Record<PieceKind | 'baliza', string> = {
+  mina: 'Se activa al detectar un zombi cercano',
   baliza: '1 carga · desvía hasta 3 comunes a 5 casillas',
   barricada: 'Bloquea el paso', pinchos: 'Hacen más daño si el zombi aún lleva pegamento',
   ralentizador: 'Frena al pisarlo. Coloca pinchos después para aprovechar el pegamento', torreta: 'Dispara sola',
@@ -53,6 +56,8 @@ export class Hud {
   private brief: {wave: number; players: number; value: ReturnType<typeof waveBrief>} | null = null;
   private netMarkup: string | null = null;
   /** Se llama al pulsar una carta de mejora con el ratón. */
+  private datosFuerte:PanelFuerte;
+  onEquipo?:(tecla:string)=>void;
   onPick?: (id: UpgradeId) => void;
   onToggleView?: () => void;
   onDismantle?: () => void;
@@ -69,7 +74,7 @@ export class Hud {
     root.innerHTML = `
       <div class="readout panel">
         <div class="brand"><span>ÚLTIMA SEÑAL</span><small id="freq">TX 98.6 MHz</small></div>
-        <div class="row"><span class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
+        <div class="row"><span id="objetivoHud" class="label glyph-label">${icon('radio')} Radio</span><b id="hpTxt"></b></div>
         <div class="bar" id="hpBar" role="meter" aria-label="Integridad de la radio" aria-valuemin="0"><i id="hpFill"></i></div>
         <div class="row"><span class="label glyph-label">${icon('chatarra')} Chatarra</span><b class="scrap" id="scrap"></b></div>
         <div class="row"><span class="label glyph-label">${icon('oleada')} Oleada</span><b id="wave"></b></div>
@@ -137,13 +142,29 @@ export class Hud {
       // Activar el botón con Enter no debe marcar al jugador como listo.
       if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
     });
+    this.datosFuerte=new PanelFuerte(root);
+    this.barra(cfg);
+    this.el.toolbar.addEventListener('click',ev=>{
+      const slot=(ev.target as Element).closest<HTMLElement>('[data-tecla]');
+      if(slot?.dataset.tecla)this.onEquipo?.(slot.dataset.tecla);
+    });
+  }
+
+  private figura(k:string,cfg:GameConfig){
+    if(cfg.fuerte&&ORDEN_FUERTE.some(e=>e===k))return `<img alt="" src="${import.meta.env.BASE_URL}equipo/${k}.png" draggable="false">`;
+    return icon(k==='desmontar'?'reparacion':k as Parameters<typeof icon>[0]);
+  }
+  private barra(cfg:GameConfig){
+    this.el.screen.parentElement?.classList.toggle('fortaleza',cfg.fuerte);
+    delete this.el.kitIcon.dataset.kind;
     const short = (n: string) => n.replace('Trampa de ralentización', 'Ralentizador');
-    this.el.toolbar.innerHTML = SLOTS.map((k, i) => {
-      const isW = (WEAPON_ORDER as string[]).includes(k);
+    this.el.toolbar.innerHTML = (cfg.fuerte?ORDEN_FUERTE:SLOTS).map((k, i) => {
+      const isW = k in cfg.armas;
+      const tecla=cfg.fuerte?TECLAS_FUERTE[i]:String(i+1);
       const name = isW ? cfg.armas[k as WeaponKind].nombre : short(cfg.piezas[k as PieceKind].nombre);
       const cost = isW ? '' : String(cfg.piezas[k as PieceKind].coste);
       const budget = isW ? '' : `<span class="budget-badge" aria-hidden="true"></span><span class="budget-lock" aria-hidden="true">${icon('candado')}</span><span class="budget-label"></span>`;
-      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}"><span class="key">${i + 1}</span>${budget}<div class="slot-figure">${icon(k)}</div><div class="name">${name}</div><div class="cost"><span class="cost-icon">${icon(isW ? 'municion' : 'chatarra')}</span><span class="cost-value">${cost}</span><span class="cost-unit">${isW ? ' de munición' : ' de chatarra'}</span></div></div>`;
+      return `<div class="slot ${isW ? 'weapon' : ''}" data-k="${k}" data-tecla="${tecla}" role="button" aria-label="${name}"><span class="key">${tecla.toUpperCase()}</span>${budget}<div class="slot-figure">${this.figura(k,cfg)}</div><div class="name">${name}</div><div class="cost"><span class="cost-icon">${icon(isW ? 'municion' : 'chatarra')}</span><span class="cost-value">${cost}</span><span class="cost-unit">${isW ? ' de munición' : ' de chatarra'}</span></div></div>`;
     }).join('');
   }
 
@@ -151,12 +172,24 @@ export class Hud {
   private campaignHelp?: string;
 
   setMissionConfig(cfg: GameConfig, challenge?: { lane: 'norte' | 'sur' }) {
+    delete this.el.viewSwitch.dataset.view;
+    this.datosFuerte.reset();
+    this.barra(cfg);
+    this.offerKey='';
+    this.el.offer.classList.add('hidden');
+    this.el.help.classList.add('hidden');
+    this.campaignHelp ??= this.el.help.innerHTML;
+    this.el.help.innerHTML=cfg.fuerte?AYUDA_FUERTE:this.campaignHelp;
+    const marca=document.querySelector<HTMLElement>('.readout .brand span')!;
+    marca.textContent=cfg.fuerte?'LA ÚLTIMA HORDA':'ÚLTIMA SEÑAL';
+    this.el.hpBar.setAttribute('aria-label',cfg.fuerte?'Integridad del fuerte':'Integridad de la radio');
+    document.getElementById('objetivoHud')!.innerHTML=cfg.fuerte?icon('escudo')+' Fuerte':icon('radio')+' Radio';
     if (import.meta.env.DEV) {
       this.challenge = challenge;
       this.campaignHelp ??= this.el.help.innerHTML;
       this.el.help.innerHTML = challenge
         ? '<h4 id="helpTitle">Intercepta el salto</h4><p>En preparación: elige la barricada (4) y colócala con clic en la marca. B arma la bobina del carril por 20 de chatarra. Enter inicia el intento.</p><p>Durante el aviso, apunta al Rebotador y dispara con la pistola. La bobina, si la armaste, espera al corredor en vuelo.</p><kbd>C</kbd> cambiar vista · <kbd>P</kbd> pausa · <kbd>H</kbd> cerrar ayuda'
-        : this.campaignHelp;
+        : cfg.fuerte?AYUDA_FUERTE:this.campaignHelp;
       this.el.help.classList.add('hidden');
       for (const id of ['wave', 'hpTxt', 'kills']) this.el[id].closest('.row')?.classList.toggle('hidden', !!challenge);
       for (const id of ['hpBar','kit']) this.el[id].classList.toggle('hidden', !!challenge);
@@ -165,7 +198,7 @@ export class Hud {
       }
     }
     const guide = this.el.help.querySelector<HTMLElement>('[data-patio-guide]');
-    if (guide) guide.hidden = !cfg.patio;
+    if (guide) guide.hidden = !cfg.patio||cfg.fuerte;
     this.cfg = cfg;
     this.brief = null;
   }
@@ -182,6 +215,7 @@ export class Hud {
       toggle.textContent = fps ? 'Vista FPS · C: táctica' : 'Vista táctica · C: primera persona';
       toggle.setAttribute('aria-label', fps ? 'Cambiar a vista táctica (C)' : 'Cambiar a primera persona (C)');
     }
+    if(this.cfg.fuerte)toggle.textContent=fps?'Vista táctica · C':'Primera persona · C';
     this.el.cross.classList.toggle('hidden', !(fps && inGame));
     this.el.lockhint.classList.toggle('hidden', !(fps && inGame && !locked && !this.offerKey));
   }
@@ -195,7 +229,8 @@ export class Hud {
     this.el.help.classList.toggle('hidden');
   }
 
-  update(s: GameState, active: WeaponKind | PieceKind | 'desmontar', me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0) {
+  update(s: GameState, active: WeaponKind | PieceKind | 'desmontar', me: PlayerState | undefined, dt: number, viewYaw = me?.aim ?? 0, pistaTrampa = '',top=false) {
+    this.datosFuerte.update(this.cfg,s,me,viewYaw,top);
     this.playingState = fieldState(s.phase, !!s.offer?.length);
     this.reflectState();
     const hp = Math.max(0, s.radioHp);
@@ -209,7 +244,7 @@ export class Hud {
     const usingWeapon = active in this.cfg.armas;
     if (this.el.kitIcon.dataset.kind !== active) {
       this.el.kitIcon.dataset.kind = active;
-      this.el.kitIcon.innerHTML = icon(active === 'desmontar' ? 'reparacion' : active);
+      this.el.kitIcon.innerHTML = this.figura(active,this.cfg);
     }
     this.el.dismantleSwitch.setAttribute('aria-pressed', String(active === 'desmontar'));
     if (active === 'desmontar') {
@@ -219,7 +254,11 @@ export class Hud {
     } else {
       if (usingWeapon) setText(this.el.kitMode, 'ARMA EQUIPADA');
       setText(this.el.kitName, usingWeapon ? this.cfg.armas[active as WeaponKind].nombre : this.cfg.piezas[active as PieceKind].nombre);
-      const info = equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo);
+      let info = equipmentLine(this.cfg, active, s.scrap, s.upgrades, me?.ammo);
+      if(this.cfg.fuerte){
+        if(active==='metralleta'&&me?.recarga)info='Recargando · '+me.recarga.toFixed(1)+' s';
+        if(active==='granada'&&me?.ammo.granada)info=me.ammo.granada+' disponibles · Clic para lanzar';
+      }
       setText(this.el.kitInfo, usingWeapon ? info : pieceAction[active as PieceKind] + ' · ' + info);
     }
     this.el.hpBar.setAttribute('aria-valuenow', String(Math.ceil(hp)));
@@ -227,7 +266,7 @@ export class Hud {
     this.el.hpTxt.textContent = `${Math.ceil(hp)} / ${s.radioMax}`;
     this.el.hpFill.style.width = `${frac * 100}%`;
     this.el.hpBar.classList.toggle('low', frac < 0.35);
-    this.el.freq.textContent = frac > 0.5 ? 'TX 98.6 MHz' : frac > 0.2 ? 'TX 98.6 · INESTABLE' : 'TX ··· SEÑAL DÉBIL';
+    this.el.freq.textContent = this.cfg.fuerte ? (frac<=.2?'¡ALERTA!':this.cfg.mapa.nombre) : frac > 0.5 ? 'TX 98.6 MHz' : frac > 0.2 ? 'TX 98.6 · INESTABLE' : 'TX ··· SEÑAL DÉBIL';
     if (s.scrap !== this.lastScrap) {
       this.el.scrap.textContent = String(s.scrap);
       if (s.scrap < this.lastScrap) {
@@ -261,16 +300,27 @@ export class Hud {
       const forecast = this.brief.value;
       // Reutiliza el espacio del consejo; no tapa la mira ni compite con una carta.
       const combo = !s.offer?.length && (active === 'pinchos' || active === 'ralentizador');
-      const tip = combo ? 'Hacia la radio: ralentizador primero, pinchos después.' : forecast.tip;
+      const inicio = !this.cfg.fuerte && this.cfg.patio && s.wave === 0 && !Object.keys(s.pieces).length &&
+        (active === 'pistola' || active === 'escopeta' || active === 'bazuca');
+      const tip = combo ? pistaTrampa || 'Entrada → ralentizador → pinchos → radio.'
+        : inicio ? 'C · Mira las rutas. Prueba ralentizador y pinchos seguidos.' : forecast.tip;
       phaseMarkup = `<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>Oleada ${s.wave + 1}${next} · ${forecast.total} zombis · ${forecast.title}</small><small class="assault-tip">${tip}</small><small>4–7: elegir pieza · clic: colocar${who} · ${ready ? 'listo' : 'Enter: listo'}</small>`;
     } else if (s.phase === 'oleada') {
       const left = s.zombies.length + s.spawnQueue.length;
       ph.className = `phase panel wave${(s.wave + 1) % this.cfg.oleadas.jefeCada === 0 ? ' boss' : ''}`;
-      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>Defiende la radio · Quedan ${left} zombis</small>`;
+      phaseMarkup = `<div class="big">OLEADA ${s.wave + 1}${waveTag(this.cfg, s.wave + 1)}</div><small>${this.cfg.fuerte?'Protege el fuerte':'Defiende la radio'} · Quedan ${left} zombis</small>`;
     } else {
       ph.className = 'phase panel hidden';
     }
 
+    if(this.cfg.fuerte && s.phase==='preparacion'){
+      const lado=frente(this.cfg.mapa,s.wave,0,1);
+      const pronostico=this.brief!.value;
+      const consejo=active==='mina'?'Detecta en el círculo verde · Explota hasta el amarillo':
+        active==='granada'?'Apunta al suelo y pulsa para lanzar':pistaTrampa||pronostico.tip;
+      const listos=s.players.length>1?' · '+s.ready.length+'/'+s.players.length+' listos':'';
+      phaseMarkup=`<div class="big">PREPARACIÓN ${fmt(s.phaseTimer)}</div><small>${pronostico.title} · ${pronostico.total} por atacar</small><small class="assault-tip">${consejo}</small><small>${lado.toUpperCase()} · ${s.ready.includes(me?.slot??-1)?'Listo':'Enter para empezar'}${listos}</small>`;
+    }
     if (phaseMarkup !== this.phaseMarkup) {
       this.phaseMarkup = phaseMarkup;
       ph.innerHTML = phaseMarkup;
@@ -314,8 +364,8 @@ export class Hud {
           .map((id, i) => {
             const d = this.cfg.mejoras[id];
             const lv = s.upgrades[id] ?? 0;
-            const pips = d.max > 1 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
-            return `<button type="button" class="upg" data-id="${id}" aria-keyshortcuts="${OFFER_KEYS[i]}"><span class="key">${OFFER_KEYS[i]}</span><span class="upgrade-figure">${icon(upgradeIcons[id])}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">Nivel ${Math.min(lv + 1, d.max)} / ${d.max}</span>${pips}</button>`;
+            const pips = d.max > 1 && d.max<10 ? `<div class="pips">${Array.from({ length: d.max }, (_, j) => `<i class="${j < lv ? 'on' : j === lv ? 'next' : ''}"></i>`).join('')}</div>` : '';
+            return `<button type="button" class="upg" data-id="${id}" aria-keyshortcuts="${OFFER_KEYS[i]}"><span class="key">${OFFER_KEYS[i]}</span><span class="upgrade-figure">${icon(upgradeIcons[id])}</span><b>${d.nombre}</b><small>${d.descripcion}</small><span class="upgrade-step">${d.max>9?'Inmediata':'Nivel '+Math.min(lv+1,d.max)+' / '+d.max}</span>${pips}</button>`;
           })
           .join('')}</div><div class="offer-note">Si nadie elige, se aplica la primera al empezar la oleada.</div>`;
         for (const b of o.querySelectorAll<HTMLElement>('.upg')) b.addEventListener('click', () => this.onPick?.(b.dataset.id as UpgradeId));
@@ -406,15 +456,16 @@ export class Hud {
     const title = card.querySelector('h1');
     if (title) { title.id = 'modal-title'; card.setAttribute('aria-labelledby', title.id); }
     if (card.querySelector('#local')) {
-      card.classList.add('mission-menu');
+      if(!card.classList.contains('fort-menu'))card.classList.add('mission-menu');
       card.querySelector('#code')?.setAttribute('aria-label', 'Código de sala de cinco caracteres');
       card.querySelector('#msg')?.setAttribute('role', 'status');
       for (const choice of card.querySelectorAll<HTMLButtonElement>('.mapcard, .lvl')) {
         choice.setAttribute('aria-pressed', String(choice.classList.contains('on')));
         if ((map && choice.dataset.map === map) || (level && choice.dataset.lvl === level)) choice.focus({ preventScroll: true });
       }
-      mountRankingMenu(card);
-      mountSettings(card);
+      const extras=card.querySelector<HTMLElement>('.complementos')??card;
+      mountSettings(extras);
+      if(!card.classList.contains('fort-menu'))mountRankingMenu(extras);
     } else if (card.querySelector('#again')) {
       card.classList.add('mission-result');
       card.querySelector<HTMLButtonElement>('#again')?.focus({ preventScroll: true });

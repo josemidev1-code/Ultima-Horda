@@ -55,7 +55,8 @@ function known(v: unknown, choices: object): v is string {
 }
 function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint['state'] {
   const s=obj(raw);
-  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion','ensayoRebote alijo');
+  keys(s,'time phase phaseTimer wave scrap radioHp radioMax upgrades offer ready players zombies rockets pieces spawnQueue spawnTimer nextZombieId rng kills gridVersion','ensayoRebote alijo fuerte');
+  requireValue(cfg.fuerte===Object.hasOwn(s,'fuerte'));
   requireValue(num(s.time,0) && ['preparacion','oleada','victoria','derrota'].includes(String(s.phase)) &&
     num(s.phaseTimer) && int(s.wave,0,cfg.oleadas.total-1) && num(s.scrap,0) && num(s.radioMax,1) && num(s.radioHp,0,s.radioMax) &&
     num(s.spawnTimer) && int(s.nextZombieId,1) && int(s.rng,-2147483648,2147483647) && int(s.kills) && int(s.gridVersion));
@@ -70,7 +71,9 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
   const position=(p: Obj) => num(p.x,-2,cfg.mapa.ancho+2) && num(p.y,-2,cfg.mapa.alto+2);
   const names=new Set<string>(), slots=new Set<number>(), ids=new Set<number>();
   for(const rawPlayer of list(s.players,2)){
-    const p=obj(rawPlayer);keys(p,'id slot x y aim cooldown weapon ammo');
+    const p=obj(rawPlayer);keys(p,'id slot x y aim cooldown weapon ammo','recarga');
+    requireValue((p.recarga===undefined||cfg.fuerte&&num(p.recarga,0,2)) &&
+      (cfg.fuerte?p.weapon!=='pistola':p.weapon!=='metralleta'&&p.weapon!=='granada'));
     requireValue(typeof p.id==='string' && p.id.length>0 && p.id.length<=128 && !names.has(p.id) &&
       int(p.slot,0,1) && !slots.has(p.slot) && position(p) && num(p.aim) && num(p.cooldown) && known(p.weapon,cfg.armas));
     slots.add(p.slot);names.add(p.id);
@@ -81,6 +84,19 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
     requireValue(int(id,1,(s.nextZombieId as number)-1)&&!ids.has(id));
     ids.add(id);
   };
+  if(cfg.fuerte){
+    const h=obj(s.fuerte);
+    keys(h,'granadas racha mejor margen premios jefe carga aturdido reposo interrumpido estallidos');
+    for(const k of ['racha','mejor','premios','interrumpido','estallidos'])requireValue(int(h[k]));
+    for(const k of ['margen','carga','aturdido','reposo'])requireValue(num(h[k],0,10));
+    requireValue(int(h.jefe,-1,(s.nextZombieId as number)-1)&&
+      (h.jefe<=0||list(s.zombies,4096).some(z=>obj(z).id===h.jefe&&obj(z).kind==='bruto')));
+    for(const rawGrenade of list(h.granadas,24)){
+      const g=obj(rawGrenade);keys(g,'id x y tx ty restante vuelo');registerId(g.id);
+      requireValue(position(g)&&num(g.tx,0,cfg.mapa.ancho)&&num(g.ty,0,cfg.mapa.alto)&&
+        num(g.vuelo,.1,2)&&num(g.restante,0,g.vuelo));
+    }
+  }
   const pieces=obj(s.pieces), area=cfg.mapa.ancho*cfg.mapa.alto;
   for(const rawZombie of list(s.zombies,4096)){
     const z=obj(rawZombie);keys(z,'id kind x y hp maxHp attackCd mode slowed slowTimer heading','selfDestruct lanzamientoUsado windup');
@@ -113,7 +129,7 @@ function validateState(raw: unknown, cfg: GameConfig): asserts raw is Checkpoint
         (b.fase==='pulso'&&int(b.ticks,0,89)||b.fase==='agotada'&&b.ticks===90&&!activos.length)&&
         activos.every(id=>int(id,1,(s.nextZombieId as number)-1))&&new Set(activos).size===activos.length);
     }
-    requireValue(int(Number(cell),0,area-1) && String(Number(cell))===cell && known(p.kind,cfg.piezas) && (cfg.patio||p.kind!=='baliza') && num(p.hp,0) &&
+    requireValue(int(Number(cell),0,area-1) && String(Number(cell))===cell && known(p.kind,cfg.piezas) && (cfg.fuerte||p.kind!=='mina') && (cfg.patio&&!cfg.fuerte||p.kind!=='baliza') && num(p.hp,0) &&
       int(p.owner,0,1) && (p.builderId===undefined || (typeof p.builderId==='string' && p.builderId.length>0 && p.builderId.length<=128)) && (p.cd===undefined||num(p.cd)) && (p.aim===undefined||num(p.aim)));
   }
   requireValue(list(s.spawnQueue,4096).every(kind=>known(kind,cfg.zombis)&&(cfg.patio||kind!=='lanzador')));

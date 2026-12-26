@@ -1,6 +1,6 @@
 // Mapas y niveles de dificultad. Cada combinación genera su propia configuración de juego,
 // así las reglas (src/sim) no saben nada de mapas: solo leen cfg.mapa y los números ya ajustados.
-import { CONFIG, type GameConfig, type MapDef } from './config';
+import { CONFIG, FUERTE, type GameConfig, type MapDef } from './config';
 
 const patioBase = CONFIG.mapa;
 export const PATIO_CORRIMIENTO = 3;
@@ -162,5 +162,57 @@ export function buildConfig(mapId: string, nivel: number, activarPatio = true): 
   cfg.economia.chatarraInicial = Math.round(cfg.economia.chatarraInicial * lv.chatarra);
   cfg.economia.bonusOleada = Math.round(cfg.economia.bonusOleada * lv.chatarra);
   cfg.tiempos.entreOleadas = lv.entreOleadas;
+  return cfg;
+}
+
+/** Una guarnición central de 10×10, cuatro torres y puertas de dos casillas. */
+export const NOMBRES_FUERTE:Record<string,{nombre:string; marca:string; pista:string}> = {
+  emisora:{nombre:'Bastión del Rayo', marca:'Torretas rápidas', pista:'Dos puertas enfrentadas. Las torretas disparan un 16 % más a menudo.'},
+  gasolinera:{nombre:'Cañón de Cobre', marca:'Minas de gran alcance', pista:'Vigila la carretera del norte. Las minas ganan media casilla de radio.'},
+  muelle:{nombre:'Puerto Escarcha', marca:'Hielo duradero', pista:'Dos curvas entre contenedores. El freno dura 0,75 s más.'},
+  hospital:{nombre:'San Telmo', marca:'Reparación entre oleadas', pista:'Cuatro accesos. Recupera hasta 35 de integridad después de cada oleada.'},
+};
+
+export function torresFuerte(m:MapDef) {
+  const x=m.radio.x+1, y=m.radio.y+1;
+  return [-5,4].flatMap(dx=>[-5,4].map(dy=>({x:x+dx,y:y+dy,ancho:1,alto:1})));
+}
+export function configFuerte(id:string, nivel:number): GameConfig {
+  const cfg=buildConfig(id,nivel);
+  const m=cfg.mapa, mapa=m.id, lv=NIVELES[cfg.nivel-1];
+  cfg.fuerte=true;
+  // El fuerte también admite avisos de ataque y saltos, en sus cuatro mapas.
+  cfg.patio=true;
+  m.nombre=NOMBRES_FUERTE[mapa].nombre;m.descripcion=NOMBRES_FUERTE[mapa].pista;
+  const planos:Record<string,number[][]>={
+    emisora:[[5,6,3,2],[6,20,2,3],[22,7,2,3],[22,20,3,2],[12,4,5,1],[13,24,4,1]],
+    gasolinera:[[6,5,3,2],[23,5,3,2],[5,18,3,2],[24,18,3,2],[9,9,1,2],[22,9,1,2],[13,21,6,1]],
+    muelle:[[4,3,2,9],[10,3,2,7],[22,14,2,7],[28,12,2,9],[12,3,6,2],[16,19,6,2],[3,15,3,2],[28,7,3,2]],
+    hospital:[[5,8,4,5],[21,5,4,3],[5,17,4,5],[21,22,4,3],[10,5,2,2],[18,23,2,2],[23,16,2,1]],
+  };
+  m.obstaculos=[...planos[mapa].map(([x,y,ancho,alto])=>({x,y,ancho,alto})),...torresFuerte(m)];
+  cfg.radio.vida=FUERTE.vida;
+  cfg.tiempos.preparacionInicial=FUERTE.preparacion;
+  cfg.tiempos.entreOleadas=FUERTE.pausa+(2-cfg.nivel)*3;
+  cfg.economia.chatarraInicial=Math.round(FUERTE.chatarra*lv.chatarra);
+  cfg.economia.bonusOleada=Math.round(FUERTE.bonus*lv.chatarra);
+  cfg.piezas.torreta.coste=85;
+  if(mapa==='muelle')cfg.piezas.ralentizador.duracionLento+=FUERTE.bonusMuelle;
+  if(mapa==='emisora')cfg.piezas.torreta.torreta!.cadencia/=1+FUERTE.bonusPatio;
+  cfg.armas.escopeta.dano=15;
+  cfg.armas.escopeta.cadencia=.63;
+  cfg.armas.escopeta.alcance=10;
+  cfg.armas.bazuca.dano=206;
+  cfg.armas.bazuca.radioExplosion=2.65;
+  cfg.armas.bazuca.velocidadProyectil=17;
+  cfg.oleadas.total=FUERTE.oleadas.length;
+  cfg.oleadas.primeras=FUERTE.oleadas.map(w=>({
+    grupos:(['comun','corredor','bruto','hinchado','lanzador'] as const).map((tipo,i)=>({
+      tipo,cantidad:Math.round(w[i]*lv.cantidad)
+    })).filter(g=>g.cantidad>0), intervalo:w[5],
+  }));
+  cfg.mejoras.antena={...cfg.mejoras.antena,nombre:'Corazón de acero',descripcion:'+100 de integridad máxima y actual del fuerte.'};
+  cfg.mejoras.reparacion.descripcion='Repara hasta 150 puntos del fuerte.';
+  cfg.mejoras.cartuchera.descripcion='Más granadas, cartuchos y cohetes ahora y entre oleadas.';
   return cfg;
 }

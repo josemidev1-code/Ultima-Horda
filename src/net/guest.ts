@@ -8,7 +8,7 @@ import type {Carril,FotoDirector} from '../dev/reboteDirector';
 import type { MsgAdios,FabricaReto } from './protocol';
 import { SnapshotBuffer } from './interpolation';
 import { Game, resolveCircle } from '../sim/game';
-import { buildConfig } from '../maps';
+import { buildConfig, configFuerte } from '../maps';
 import type { BuildBlock, Command, GameEvent, PlayerInput } from '../sim/types';
 import type { Session } from './session';
 import { PATIO_WIRE, INPUT_HZ, TIMEOUT_S, unpackState, type MsgCmdResult, type MsgSnap, type MsgWelcome } from './protocol';
@@ -146,7 +146,7 @@ export class GuestSession implements Session {
         if(fabrica){g.game=new Game(fabrica.config());g.carril=m.carril;}
         else if (m.mapa) {
           // Un host con variante desactivada conserva el plano base, no solo el catálogo.
-          const cfg = buildConfig(m.mapa, m.nivel ?? 2, m.patio === true);
+          const cfg = m.fuerte===true ? configFuerte(m.mapa,m.nivel??1) : buildConfig(m.mapa, m.nivel ?? 2, m.patio === true);
           g.game = new Game(cfg);
         }
         g.game.state.players = [];
@@ -171,7 +171,7 @@ export class GuestSession implements Session {
           reject(new Error('no-encontrada'));
           return;
         }
-        transport.send('hola', { from: myId,patioWire:PATIO_WIRE,...(fabrica?{modo:fabrica.modo}:{}) });
+        transport.send('hola', { from: myId,fuerteWire:1,patioWire:PATIO_WIRE,...(fabrica?{modo:fabrica.modo}:{}) });
       };
       const timer = setInterval(hello, 700);
       hello();

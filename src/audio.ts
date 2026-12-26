@@ -144,7 +144,16 @@ export class Sfx {
   // ---------- Sonidos del juego ----------
 
   shot(w: WeaponKind, v: number) {
-    if (w === 'pistola') {
+    if(w==='metralleta'){
+      // Ataque breve: la siguiente bala nunca tapa la confirmación de impacto.
+      this.burst(.39*v,.069,'bandpass',2240,.8,0,870);
+      this.tone(.31*v,'triangle',217+Math.random()*22,56,.082);
+      this.burst(.105*v,.027,'highpass',3240,1,.039);
+    }else if(w==='granada'){
+      this.burst(.25*v,.175,'bandpass',985,.75,0,282);
+      this.tone(.14*v,'triangle',1085,820,.045);
+      this.tone(.09*v,'sine',1750,1319,.08,.037);
+    }else if (w === 'pistola') {
       this.burst(0.5 * v, 0.09, 'bandpass', 2200, 0.8);
       this.tone(0.25 * v, 'square', 320, 90, 0.06);
     } else if (w === 'escopeta') {
@@ -229,6 +238,42 @@ export class Sfx {
           place({ x: ev.x1, y: ev.y1 });
           this.burst(0.25 * this.att({ x: ev.x1, y: ev.y1 }, me), 0.05, 'highpass', 1800, 1);
           this.tone(0.12 * this.att({ x: ev.x1, y: ev.y1 }, me), 'square', 900, 300, 0.04);
+          break;
+        case 'recarga':
+          if(ev.slot===mySlot){
+            this.burst(.24,.062,'highpass',ev.fin?3300:1980);
+            this.burst(.19,.043,'bandpass',ev.fin?1480:840,1,.051);
+            this.tone(.12,'triangle',ev.fin?510:280,ev.fin?887:146,.084,.013);
+          }
+          break;
+        case 'minaArmada':
+          place(ev);
+          for(let i=0;i<2;i++)this.tone(.17*this.att(ev,me),'sine',880+i*220,880+i*220,.11,i*.085);
+          break;
+        case 'explosivo':
+          prioridadMusical=Math.max(prioridadMusical,.37);
+          place(ev);
+          if(ev.origen==='racimo')this.burst(.4*this.att(ev,me),.38,'lowpass',1180,.7,0,200);
+          else{
+            this.explosion(this.att(ev,me)*(ev.origen==='farero'?1.2:.81));
+            if(ev.origen==='mina')this.tone(.21*this.att(ev,me),'sawtooth',495,77,.18);
+          }
+          break;
+        case 'racha':
+          [659,830,988,1318].forEach((n,i)=>this.tone(.18,'triangle',n*.95,n,.21,i*.056));
+          break;
+        case 'jefe':
+          prioridadMusical=Math.max(prioridadMusical,1.1);place(ev);
+          if(ev.estado==='llega'){
+            this.tone(.27,'sawtooth',91,77,.94,0,.18);
+            this.tone(.21,'sawtooth',135,116,1.13,.05,.22);
+          }else if(ev.estado==='carga'){
+            // El aviso se reconoce incluso de espaldas al Farero.
+            [294,392,523].forEach((n,i)=>this.tone(.3,'triangle',n,n*1.17,.23,i*.205));
+          }else if(ev.estado==='aturdido'){
+            this.burst(.3,.25,'highpass',1800);
+            this.tone(.32,'triangle',1110,286,.42);
+          }else this.tone(.39,'sawtooth',102,36,.67);
           break;
         case 'explosion':
           prioridadMusical = Math.max(prioridadMusical, 0.40);

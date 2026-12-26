@@ -2,6 +2,9 @@ import type { UpgradeId } from '../config';
 
 // Pictogramas vectoriales originales. El color viene de la interfaz; la silueta no depende de él.
 const glyphs = {
+  granada:'<path d="M12 7h8v4l5 4 2 7-5 7H10l-5-7 2-7 5-4Z"/><circle cx="22" cy="6" r="4" class="icon-line icon-bright"/><path d="M7 18h18M10 24h13m-10-10v12m6-12v12" class="icon-line"/>',
+  metralleta:'<path d="M1 9h7V7h11v2h5v2h7v4h-8v2H11l-2 7H4l2-9H1Z"/><circle cx="18" cy="21" r="6"/><path d="M11 12h8m-3 9h4" class="icon-line"/>',
+  mina:'<path d="M3 16 8 11h16l5 5v8l-5 3H8l-5-3ZM12 3h8v6h-8Z"/><path d="M6 17h20M10 22h12" class="icon-line"/>',
   chatarra: '<path d="m3 11 8-7 12 3 6 10-6 10-14 1-7-8Z"/><path d="m8 13 3-3 4 4-2 2 3 4 4-3 1-4 3 4-1 5-6 3-6-3-3-5Z" class="icon-cut"/><path d="M5 18h3m12-8 3 1" class="icon-line"/>',
   residuos: '<path d="M6 10h20l-2 16-2 2H10l-2-2Z"/><path d="M4 6h8V3h8v3h8v3H4Z"/><path d="M12 14v9m4-9v9m4-9v9" class="icon-line"/>',
   radio: '<path d="M3 11h26v17H3ZM7 9 23 3l2 2-17 6Z"/><path d="M7 15h11v9H7Zm15 0h3v3h-3Zm0 6h3v3h-3Z" class="icon-cut"/><path d="M9 19h2l2-2 2 4 1-2" class="icon-line icon-bright"/>',
@@ -32,6 +35,7 @@ const glyphs = {
 
 export type IconId = keyof typeof glyphs;
 export const upgradeIcons = {
+  escarcha:'mina',perforante:'metralleta',racimo:'granada',
   barricadas: 'barricada', pinchos: 'pinchos', ralentizador: 'ralentizador',
   antena: 'antena', reparacion: 'reparacion', calibre: 'municion', gatillo: 'rapidez',
   botas: 'botas', chatarrero: 'residuos', cartuchera: 'cartuchera',

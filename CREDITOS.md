@@ -51,3 +51,9 @@ Lona y madera de barricada: geometría original del proyecto, con pliegues, cost
 Chapa, desgaste y facetas de los pinchos: geometría original del proyecto en `makePiece`, sin imágenes ni mallas externas.
 
 - **Patio, lanzador y baliza:** el arnés del lanzador y sus seis animaciones proceden del modelo Rebotador original generado con `scripts/characters/rebotador.py` y `rig.py`; La Llamona se modela en `src/render/balizaPatio.ts` a partir del concepto propio. Sin activos o texturas de terceros.
+
+## Copia de trabajo · Guardia nocturna
+
+- Ilustraciones originales de escenarios, cielo y reparto creadas para este proyecto con ImageGen de OpenAI a partir de la dirección visual del propio juego. Archivos locales `public/guardia.png`, `public/cielos.png` y `public/horda.png`. El último sirve de referencia para el plan de diseño. Se conservan los conceptos en la carpeta Conceptos de la copia local. Uso sujeto a las condiciones de la cuenta que los generó. No se asigna una licencia de terceros.
+- Personajes de la emisora. Las mallas de partida, el esqueleto y las animaciones son los del proyecto en f2fc4b8. El script propio `scripts/characters/guardia.mjs` incorpora a la misma piel los accesorios de común, corredor, bruto, hinchado y lanzador en las dos distancias. No se han importado modelos de Tripo ni material de otros juegos.
+- Emisora, gasolinera, muelle, hospital, pistola y acabados. Geometría y materiales del proyecto generados en los módulos de `src/render` con Three.js. Las copias GLB de las cuatro instalaciones y del instrumento se exportan con `herramientas/exportar-guardia.mjs`.

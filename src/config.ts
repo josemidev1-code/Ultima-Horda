@@ -2,8 +2,8 @@
 // Cambia aquí velocidades, vidas, daños, costes y oleadas sin tocar la lógica.
 
 export type ZombieKind = 'comun' | 'corredor' | 'bruto' | 'hinchado' | 'lanzador';
-export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta' | 'baliza';
-export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca';
+export type PieceKind = 'barricada' | 'pinchos' | 'ralentizador' | 'torreta' | 'baliza' | 'mina';
+export type WeaponKind = 'pistola' | 'escopeta' | 'bazuca' | 'metralleta' | 'granada';
 
 export type Lado = 'oeste' | 'este' | 'norte' | 'sur';
 
@@ -99,7 +99,10 @@ export type UpgradeId =
   | 'chatarrero'
   | 'cartuchera'
   | 'torreta'
-  | 'torretaPlus';
+  | 'torretaPlus'
+  | 'racimo'
+  | 'escarcha'
+  | 'perforante';
 
 export interface UpgradeDef {
   nombre: string;
@@ -119,7 +122,26 @@ export interface WaveDef {
   intervalo: number; // segundos entre apariciones
 }
 
+/** Exclusivo de Defensa del fuerte. Las posiciones viven en maps.ts. */
+export const FUERTE = {
+  mag: 36, recarga: 1.32,
+  velocidadGranada: 14, vueloMinimo: .36, alcanceMinimo: 1.2,
+  armando: .65, retardo: .17, sensor: 1.16, radioMina: 2.45, danoMina: 138,
+  congelar: 2.65, racimo: 52, metralla: 0.65,
+  costeMina: 20, valorRacha: 6, intervaloRacha: 2.65, premioRacha: 10,
+  radioJefe: 3.65, fuerzaJefe: 115, golpeJefe: 52, cargaJefe: 2.25, reposoJefe: 5.2, aturdido: 2,
+  vidaJefe: 920, bonoDuo: .65,
+  reparacionHospital: 35, bonusGasolinera: .5, bonusMuelle: .75, bonusPatio: .16,
+  vida: 500, chatarra: 160, bonus: 48, preparacion: 45, pausa: 23, refuerzo: .06,
+  // Comunes, corredores, brutos, hinchados, lanzadores y tiempo entre apariciones.
+  oleadas: [
+    [18,0,0,0,0,.70], [16,13,0,0,0,.57], [19,12,4,0,0,.58],
+    [20,12,4,5,2,.52], [23,15,6,6,2,.50],
+  ],
+} as const;
+
 export const CONFIG = {
+  fuerte: false,
   patio: false, // solo buildConfig activa la vertical de campaña
   mapa: {
     id: 'emisora',
@@ -163,6 +185,14 @@ export const CONFIG = {
   },
 
   armas: {
+    metralleta: {
+      nombre:'Metralleta', dano:15, cadencia:.095, alcance:19, perdigones:1,
+      dispersion:0, municionInicial:FUERTE.mag, municionPorOleada:0, radioExplosion:0, velocidadProyectil:0,
+    },
+    granada: {
+      nombre:'Granada', dano:185, cadencia:.60, alcance:14, perdigones:1,
+      dispersion:0, municionInicial:3, municionPorOleada:2, radioExplosion:3.1, velocidadProyectil:FUERTE.velocidadGranada,
+    },
     pistola: {
       nombre: 'Pistola',
       dano: 12,
@@ -270,6 +300,8 @@ export const CONFIG = {
   } as Record<ZombieKind, ZombieStats>,
 
   piezas: {
+    mina: { nombre:'Mina', coste:FUERTE.costeMina, vida:1, bloquea:false, danoPorSegundo:0,
+      factorVelocidad:1, duracionLento:0 },
     baliza: { nombre:'Baliza de desvío', coste:30, vida:1, bloquea:false, danoPorSegundo:0,
       factorVelocidad:1, duracionLento:0 },
     barricada: {
@@ -314,6 +346,9 @@ export const CONFIG = {
 
   /** Mejoras de equipo: al superar cada oleada se ofrecen 3 y el equipo elige una. */
   mejoras: {
+    racimo: { nombre:'Granada de racimo', descripcion:'Tres pequeñas explosiones alrededor de cada granada.',max:1 },
+    escarcha: { nombre:'Minas de hielo', descripcion:'La explosión frena a los zombis durante 2,65 s.',max:1 },
+    perforante: { nombre:'Balas perforantes', descripcion:'La metralleta atraviesa un zombi y daña al siguiente.',max:1 },
     barricadas: { nombre: 'Barricadas de chapa', descripcion: '+40 % de vida en barricadas y torretas, y se reparan todas.', max: 3 },
     pinchos: { nombre: 'Pinchos afilados', descripcion: '+35 % de daño de los pinchos.', max: 3 },
     ralentizador: { nombre: 'Bobinas potentes', descripcion: 'El ralentizador frena más y durante más tiempo.', max: 2 },

@@ -8,7 +8,7 @@ interface Motion {
   shake: number;
 }
 
-const shotWeight: Record<WeaponKind, number> = { pistola: 0.62, escopeta: 1.16, bazuca: 1.65 };
+const shotWeight: Record<WeaponKind, number> = { metralleta: .41,granada:.68,pistola: 0.62, escopeta: 1.16, bazuca: 1.65 };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
 

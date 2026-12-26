@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { type PieceKind } from '../src/config';
-import { MAPAS, buildConfig } from '../src/maps';
+import { MAPAS, buildConfig, PATIO_CORRIMIENTO } from '../src/maps';
 import { Game } from '../src/sim/game';
 import { waveDef } from '../src/sim/waves';
 import { EMBUDO, EXPANSION, makeBot, playLong } from './bot';
@@ -20,7 +20,11 @@ it('reparte exactamente el presupuesto de enemigos en las oleadas generadas de c
 // Plantilla local de cada puerta: eje longitudinal hacia dentro, lateral respecto al centro.
 function defenses(g: Game, expand: boolean): [PieceKind, number, number][] {
   const m = g.cfg.mapa;
-  if (m.id === MAPAS[0].id) return expand ? EXPANSION : EMBUDO;
+  if (m.id === MAPAS[0].id) {
+    // Las plantillas también se usan en las pruebas del patio clásico, sin desplazar.
+    const delta = g.cfg.patio ? PATIO_CORRIMIENTO : 0;
+    return (expand ? EXPANSION : EMBUDO).map(([k,x,y]) => [k,x,y+delta]);
+  }
   const plans = m.entradas.map(e => {
     const cells: [PieceKind, number, number][] = [];
     const put = (kind: PieceKind, depth: number, offset: number) => {
@@ -39,6 +43,20 @@ function defenses(g: Game, expand: boolean): [PieceKind, number, number][] {
   for(let n=0;n<Math.max(...plans.map(p=>p.length));n++) for(const p of plans) if(p[n]) ordered.push(p[n]);
   return ordered;
 }
+
+it('alinea las dos filas del embudo con el centro de cada puerta en ambos patios', () => {
+  for (const patio of [true,false]) for (const expand of [true,false]) {
+    const g = new Game(buildConfig('emisora',2,patio),1);
+    const plan = defenses(g,expand);
+    for (const gate of g.map.gates) {
+      const x = gate.lado === 'oeste' ? 3 : g.map.w-4;
+      for (const y of [gate.y-1,gate.y]) {
+        expect(plan).toContainEqual(['ralentizador',x,y]);
+        expect(plan).toContainEqual(['pinchos',x+(x===3?1:-1),y]);
+      }
+    }
+  }
+});
 
 const study = import.meta.env.VITE_BALANCE_STUDY;
 it.runIf(study === '1' || study === 'patio-60')('estudio reproducible por mapa, estrategia y jugadores', () => {

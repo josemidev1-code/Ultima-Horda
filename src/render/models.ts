@@ -1,3 +1,4 @@
+import {minaFuerte} from './arsenal';
 // Modelos low-poly hechos solo con geometrías básicas de Three.js.
 import { SkeletalActor } from './skeletalActor';
 import * as THREE from 'three';
@@ -73,7 +74,7 @@ export interface ZombieRig {
  * Seis lotes por enemigo: torso, cara, dos brazos y dos piernas.
  * Los pivotes, el destello de daño y la pulsación conservan el contrato de animación.
  */
-export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
+export function makeZombie(kind: ZombieKind, seed = 0, jefe=false): ZombieRig {
   const b=zombieProfiles[kind];
   const tint=new THREE.Color(0xffffff);
   const vary=(Math.sin(seed*12.9898)+1)*.5;
@@ -110,13 +111,14 @@ export function makeZombie(kind: ZombieKind, seed = 0): ZombieRig {
   const legL=leg(1), legR=leg(-1), armL=arm(1), armR=arm(-1);
   const originals:THREE.Object3D[]=[];
   inner.traverse(o=>{if((o as THREE.Mesh).isMesh)originals.push(o);});
-  const skin=new SkeletalActor(kind,inner,paint,originals);
+  const skin=new SkeletalActor(jefe?'farero':kind,inner,paint,originals);
   group.addEventListener('removed',()=>{skin.dispose();paint.dispose();}); skin.load();
   return { group, inner, torso, head, legL, legR, armL, armR, skin, armRest:b.armRest, mats:[paint], belly };
 }
 
 // ---------- Piezas ----------
 export function makePiece(kind: PieceKind|'baliza', materialOverride?: THREE.Material) {
+  if(kind==='mina')return minaFuerte(materialOverride);
   if(kind==='baliza')return crearBalizaPatio(materialOverride);
   const g = new THREE.Group();
   const bo = (name:string, fn:Parameters<typeof batch>[1], glow=false) => batch(name,fn,materialOverride,glow);

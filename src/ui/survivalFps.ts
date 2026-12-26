@@ -3,7 +3,7 @@ import type { YardMap } from '../sim/grid';
 type Point = { x: number; y: number };
 import { BUILD_REACH } from '../sim/game';
 export { BUILD_REACH };
-export const OPENING_PITCH = -0.32;
+export const OPENING_PITCH = -0.245;
 
 /** Nunca convertir en disparo/orden el gesto físico que dio permiso al ratón. */
 export class FirstClickGate {
