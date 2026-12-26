@@ -1,4 +1,28 @@
-# Registro de decisiones de Última Señal
+# Registro de decisiones
+
+## Onda Brava · 26 de diciembre de 2026
+
+| Decisión | Motivo y verificación |
+|---|---|
+| OB-01 · Conservar el juego anterior con una ruta propia. | El rediseño cambia cámara, controles y objetivo. La entrada principal carga el barrio y las rutas clásicas se siguen comprobando en Chrome. |
+| OB-02 · Convertir los discos en decisiones de juego. | Cada tema cambia el combate. Al pedir una casa distinta por disco, el camino más corto deja de resolver las tres noches. Hay una última oportunidad de 45 s tras el combate. |
+| OB-03 · Un solo marcador y hasta ocho puestos en el modo nuevo. | La petición del alumno amplía el alcance de las salas. Se mantienen el dúo y el modo de una persona. La ayuda para apuntar se evalúa por participante. |
+| OB-04 · Simulación independiente y autoridad del anfitrión. | La frecuencia de dibujo no decide el daño. Los números de acción evitan pagos dobles y solo se confirman las órdenes ya aplicadas. Se prueban relevos con mensajes tardíos. |
+| OB-05 · Dar servicio en la red del aula sin exigir cuentas. | La web y WebSocket comparten origen. La escucha predeterminada es local. La dirección privada del centro solo se habilita expresamente. |
+| OB-06 · Una malla articulada por personaje y menos detalle a distancia. | Se reutilizan vértices sin alterar normales ni colores. Se compara la misma escena de máxima concurrencia en dos resoluciones, se repite diez veces y se comprueba la liberación de recursos. |
+| OB-07 · Recompensas estéticas locales. | El aspecto del traje demuestra progreso sin otorgar ventajas en el aula. Se comprueba cada perfil por separado tras recargar. |
+| OB-08 · Dar al barrio el aspecto de una emisora pirata. | Las letras del título, la mascota Púa, los iconos, las portadas y el mapa comparten tinta, papel y colores. Hay rótulos propios en el pueblo. Se probaron 14 pantallas en 30 tamaños, con números de tres cifras. |
+| OB-09 · Dejar que el equipo improvise sin micrófono. | V y el botón central piden ayuda o responden a un compañero. La estrella ofrece una elección cada noche. La plaza cubierta da más puntos. Tras el resultado se puede pedir otra partida. |
+| OB-10 · Conservar el alcance de cada instrumento. | El Bajo funciona mejor adelantándose al segundo círculo. Prolongar el alcance reducía la diferencia entre las armas y abarataba la defensa. Ahora se indica la distancia útil y se explica el repliegue. Los apoyos se cuentan aparte, sin duplicar la puntuación. |
+| OB-11 · Ajustar los descansos sin cambiar la física. | Tras limpiar la calle rápidamente puede adelantarse el trío siguiente. Con la radio por debajo del 75 % y tres o más enemigos se da más tiempo. No se acelera el movimiento de los rivales. |
+| OB-12 · Proteger la vista al pasar bajo el porche. | Las jardineras tenían más fondo que el volumen de colisión. Se ajustaron los volúmenes y la colocación de la cámara. En 180 entradas se pudo abrir la caja. La distancia del marcador se mide siempre hasta la caja. |
+| OB-13 · Dar prioridad al teclado y ratón. | Chrome entrega los cambios de botones simultáneos como movimiento de puntero. Los tres botones funcionan durante una misma ráfaga. En marcos sin permiso de captura se indica cómo arrastrar. La prueba de navegador recorre ambos casos. |
+| OB-14 · Quitar el coste del suavizado a 405p. | Ahorro y el último nivel automático dibujan en una textura sin multimuestreo y la vuelcan al lienzo. Los menús dejan de reducir la calidad automática. Se compararon colores, diez reinicios y 20 cambios de perfil. |
+| OB-15 · Preparar una copia de aula que funcione sin descargar paquetes. | Incluye los archivos compilados, el servidor y la biblioteca ws con su aviso. El ZIP de web estática se comprueba por separado en una subcarpeta. El código fuente no contiene dependencias instaladas ni credenciales. |
+| OB-16 · Enseñar los controles en el orden de uso. | Antes de entregar el primer disco el aviso de Intro podía invitar a empezar la noche a destiempo. Se muestra Tab para buscar discos, se explica el efecto junto a la caja y se indica el botón derecho para atraer zombis. Intro sigue disponible para quien conozca las reglas. La prueba de Chrome recorre ese primer minuto. |
+| OB-17 · Ahorrar descargas al entrar toda la clase. | El servidor comprime el código una vez y envía la variante adecuada. El HTML se consulta siempre. Los archivos con huella y las canciones se reutilizan en el navegador. Se probaron Gzip, la variante sin comprimir, la revalidación y la descarga en frío y tras recargar. |
+
+## Última Señal · Modo clásico
 
 Las entradas documentan elecciones del proyecto y su evidencia. No atribuyen al alumno decisiones no confirmadas.
 

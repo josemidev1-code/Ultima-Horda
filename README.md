@@ -1,4 +1,41 @@
-# Última Señal
+# Onda Brava
+
+Defiende la radio de Vallepino durante tres noches. Explora diez casas de día y trae un disco distinto cada vez. Al anochecer, usa la música, las trampas y tres armas para frenar al Rey del Ruido. Se puede jugar en solitario, en pareja o en grupo de 2 a 8.
+
+## Jugar
+
+En Windows, con la copia instalada, abre el acceso directo **Onda Brava**. Para preparar el proyecto desde el código fuente se necesita Node.js 22.12 o posterior y un navegador compatible con WebGL 2.
+
+```sh
+npm ci
+npm run build
+npm run jugar
+```
+
+El lanzador intenta abrir Chrome en [la dirección local del juego](http://127.0.0.1:43743/onda-brava/). Si ese puerto está en uso, consulta la dirección impresa. Para servir solo en este PC sin abrir pestañas usa `npm run jugar -- --sin-abrir`. El servidor de aula es independiente y utiliza el puerto 43741 por defecto. Para jugar desde otros equipos del centro sigue la [guía de red local](docs/aula-local.md). Una web estática sin configurar el transporte compartido solo conecta ventanas del mismo origen y perfil.
+
+**Primer minuto.** Ve a una casa con WASD. Pulsa E junto a la caja y R para volver. Coloca una defensa con E en un círculo y pulsa Intro. Apunta con el ratón y mantén el clic. Abre H para consultar los controles y F3 para ver el rendimiento.
+
+## Documentación de la entrega
+
+- [Diseño de una página](docs/diseno-onda-brava.md) y [guion de defensa](docs/defensa-onda-brava.md).
+- [Pruebas reproducibles](docs/pruebas-onda.md) y [autoevaluación](docs/autoevaluacion-onda.md).
+- [Decisiones](docs/decisiones.md), [trabajo con IA](docs/ia-onda-brava.md) y [créditos](CREDITOS.md).
+- [Referentes de diseño y preguntas para una prueba en clase](docs/referentes-onda.md).
+
+**Jugad en equipo.** El clic derecho activa la bocina y el botón central pide ayuda o responde a un compañero. La rueda cambia de arma. Cada noche una estrella aparece durante diez segundos. Si alguien sale a por ella y otro cubre la plaza, todos ganan 800 puntos y los zombis salen volando. Al terminar, los invitados pueden pedir otra partida. El anfitrión decide si se repite.
+
+## Preparar una copia para clase
+
+Después de compilar, con Python 3, `python3 herramientas/entrega.py ../Entrega` prepara tres archivos ZIP en una carpeta nueva. En Windows se puede usar `py -3` en lugar de `python3`. Revisa la configuración local antes de generar la copia destinada a terceros.
+
+- **Aula** incluye el servidor y las bibliotecas necesarias para trabajar sin descargar nada durante la clase. Sigue el LEEME del paquete.
+- **Web** contiene los archivos estáticos para alojar en una subcarpeta. Para varias máquinas se requiere el transporte de red compartido.
+- **Fuentes** contiene el código y la documentación para volver a compilar. El historial de Git se mantiene en el repositorio de trabajo.
+
+## Última Señal · Modo clásico
+
+La documentación que sigue corresponde a la versión anterior. Selecciona **Ajustes → Modo clásico** en la portada o abre la aplicación con `#clasico`. La variante del fuerte sigue disponible en `#fuerte`.
 
 Juego 3D de navegador (Vite + TypeScript + Three.js). Dos supervivientes defienden una estación
 de radio durante 30 oleadas de zombis construyendo barricadas, trampas y torretas, y eligiendo

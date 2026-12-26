@@ -1,4 +1,6 @@
-# Última Señal · Documento de diseño
+# Última Señal · Documento de diseño del modo clásico
+
+La entrada principal es [Onda Brava](diseno-onda-brava.md). Su ficha de una página explica el barrio, la misión, el dúo y los grupos de 2 a 8 participantes. Los límites de este documento describen la versión clásica.
 
 ## FILTRO DE ALCANCE
 
